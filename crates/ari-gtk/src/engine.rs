@@ -45,6 +45,7 @@ fn host_capabilities() -> HostCapabilities {
         .with(Capability::Alarm)
         .with(Capability::Navigation)
         .with(Capability::MediaControl)
+        .with(Capability::Tts)
 }
 
 /// Where the main loop sends the answer to a call the session waits on.
@@ -69,8 +70,15 @@ pub enum Event {
     Logged(LoggedTurn),
     /// A remember or forget command changed the engine's facts.
     FactsChanged,
-    /// Speech the session asked for has finished, or here, never started.
-    SpeechDone(u64),
+    /// Say `text`, cutting off what's playing when `flush`, else after it,
+    /// then tell [`Engine::speech_finisher`]'s function `id`.
+    Speak {
+        id: u64,
+        text: String,
+        flush: bool,
+    },
+    /// Stop speaking, and say nothing of what was waiting.
+    StopSpeaking,
     /// Run skill `skill_id`'s action envelope.
     Action {
         json: String,
@@ -183,6 +191,16 @@ impl Engine {
             ari_voice::sherpa::set_library_path(
                 installed.libraries.join("libsherpa-onnx-c-api.so"),
             );
+            // espeak-ng, for the voice's phonemes: the one `just voice` puts
+            // beside the binary, else the loader's. Its data likewise, else
+            // espeak-ng's own default.
+            let espeak = installed.libraries.join("libespeak-ng.so.1");
+            if espeak.is_file() {
+                ari_voice::espeak::set_library_path(espeak);
+            }
+            if installed.espeak_data.is_dir() {
+                ari_voice::espeak::set_data_path(installed.espeak_data.clone());
+            }
         }
         let host = Arc::new(Host {
             events,
@@ -291,8 +309,11 @@ impl Engine {
         self.off_main(move |runtime| runtime.engine().set_remembered_facts(facts));
     }
 
-    pub fn speech_finished(&self, id: u64) {
-        self.pipeline.speech_finished(id);
+    /// What to tell once speech the session asked for has finished, been
+    /// stopped, or couldn't start.
+    pub fn speech_finisher(&self) -> impl Fn(u64) + 'static {
+        let pipeline = self.pipeline.clone();
+        move |id| pipeline.speech_finished(id)
     }
 
     /// Transcribe as `speech` says from the next listen on.
@@ -308,8 +329,10 @@ impl Engine {
         gio::spawn_blocking(move || host.load_speech_model())
     }
 
-    /// Start reading the microphone into the voice pipeline.
+    /// Start reading the microphone into the voice pipeline. What it heard
+    /// the last time it was open is never taken for the user's words.
     pub fn open_mic(&self) -> Result<Mic, gtk4::glib::Error> {
+        self.pipeline.mic_opened();
         let pipeline = self.pipeline.clone();
         Mic::open(move |samples| pipeline.push_audio(samples))
     }
@@ -339,16 +362,19 @@ pub struct Installed {
     voice: PathBuf,
     /// Ari's own sounds, `share/ari/sounds` under the prefix.
     pub sounds: PathBuf,
+    /// espeak-ng's data, `share/espeak-ng-data` under the prefix.
+    espeak_data: PathBuf,
 }
 
 pub fn installed() -> Option<Installed> {
     let exe = std::env::current_exe().ok()?;
     let libraries = exe.parent()?.to_path_buf();
-    let share = libraries.parent()?.join("share/ari");
+    let share = libraries.parent()?.join("share");
     Some(Installed {
         libraries,
-        voice: share.join("voice"),
-        sounds: share.join("sounds"),
+        voice: share.join("ari/voice"),
+        sounds: share.join("ari/sounds"),
+        espeak_data: share.join("espeak-ng-data"),
     })
 }
 
@@ -408,9 +434,8 @@ impl VoiceHost for Host {
     }
 }
 
-/// Spoken turns start from Ari's buttons and the shortcut; Ari speaks once it
-/// has a voice, later in stage 5 of dev.md, and listens for its name in
-/// stage 6.
+/// Spoken turns start from Ari's buttons and the shortcut; Ari listens for
+/// its name in stage 6 of dev.md.
 impl SessionHost for Host {
     fn state(&self, state: SessionState) {
         debug!(?state, "voice session");
@@ -424,12 +449,17 @@ impl SessionHost for Host {
         self.send(Event::Cue(volume));
     }
 
-    fn speak(&self, id: u64, text: &str, _flush: bool) {
-        debug!(text, "nothing to speak with yet");
-        self.send(Event::SpeechDone(id));
+    fn speak(&self, id: u64, text: &str, flush: bool) {
+        self.send(Event::Speak {
+            id,
+            text: text.to_string(),
+            flush,
+        });
     }
 
-    fn stop_speaking(&self) {}
+    fn stop_speaking(&self) {
+        self.send(Event::StopSpeaking);
+    }
 
     fn phrase(&self, phrase: Phrase) -> String {
         match phrase {

@@ -28,6 +28,7 @@ use crate::cards::Cards;
 use crate::conversation::{Attachment, Log};
 use crate::engine::{Engine, Event, Setup, conversation_length};
 use crate::mic::Mic;
+use crate::speech_out::SpeechOut;
 use crate::window::{Page, Window};
 use crate::{providers, store};
 use presentation::Pressed;
@@ -54,11 +55,17 @@ pub struct Ari {
     deadline: RefCell<Option<glib::SourceId>>,
     /// The volume a mute of the media player left behind.
     muted: Cell<Option<f64>>,
-    /// The microphone, open while a voice turn is under way.
+    /// The microphone, open while Ari listens.
     mic: RefCell<Option<Mic>>,
+    /// A voice turn is under way.
+    talking: Cell<bool>,
     /// The "your turn" cue while it plays.
     cue: RefCell<Option<Player>>,
-    /// The speech model downloads under way, by model.
+    /// Ari's voice.
+    speech_out: SpeechOut,
+    /// A voice's preview while it plays.
+    preview: RefCell<Option<Player>>,
+    /// The speech model and voice downloads under way, by id.
     downloads: RefCell<HashMap<&'static str, tokio::sync::watch::Receiver<Download>>>,
 }
 
@@ -79,6 +86,7 @@ impl Ari {
         engine
             .assistants
             .set_active_assistant(assistant(settings, "assistant"));
+        let speech_out = SpeechOut::new(engine.speech_finisher());
         let ari = Rc::new(Self {
             engine,
             settings: settings.clone(),
@@ -95,7 +103,10 @@ impl Ari {
             deadline: RefCell::default(),
             muted: Cell::default(),
             mic: RefCell::default(),
+            talking: Cell::default(),
             cue: RefCell::default(),
+            speech_out,
+            preview: RefCell::default(),
             downloads: RefCell::default(),
         });
         let weak = Rc::downgrade(&ari);
@@ -120,6 +131,7 @@ impl Ari {
             }
         ));
         ari.follow(settings);
+        ari.follow_voice();
         // What came while Ari wasn't running is reported missed.
         ari.due();
         ari.watch_updates();
@@ -186,9 +198,11 @@ impl Ari {
                     match key {
                         "language" => {
                             engine.set_language(providers::language(&settings.string(key)));
-                            // Each language has its own speech model.
+                            // Each language has its own speech model and voice.
                             ari.follow_speech();
+                            ari.follow_voice();
                         }
+                        "voice" => ari.follow_voice(),
                         "speech-recognition"
                         | "speech-model"
                         | "speech-server"
@@ -355,7 +369,8 @@ impl Ari {
                     self.keep_facts(facts);
                 });
             }
-            Event::SpeechDone(id) => self.engine.speech_finished(id),
+            Event::Speak { id, text, flush } => self.speech_out.speak(id, text, flush),
+            Event::StopSpeaking => self.speech_out.stop(),
             Event::Action {
                 json,
                 skill_id,

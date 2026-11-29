@@ -47,7 +47,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When no installed skill can answer but one in the store could, Ari offers it with a
   button that opens it.
 - Talk to Ari: with the message field empty, the button beside it listens. Ari stops
-  listening when you stop speaking, and the button stops it sooner.
+  listening when you stop speaking, and the button stops it sooner. The microphone is
+  open only while Ari listens.
 - Preferences, Speech: recognise speech on this computer, through OpenAI, or through a
   server of your own. Speech models for Ari's language download from there, and a download
   that stops picks up where it left off.
+- Ari answers aloud what you said to it, in a voice picked and downloaded under Speech,
+  Voice: twelve British and American English voices, and Paola or Serena for Italian.
+  Each can be heard before it's downloaded. It speaks a sentence at a time, so it starts
+  before the whole answer is voiced. Skills that speak their answers can be installed.
+- About Ari, in the main menu, with the credit each voice's licence asks for.

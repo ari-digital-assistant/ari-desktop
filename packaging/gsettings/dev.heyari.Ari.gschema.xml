@@ -73,6 +73,11 @@
       <summary>Speech server model</summary>
       <description>The model your own transcription server is asked for.</description>
     </key>
+    <key name="voice" type="s">
+      <default>''</default>
+      <summary>Voice</summary>
+      <description>The id of the voice Ari answers in. Empty, or one that doesn't speak Ari's language, uses the recommended one.</description>
+    </key>
     <key name="assistant" type="s">
       <default>''</default>
       <summary>Assistant</summary>

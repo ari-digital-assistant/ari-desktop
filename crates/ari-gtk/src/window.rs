@@ -274,6 +274,7 @@ impl Window {
 fn sidebar_header() -> adw::HeaderBar {
     let menu = gio::Menu::new();
     menu.append(Some(&gettext("_Preferences")), Some("app.preferences"));
+    menu.append(Some(&gettext("_About Ari")), Some("app.about"));
     let menu_button = gtk4::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .menu_model(&menu)

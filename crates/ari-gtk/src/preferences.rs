@@ -1,5 +1,6 @@
 //! The Preferences dialog.
 
+use ari_voice::tts_voices;
 use gettextrs::gettext;
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
@@ -14,8 +15,7 @@ use crate::fields::{self, Changed};
 use crate::links::{MAPS, SEARCH_ENGINES};
 use crate::providers::{self, LANGUAGES, language_name};
 use crate::skills::saving_failed;
-use crate::speech_models;
-use crate::{autostart, hyprland};
+use crate::{autostart, hyprland, speech_models, voices};
 
 pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
     let dialog = adw::PreferencesDialog::new();
@@ -246,6 +246,7 @@ fn speech_page(
     page.add(&models);
     page.add(&openai);
     page.add(&server);
+    page.add(&voice_group(settings, ari));
 
     let show = move |recognition: &adw::ComboRow| {
         let at = recognition.selected() as usize;
@@ -287,121 +288,206 @@ fn model_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup
         &ari.engine.language(),
         Some(picked.as_str()).filter(|p| !p.is_empty()),
     );
-    let mut first: Option<gtk4::CheckButton> = None;
+    let mut first = None;
     for (index, model) in choices.into_iter().enumerate() {
         let (name, description) = speech_models::describe(&model);
-        let title = if index == 0 {
-            gettext("{} (recommended)").replace("{}", &name)
-        } else {
-            name
-        };
-        let check = gtk4::CheckButton::builder()
-            .active(model == chosen)
-            .valign(gtk4::Align::Center)
-            .build();
-        if let Some(first) = &first {
-            check.set_group(Some(first));
-        } else {
-            first = Some(check.clone());
-        }
-        check.connect_toggled(glib::clone!(
-            #[weak]
+        let row = pick_row(
             settings,
-            move |check| {
-                if check.is_active() {
-                    let _ = settings.set_string("speech-model", model.id);
-                }
-            }
-        ));
-        let row = adw::ActionRow::builder()
-            .title(title)
-            .subtitle(description)
-            .activatable_widget(&check)
-            .build();
-        row.add_prefix(&check);
-        let state = gtk4::Stack::builder().valign(gtk4::Align::Center).build();
-        let download = gtk4::Button::builder()
-            .label(gettext("Download"))
-            .css_classes(["pill"])
-            .build();
-        let progress = gtk4::ProgressBar::builder().width_request(120).build();
-        let downloaded = gtk4::Label::builder()
-            .label(gettext("Downloaded"))
-            .css_classes(["dim-label"])
-            .build();
-        let failed = gtk4::Button::builder()
-            .label(gettext("Try Again"))
-            .css_classes(["pill"])
-            .build();
-        state.add_named(&download, Some("download"));
-        state.add_named(&progress, Some("progress"));
-        state.add_named(&downloaded, Some("downloaded"));
-        state.add_named(&failed, Some("failed"));
-        row.add_suffix(&state);
-        state.set_visible_child_name(
-            if speech_models::downloaded(&model, &speech_models::dir(&model)) {
-                "downloaded"
-            } else {
-                "download"
-            },
+            ("speech-model", model.id),
+            model == chosen,
+            (recommended(index, name), description),
+            &mut first,
         );
-        let follow = Rc::new(glib::clone!(
-            #[weak]
-            state,
-            #[weak]
-            progress,
-            #[weak]
-            failed,
-            move |mut changes: tokio::sync::watch::Receiver<Download>| {
-                glib::spawn_future_local(glib::clone!(
-                    #[weak]
-                    state,
-                    #[weak]
-                    progress,
-                    #[weak]
-                    failed,
-                    async move {
-                        loop {
-                            let now = changes.borrow_and_update().clone();
-                            match now {
-                                Download::Running(done, total) => {
-                                    state.set_visible_child_name("progress");
-                                    progress.set_fraction(done as f64 / total.max(1) as f64);
-                                }
-                                Download::Done => {
-                                    state.set_visible_child_name("downloaded");
-                                    return;
-                                }
-                                Download::Failed(error) => {
-                                    state.set_visible_child_name("failed");
-                                    failed.set_tooltip_text(Some(&error));
-                                    return;
-                                }
-                            }
-                            if changes.changed().await.is_err() {
-                                state.set_visible_child_name("failed");
-                                return;
-                            }
-                        }
-                    }
-                ));
-            }
+        row.add_suffix(&download_state(
+            ari,
+            model.id,
+            speech_models::downloaded(&model, &speech_models::dir(&model)),
+            move |ari| ari.download_speech(model),
         ));
-        if let Some(running) = ari.speech_download(&model) {
-            follow(running);
-        }
-        for button in [&download, &failed] {
-            button.connect_clicked(glib::clone!(
-                #[weak]
-                ari,
-                #[strong]
-                follow,
-                move |_| follow(ari.download_speech(model))
-            ));
-        }
         group.add(&row);
     }
     group
+}
+
+/// The voices for Ari's language, recommended first, each to pick and
+/// download.
+fn voice_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Voice"))
+        .description(gettext(
+            "How Ari sounds when it answers what you said. Each voice downloads once, then works offline.",
+        ))
+        .build();
+    let language = ari.engine.language();
+    let picked = settings.string("voice");
+    let chosen = tts_voices::for_locale(&language, Some(picked.as_str()).filter(|p| !p.is_empty()));
+    let mut first = None;
+    for (index, voice) in tts_voices::choices(&language).into_iter().enumerate() {
+        let (name, description) = voices::describe(&voice);
+        let row = pick_row(
+            settings,
+            ("voice", voice.id),
+            Some(voice) == chosen,
+            (recommended(index, name), description),
+            &mut first,
+        );
+        let listen = gtk4::Button::builder()
+            .icon_name("media-playback-start-symbolic")
+            .tooltip_text(gettext("Listen"))
+            .valign(gtk4::Align::Center)
+            .css_classes(["flat"])
+            .build();
+        listen.connect_clicked(glib::clone!(
+            #[weak]
+            ari,
+            move |_| ari.preview_voice(voice)
+        ));
+        row.add_suffix(&listen);
+        row.add_suffix(&download_state(
+            ari,
+            voice.id,
+            voices::downloaded(&voice, &voices::dir(&voice)),
+            move |ari| ari.download_voice(voice),
+        ));
+        group.add(&row);
+    }
+    if first.is_none() {
+        group.set_description(Some(&gettext(
+            "There's no voice for Ari's language yet, so it answers in writing.",
+        )));
+    }
+    group
+}
+
+/// The first choice is the recommended one.
+fn recommended(index: usize, name: String) -> String {
+    if index == 0 {
+        gettext("{} (recommended)").replace("{}", &name)
+    } else {
+        name
+    }
+}
+
+/// A row that sets `key` to `value` when picked, a radio button among those
+/// sharing `first`'s group: the first row's.
+fn pick_row(
+    settings: &gio::Settings,
+    (key, value): (&'static str, &'static str),
+    active: bool,
+    (title, subtitle): (String, String),
+    first: &mut Option<gtk4::CheckButton>,
+) -> adw::ActionRow {
+    let check = gtk4::CheckButton::builder()
+        .active(active)
+        .valign(gtk4::Align::Center)
+        .build();
+    match first {
+        Some(first) => check.set_group(Some(first)),
+        None => *first = Some(check.clone()),
+    }
+    check.connect_toggled(glib::clone!(
+        #[weak]
+        settings,
+        move |check| {
+            if check.is_active() {
+                let _ = settings.set_string(key, value);
+            }
+        }
+    ));
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .subtitle(subtitle)
+        .activatable_widget(&check)
+        .build();
+    row.add_prefix(&check);
+    row
+}
+
+/// A row's download: a button to start it, its progress, then "Downloaded",
+/// or a button to try again. It follows a download already under way.
+fn download_state(
+    ari: &Rc<Ari>,
+    id: &str,
+    downloaded: bool,
+    start: impl Fn(&Rc<Ari>) -> tokio::sync::watch::Receiver<Download> + 'static,
+) -> gtk4::Stack {
+    let state = gtk4::Stack::builder().valign(gtk4::Align::Center).build();
+    let download = gtk4::Button::builder()
+        .label(gettext("Download"))
+        .css_classes(["pill"])
+        .build();
+    let progress = gtk4::ProgressBar::builder().width_request(120).build();
+    let done = gtk4::Label::builder()
+        .label(gettext("Downloaded"))
+        .css_classes(["dim-label"])
+        .build();
+    let failed = gtk4::Button::builder()
+        .label(gettext("Try Again"))
+        .css_classes(["pill"])
+        .build();
+    state.add_named(&download, Some("download"));
+    state.add_named(&progress, Some("progress"));
+    state.add_named(&done, Some("downloaded"));
+    state.add_named(&failed, Some("failed"));
+    state.set_visible_child_name(if downloaded { "downloaded" } else { "download" });
+    let follow = Rc::new(glib::clone!(
+        #[weak]
+        state,
+        #[weak]
+        progress,
+        #[weak]
+        failed,
+        move |mut changes: tokio::sync::watch::Receiver<Download>| {
+            glib::spawn_future_local(glib::clone!(
+                #[weak]
+                state,
+                #[weak]
+                progress,
+                #[weak]
+                failed,
+                async move {
+                    loop {
+                        let now = changes.borrow_and_update().clone();
+                        match now {
+                            Download::Running(done, total) => {
+                                state.set_visible_child_name("progress");
+                                progress.set_fraction(done as f64 / total.max(1) as f64);
+                            }
+                            Download::Done => {
+                                state.set_visible_child_name("downloaded");
+                                return;
+                            }
+                            Download::Failed(error) => {
+                                state.set_visible_child_name("failed");
+                                failed.set_tooltip_text(Some(&error));
+                                return;
+                            }
+                        }
+                        if changes.changed().await.is_err() {
+                            state.set_visible_child_name("failed");
+                            return;
+                        }
+                    }
+                }
+            ));
+        }
+    ));
+    if let Some(running) = ari.download_of(id) {
+        follow(running);
+    }
+    let start = Rc::new(start);
+    for button in [&download, &failed] {
+        button.connect_clicked(glib::clone!(
+            #[weak]
+            ari,
+            #[strong]
+            follow,
+            #[strong]
+            start,
+            move |_| follow(start(&ari))
+        ));
+    }
+    state
 }
 
 /// The cloud transcription key, kept in the keyring. A saved key shows as

@@ -9,6 +9,7 @@
 //! starts Ari without a window, which is how it starts at login. Closing the
 //! window never quits it.
 
+mod about;
 mod alarms;
 mod alerts;
 mod ari;
@@ -16,6 +17,7 @@ mod autostart;
 mod cards;
 mod chat;
 mod conversation;
+mod downloads;
 mod engine;
 mod fields;
 mod hyprland;
@@ -30,8 +32,10 @@ mod remembered;
 mod skill_settings;
 mod skills;
 mod speech_models;
+mod speech_out;
 mod store;
 mod timers;
+mod voices;
 mod window;
 
 use std::cell::OnceCell;
@@ -46,7 +50,7 @@ use tracing::{error, warn};
 
 use crate::ari::Ari;
 
-const APP_ID: &str = "dev.heyari.Ari";
+pub const APP_ID: &str = "dev.heyari.Ari";
 
 #[derive(Debug, Parser)]
 #[command(
@@ -180,6 +184,14 @@ fn install_actions(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ar
     ));
     app.add_action(&preferences);
     app.set_accels_for_action("app.preferences", &["<Control>comma"]);
+
+    let about = gio::SimpleAction::new("about", None);
+    about.connect_activate(glib::clone!(
+        #[weak]
+        app,
+        move |_, _| about::present(&app)
+    ));
+    app.add_action(&about);
 
     // The buttons on Ari's notifications.
     let with_text = |name: &str, run: Box<dyn Fn(&str)>| {

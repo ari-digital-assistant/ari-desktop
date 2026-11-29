@@ -1,20 +1,16 @@
 //! The on-device speech models on this computer: where each is kept, whether
-//! it's all there, and downloading it by its manifest, resuming a download
-//! that stopped and checking each file against the manifest's checksum.
-//! Which models there are, and which serves which language, is the engine's
-//! (`ari_voice::stt_models`).
+//! it's all there, and downloading it by its manifest, which has each file's
+//! checksum. Which models there are, and which serves which language, is the
+//! engine's (`ari_voice::stt_models`).
 
-use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use ari_core::model_manifest::ModelManifest;
 use ari_voice::stt_models::SttModel;
 use gettextrs::gettext;
-use sha2::{Digest, Sha256};
 use tracing::warn;
 
+use crate::downloads::{self, Fetch};
 use crate::store;
 
 /// Where `model` is kept.
@@ -48,26 +44,11 @@ pub fn describe(model: &SttModel) -> (String, String) {
     }
 }
 
-/// One file to fetch.
-struct Fetch {
-    name: String,
-    url: String,
-    /// None without a manifest, when the files come straight from their
-    /// source and can't be checked.
-    sha256: Option<String>,
-    size: Option<u64>,
-}
-
-/// Download `model` into `dir`, telling `progress` the bytes done of the
-/// whole. Files already there are kept, and a file part-fetched before is
-/// resumed. Blocking: run it off the main loop.
+/// Download `model` into `dir` by its manifest, telling `progress` the
+/// bytes done of the whole. Without the manifest the files come straight
+/// from their source, unchecked. Blocking: run it off the main loop.
 pub fn download(model: &SttModel, dir: &Path, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
-    let client = reqwest::blocking::Client::builder()
-        .connect_timeout(Duration::from_secs(15))
-        // A gigabyte takes as long as it takes.
-        .timeout(None)
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = downloads::client()?;
     let fetches = match manifest(&client, model.manifest_url) {
         Ok(manifest) => manifest
             .files
@@ -97,24 +78,7 @@ pub fn download(model: &SttModel, dir: &Path, progress: &dyn Fn(u64, u64)) -> Re
                 .collect()
         }
     };
-    let total = fetches
-        .iter()
-        .map(|f| f.size)
-        .sum::<Option<u64>>()
-        .unwrap_or(model.total_bytes);
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let mut done = 0;
-    for fetch in &fetches {
-        let path = dir.join(&fetch.name);
-        if !path.is_file() {
-            fetch_file(&client, fetch, &path, &mut |bytes| {
-                progress(done + bytes, total)
-            })?;
-        }
-        done += fs::metadata(&path).map(|m| m.len()).unwrap_or_default();
-        progress(done, total);
-    }
-    Ok(())
+    downloads::fetch_all(&client, &fetches, model.total_bytes, dir, progress)
 }
 
 fn manifest(client: &reqwest::blocking::Client, url: &str) -> Result<ModelManifest, String> {
@@ -127,85 +91,10 @@ fn manifest(client: &reqwest::blocking::Client, url: &str) -> Result<ModelManife
     ModelManifest::parse(&text).map_err(|e| e.to_string())
 }
 
-/// Fetch `fetch` into `path`, by way of `path.part`, which a stopped
-/// download is resumed from.
-fn fetch_file(
-    client: &reqwest::blocking::Client,
-    fetch: &Fetch,
-    path: &Path,
-    progress: &mut dyn FnMut(u64),
-) -> Result<(), String> {
-    let part = path.with_extension(path.extension().map_or("part".into(), |ext| {
-        format!("{}.part", ext.to_string_lossy())
-    }));
-    let have = fs::metadata(&part).map(|m| m.len()).unwrap_or_default();
-    let mut request = client.get(&fetch.url);
-    if have > 0 {
-        request = request.header(reqwest::header::RANGE, format!("bytes={have}-"));
-    }
-    let mut response = request
-        .send()
-        .and_then(reqwest::blocking::Response::error_for_status)
-        .map_err(|e| format!("{}: {e}", fetch.name))?;
-    // A server that ignores the range sends the whole file again.
-    let resumed = response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
-    let mut file = OpenOptions::new()
-        .create(true)
-        .write(true)
-        .append(resumed)
-        .truncate(!resumed)
-        .open(&part)
-        .map_err(|e| e.to_string())?;
-    let mut done = if resumed { have } else { 0 };
-    let mut buffer = vec![0; 256 * 1024];
-    loop {
-        let read = response
-            .read(&mut buffer)
-            .map_err(|e| format!("{}: {e}", fetch.name))?;
-        if read == 0 {
-            break;
-        }
-        file.write_all(&buffer[..read]).map_err(|e| e.to_string())?;
-        done += read as u64;
-        progress(done);
-    }
-    file.flush().map_err(|e| e.to_string())?;
-    if let Some(size) = fetch.size
-        && done != size
-    {
-        return Err(format!("{}: got {done} bytes of {size}", fetch.name));
-    }
-    if let Some(expected) = &fetch.sha256 {
-        let actual = sha256(&part)?;
-        if !actual.eq_ignore_ascii_case(expected) {
-            // Start it again next time rather than resume a bad file.
-            let _ = fs::remove_file(&part);
-            return Err(format!("{} didn't match its checksum", fetch.name));
-        }
-    }
-    fs::rename(&part, path).map_err(|e| e.to_string())
-}
-
-fn sha256(path: &Path) -> Result<String, String> {
-    let mut file = File::open(path).map_err(|e| e.to_string())?;
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0; 1024 * 1024];
-    loop {
-        let read = file.read(&mut buffer).map_err(|e| e.to_string())?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
-    Ok(hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use ari_voice::stt_models::{KROKO, WHISPER_TURBO};
 
@@ -219,16 +108,5 @@ mod tests {
         fs::write(dir.path().join("tokens.txt"), b"x").unwrap();
         assert!(downloaded(&KROKO, dir.path()));
         assert!(!downloaded(&WHISPER_TURBO, dir.path()));
-    }
-
-    #[test]
-    fn a_file_s_checksum_is_its_sha256() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("tokens.txt");
-        fs::write(&path, b"abc").unwrap();
-        assert_eq!(
-            sha256(&path).unwrap(),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
     }
 }

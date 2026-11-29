@@ -66,7 +66,8 @@ schemas:
 voice ENGINE="../ari-engine":
     "{{ENGINE}}/native/voice/build-host.sh"
     mkdir -p target/debug target/share/ari/voice
-    cp "{{ENGINE}}"/target/voice-native/lib*.so target/debug/
+    cp "{{ENGINE}}"/target/voice-native/lib*.so* target/debug/
+    cp -r "{{ENGINE}}"/target/voice-native/espeak-ng-data target/share/
     cp "{{ENGINE}}"/assets/voice/*.onnx "{{ENGINE}}"/assets/voice/*.tflite "{{ENGINE}}"/assets/voice/*.json target/share/ari/voice/
     mkdir -p target/share/ari/sounds
     cp packaging/sounds/*.wav target/share/ari/sounds/

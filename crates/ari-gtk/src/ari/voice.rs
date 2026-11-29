@@ -1,9 +1,11 @@
 //! Spoken turns: the microphone, open only while Ari listens, the turn's
-//! state for the window, the "your turn" cue, and how speech is transcribed.
+//! state for the window, the "your turn" cue, how speech is transcribed, and
+//! the voice Ari answers in.
 
 use std::rc::Rc;
 
 use ari_voice::stt_models::SttModel;
+use ari_voice::tts_voices::{self, PiperVoice};
 use tokio::sync::watch;
 
 use ari_voice::cloud_stt::CloudSttService;
@@ -16,7 +18,7 @@ use tracing::warn;
 use super::Ari;
 use crate::alerts;
 use crate::engine::{self, Speech};
-use crate::speech_models;
+use crate::{speech_models, voices};
 
 /// Where the cloud transcription key is kept, as on the phone.
 pub const SPEECH_KEY: (&str, &str) = ("stt.cloud", "api_key");
@@ -24,18 +26,12 @@ pub const SPEECH_KEY: (&str, &str) = ("stt.cloud", "api_key");
 impl Ari {
     /// Listen for a spoken turn, or stop the one under way.
     pub fn talk(self: &Rc<Self>) {
-        if self.mic.borrow().is_some() {
+        if self.talking.get() {
             self.engine.dismiss();
             return;
         }
-        match self.engine.open_mic() {
-            Ok(mic) => *self.mic.borrow_mut() = Some(mic),
-            Err(error) => {
-                warn!(%error, "the microphone won't open");
-                self.add(false, gettext("I can't open the microphone."), None);
-                self.log.borrow().save();
-                return;
-            }
+        if !self.open_mic() {
+            return;
         }
         let ari = self.clone();
         glib::spawn_future_local(async move {
@@ -45,6 +41,27 @@ impl Ari {
         });
     }
 
+    /// Open the microphone if it isn't, saying so if it won't.
+    fn open_mic(&self) -> bool {
+        if self.mic.borrow().is_some() {
+            return true;
+        }
+        match self.engine.open_mic() {
+            Ok(mic) => {
+                *self.mic.borrow_mut() = Some(mic);
+                true
+            }
+            Err(error) => {
+                warn!(%error, "the microphone won't open");
+                self.add(false, gettext("I can't open the microphone."), None);
+                self.log.borrow().save();
+                false
+            }
+        }
+    }
+
+    /// The turn's state for the window, and the microphone open only while
+    /// Ari listens: without an echo canceller it would hear Ari's own voice.
     pub(super) fn voice_state(&self, state: SessionState) {
         let listening = match &state {
             SessionState::Preparing { message } => Some(message.clone()),
@@ -54,16 +71,15 @@ impl Ari {
             SessionState::Listening { partial } => Some(partial.clone()),
             _ => None,
         };
+        let talking = !matches!(state, SessionState::Idle { .. } | SessionState::Error(_));
+        self.talking.set(talking);
         if let Some(window) = self.window() {
             window.chat.set_listening(listening);
-            window.chat.set_talking(!matches!(
-                state,
-                SessionState::Idle { .. } | SessionState::Error(_)
-            ));
+            window.chat.set_talking(talking);
         }
         match state {
-            SessionState::Idle { .. } => {
-                self.mic.borrow_mut().take();
+            SessionState::Preparing { .. } | SessionState::Listening { .. } => {
+                self.open_mic();
             }
             SessionState::Error(error) => {
                 self.mic.borrow_mut().take();
@@ -72,7 +88,9 @@ impl Ari {
                     self.log.borrow().save();
                 }
             }
-            _ => {}
+            _ => {
+                self.mic.borrow_mut().take();
+            }
         }
     }
 
@@ -110,9 +128,22 @@ impl Ari {
             });
         }
     }
+
+    /// Speak in the voice Preferences picks for Ari's language, or the
+    /// recommended one, once it's downloaded. Until then Ari answers in
+    /// writing only.
+    pub fn follow_voice(&self) {
+        let picked = Some(self.settings.string("voice").to_string()).filter(|v| !v.is_empty());
+        let voice = tts_voices::for_locale(&self.engine.language(), picked.as_deref())
+            .filter(|voice| voices::downloaded(voice, &voices::dir(voice)));
+        match voice {
+            Some(voice) => self.speech_out.load(voice, voices::dir(&voice)),
+            None => self.speech_out.unload(),
+        }
+    }
 }
 
-/// Where a speech model's download is.
+/// Where a speech model's or voice's download is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Download {
     /// Bytes done of the whole.
@@ -125,45 +156,83 @@ impl Ari {
     /// Download `model`, or follow the download already under way. It goes
     /// on with Preferences closed, and its model loads once it's done.
     pub fn download_speech(self: &Rc<Self>, model: SttModel) -> watch::Receiver<Download> {
-        if let Some(running) = self.downloads.borrow().get(model.id) {
+        self.download(
+            model.id,
+            model.total_bytes,
+            move |progress| speech_models::download(&model, &speech_models::dir(&model), progress),
+            Self::follow_speech,
+        )
+    }
+
+    /// Play `voice`'s preview, fetching it the first time, so it can be
+    /// heard before it's downloaded or picked. A preview playing stops.
+    pub fn preview_voice(self: &Rc<Self>, voice: PiperVoice) {
+        self.preview.borrow_mut().take();
+        let ari = self.clone();
+        glib::spawn_future_local(async move {
+            match gtk4::gio::spawn_blocking(move || voices::preview(&voice)).await {
+                Ok(Ok(clip)) => *ari.preview.borrow_mut() = alerts::cue(&clip, 1.0),
+                Ok(Err(error)) => warn!(error, voice = voice.id, "the voice's preview won't fetch"),
+                Err(_) => warn!(voice = voice.id, "fetching the voice's preview panicked"),
+            }
+        });
+    }
+
+    /// Download `voice`, as [`Self::download_speech`] does a model.
+    pub fn download_voice(self: &Rc<Self>, voice: PiperVoice) -> watch::Receiver<Download> {
+        self.download(
+            voice.id,
+            voice.total_bytes(),
+            move |progress| voices::download(&voice, &voices::dir(&voice), progress),
+            Self::follow_voice,
+        )
+    }
+
+    /// The download of the model or voice `id` under way, if there is one.
+    pub fn download_of(&self, id: &str) -> Option<watch::Receiver<Download>> {
+        self.downloads.borrow().get(id).cloned()
+    }
+
+    /// Run `fetch` off the main loop, or follow the run under `id` already
+    /// under way, then `done` once it's fetched.
+    fn download(
+        self: &Rc<Self>,
+        id: &'static str,
+        total: u64,
+        fetch: impl FnOnce(&dyn Fn(u64, u64)) -> Result<(), String> + Send + 'static,
+        done: fn(&Self),
+    ) -> watch::Receiver<Download> {
+        if let Some(running) = self.downloads.borrow().get(id) {
             return running.clone();
         }
-        let (tell, progress) = watch::channel(Download::Running(0, model.total_bytes));
-        self.downloads
-            .borrow_mut()
-            .insert(model.id, progress.clone());
+        let (tell, progress) = watch::channel(Download::Running(0, total));
+        self.downloads.borrow_mut().insert(id, progress.clone());
         let ari = self.clone();
         glib::spawn_future_local(async move {
             let fetched = gtk4::gio::spawn_blocking(move || {
-                let dir = speech_models::dir(&model);
-                let fetched = speech_models::download(&model, &dir, &|done, total| {
+                let fetched = fetch(&|done, total| {
                     let _ = tell.send(Download::Running(done, total));
                 });
                 (tell, fetched)
             })
             .await;
-            ari.downloads.borrow_mut().remove(model.id);
+            ari.downloads.borrow_mut().remove(id);
             let Ok((tell, fetched)) = fetched else {
-                warn!(model = model.id, "the speech model's download panicked");
+                warn!(id, "a download panicked");
                 return;
             };
             let _ = tell.send(match fetched {
                 Ok(()) => {
-                    ari.follow_speech();
+                    done(&ari);
                     Download::Done
                 }
                 Err(error) => {
-                    warn!(error, model = model.id, "the speech model didn't download");
+                    warn!(error, id, "a download failed");
                     Download::Failed(error)
                 }
             });
         });
         progress
-    }
-
-    /// The download of `model` under way, if there is one.
-    pub fn speech_download(&self, model: &SttModel) -> Option<watch::Receiver<Download>> {
-        self.downloads.borrow().get(model.id).cloned()
     }
 }
 

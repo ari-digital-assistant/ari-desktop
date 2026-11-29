@@ -107,13 +107,18 @@ impl ChatPage {
                 }
             }
         ));
+        // The height changes while GTK lays the view out, and a scroll made
+        // then isn't drawn until something lays it out again: a spoken turn's
+        // words and answer, which arrive together, would wait for the user
+        // to scroll. So the scroll waits for the layout to finish.
         let stick = glib::clone!(
             #[strong]
             follow,
             move |a: &gtk4::Adjustment| {
                 followed.set(a.upper());
                 if follow.get() {
-                    a.set_value(a.upper() - a.page_size());
+                    let a = a.clone();
+                    glib::idle_add_local_once(move || a.set_value(a.upper() - a.page_size()));
                 }
             }
         );
