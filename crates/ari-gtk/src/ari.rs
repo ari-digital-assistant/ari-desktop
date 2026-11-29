@@ -2,6 +2,7 @@
 //! conversation log, the remembered facts, and what skills keep on screen and
 //! ringing. The window shows them while it's open.
 
+mod command_bar;
 mod presentation;
 mod voice;
 
@@ -24,6 +25,7 @@ use tracing::{info, warn};
 
 use crate::alarms::Alarms;
 use crate::alerts::{Player, Sounding};
+use crate::bar::CommandBar;
 use crate::cards::Cards;
 use crate::conversation::{Attachment, Log};
 use crate::engine::{Engine, Event, Setup, conversation_length};
@@ -59,6 +61,10 @@ pub struct Ari {
     mic: RefCell<Option<Mic>>,
     /// A voice turn is under way.
     talking: Cell<bool>,
+    /// A voice turn has been heard and waits on its answer.
+    voice_thinking: Cell<bool>,
+    /// The command bar, while it's open.
+    bar: RefCell<Option<Rc<CommandBar>>>,
     /// The "your turn" cue while it plays.
     cue: RefCell<Option<Player>>,
     /// Ari's voice.
@@ -104,6 +110,8 @@ impl Ari {
             muted: Cell::default(),
             mic: RefCell::default(),
             talking: Cell::default(),
+            voice_thinking: Cell::default(),
+            bar: RefCell::default(),
             cue: RefCell::default(),
             speech_out,
             preview: RefCell::default(),
@@ -287,6 +295,7 @@ impl Ari {
         if let Some(window) = self.window() {
             window.chat.add(&message);
         }
+        self.show_in_bar();
         self.engine.submit(text);
     }
 
@@ -349,6 +358,9 @@ impl Ari {
                 }
                 self.log.borrow().save();
                 self.show_thinking();
+                if let Some(bar) = self.bar.borrow().as_ref() {
+                    bar.turn_over();
+                }
             }
             Event::Logged(turn) => {
                 let held = self.held.take();
@@ -432,6 +444,7 @@ impl Ari {
         if let Some(window) = self.window() {
             window.chat.add(&message);
         }
+        self.show_in_bar();
         message.id
     }
 
@@ -446,6 +459,7 @@ impl Ari {
         {
             window.chat.replace(&message);
         }
+        self.show_in_bar();
     }
 
     fn replace(&self, id: u64, text: String, markdown: Option<String>) {
@@ -455,6 +469,7 @@ impl Ari {
         {
             window.chat.replace(&message);
         }
+        self.show_in_bar();
     }
 
     fn clear_log(&self) {
@@ -462,12 +477,14 @@ impl Ari {
         if let Some(window) = self.window() {
             window.chat.show(&[]);
         }
+        self.show_in_bar();
     }
 
     fn show_thinking(&self) {
         if let Some(window) = self.window() {
             window.chat.set_thinking(!self.thinking.borrow().is_empty());
         }
+        self.show_in_bar();
     }
 
     fn keep_facts(&self, facts: Vec<String>) {
@@ -482,7 +499,7 @@ impl Ari {
 }
 
 /// The running app, for opening the window from outside it.
-fn app() -> Option<adw::Application> {
+pub fn app() -> Option<adw::Application> {
     gio::Application::default()?.downcast().ok()
 }
 

@@ -28,9 +28,7 @@ pub struct ChatPage {
     messages: gtk4::Box,
     /// Each message's box, whose content is drawn again when it changes.
     contents: RefCell<HashMap<u64, gtk4::Box>>,
-    attachments: Attachments,
-    /// Where each card shows, drawn again when it changes.
-    card_slots: RefCell<HashMap<String, Vec<glib::WeakRef<gtk4::Box>>>>,
+    drawer: Drawer,
     history: RefCell<History>,
     /// The row under the messages saying what Ari is doing.
     thinking: gtk4::Box,
@@ -144,8 +142,7 @@ impl ChatPage {
             root,
             messages,
             contents: RefCell::default(),
-            attachments,
-            card_slots: RefCell::default(),
+            drawer: Drawer::new(attachments),
             history: RefCell::default(),
             thinking,
             status,
@@ -219,7 +216,7 @@ impl ChatPage {
             self.messages.remove(&child);
         }
         self.contents.borrow_mut().clear();
-        self.card_slots.borrow_mut().clear();
+        self.drawer.clear();
         self.history.borrow_mut().clear();
         self.follow.set(true);
         for message in messages {
@@ -234,7 +231,7 @@ impl ChatPage {
             self.history.borrow_mut().push(message.text.clone());
         }
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
-        self.show_content(&content, message);
+        self.drawer.fill(&content, message);
         let row: gtk4::Widget = if message.from_user {
             content.set_halign(gtk4::Align::End);
             content.add_css_class("user-message");
@@ -254,62 +251,13 @@ impl ChatPage {
 
     pub fn replace(&self, message: &Message) {
         if let Some(content) = self.contents.borrow().get(&message.id) {
-            self.show_content(content, message);
+            self.drawer.fill(content, message);
         }
     }
 
     /// Draw card `id` again wherever it shows, or nothing once it has gone.
     pub fn refresh_card(&self, id: &str) {
-        let mut slots = self.card_slots.borrow_mut();
-        let Some(shown) = slots.get_mut(id) else {
-            return;
-        };
-        shown.retain(|slot| slot.upgrade().is_some());
-        for slot in shown.iter().filter_map(|slot| slot.upgrade()) {
-            self.fill_card(&slot, id);
-        }
-    }
-
-    fn fill_card(&self, slot: &gtk4::Box, id: &str) {
-        while let Some(child) = slot.first_child() {
-            slot.remove(&child);
-        }
-        if let Some(card) = (self.attachments.card)(id) {
-            slot.append(&card);
-        }
-    }
-
-    fn show_content(&self, content: &gtk4::Box, message: &Message) {
-        while let Some(child) = content.first_child() {
-            content.remove(&child);
-        }
-        if !message.text.is_empty() || message.attachments.is_empty() {
-            content.append(&words(message));
-        }
-        for attachment in &message.attachments {
-            match attachment {
-                Attachment::Card { id } => {
-                    let slot = gtk4::Box::builder().halign(gtk4::Align::Start).build();
-                    self.fill_card(&slot, id);
-                    self.card_slots
-                        .borrow_mut()
-                        .entry(id.clone())
-                        .or_default()
-                        .push(slot.downgrade());
-                    content.append(&slot);
-                }
-                Attachment::Suggestion { id, name } => {
-                    let button = gtk4::Button::builder()
-                        .label(gettext("Get {}").replace("{}", name))
-                        .halign(gtk4::Align::Start)
-                        .css_classes(["pill", "suggested-action"])
-                        .build();
-                    let (open, id) = (self.attachments.open_skill.clone(), id.clone());
-                    button.connect_clicked(move |_| open(&id));
-                    content.append(&button);
-                }
-            }
-        }
+        self.drawer.refresh_card(id);
     }
 
     pub fn set_thinking(&self, thinking: bool) {
@@ -349,6 +297,84 @@ impl ChatPage {
 }
 
 /// A message's words, as markdown when the assistant wrote some.
+/// Draws a message: its words, then its cards and suggestions, keeping
+/// where each card shows so it can be drawn again when it changes. The
+/// conversation and the command bar each have one.
+pub struct Drawer {
+    attachments: Attachments,
+    /// Where each card shows, drawn again when it changes.
+    card_slots: RefCell<HashMap<String, Vec<glib::WeakRef<gtk4::Box>>>>,
+}
+
+impl Drawer {
+    pub fn new(attachments: Attachments) -> Self {
+        Self {
+            attachments,
+            card_slots: RefCell::default(),
+        }
+    }
+
+    /// Forget where cards showed: what showed them is gone.
+    pub fn clear(&self) {
+        self.card_slots.borrow_mut().clear();
+    }
+
+    /// Draw card `id` again wherever it shows, or nothing once it has gone.
+    pub fn refresh_card(&self, id: &str) {
+        let mut slots = self.card_slots.borrow_mut();
+        let Some(shown) = slots.get_mut(id) else {
+            return;
+        };
+        shown.retain(|slot| slot.upgrade().is_some());
+        for slot in shown.iter().filter_map(|slot| slot.upgrade()) {
+            self.fill_card(&slot, id);
+        }
+    }
+
+    fn fill_card(&self, slot: &gtk4::Box, id: &str) {
+        while let Some(child) = slot.first_child() {
+            slot.remove(&child);
+        }
+        if let Some(card) = (self.attachments.card)(id) {
+            slot.append(&card);
+        }
+    }
+
+    /// Draw `message` into `content`, in place of what it held.
+    pub fn fill(&self, content: &gtk4::Box, message: &Message) {
+        while let Some(child) = content.first_child() {
+            content.remove(&child);
+        }
+        if !message.text.is_empty() || message.attachments.is_empty() {
+            content.append(&words(message));
+        }
+        for attachment in &message.attachments {
+            match attachment {
+                Attachment::Card { id } => {
+                    let slot = gtk4::Box::builder().halign(gtk4::Align::Start).build();
+                    self.fill_card(&slot, id);
+                    self.card_slots
+                        .borrow_mut()
+                        .entry(id.clone())
+                        .or_default()
+                        .push(slot.downgrade());
+                    content.append(&slot);
+                }
+                Attachment::Suggestion { id, name } => {
+                    let button = gtk4::Button::builder()
+                        .label(gettext("Get {}").replace("{}", name))
+                        .halign(gtk4::Align::Start)
+                        .css_classes(["pill", "suggested-action"])
+                        .build();
+                    let (open, id) = (self.attachments.open_skill.clone(), id.clone());
+                    button.connect_clicked(move |_| open(&id));
+                    content.append(&button);
+                }
+            }
+        }
+    }
+}
+
 fn words(message: &Message) -> gtk4::Widget {
     let width = if message.from_user { 56 } else { 72 };
     match &message.markdown {

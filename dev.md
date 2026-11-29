@@ -78,7 +78,7 @@ Keith's check: the shortcut opens the command bar, "set a timer for ten minutes 
 - [x] **(engine)** Move the choice of which speech-to-text model serves which language, and the model manifest format, out of Android's `SttModel.kt` and `ModelManifest.kt`. Downloads stay in each frontend.
 - [/] Speech model downloads with progress, checksums and resume. On-device or cloud choice in Preferences.
 - [/] `SessionHost` voice calls: overlay state, the cue sound, speech, capture mode, model loading.
-- [ ] Command bar from the prototype: layer-shell where the compositor has it, an ordinary window on GNOME. Partials while listening, answer and cards below, type to follow up, "Open in Ari", Esc closes.
+- [x] Command bar from the prototype: layer-shell where the compositor has it, an ordinary window on GNOME. Partials while listening, answer and cards below, type to follow up, "Open in Ari", Esc closes.
 - [ ] Global shortcut through the GlobalShortcuts portal (GNOME 48 and later, KDE, Hyprland), plus an `ari-gtk` option to bind anywhere else.
 - [x] Speech output with Piper voices through sherpa-onnx's text-to-speech. The maintained Piper (piper1-gpl) is Python only now. Both are GPL-3, like this repo. Grant `tts` with it. sherpa-onnx 2.0 dropped espeak-ng, so the engine phonemizes with espeak-ng 1.53 itself (`ari_voice::espeak`); the Flatpak needs it as a module in stage 9.
 - [/] Mic button in the main window: talk from the composer, and dictate into the text field.

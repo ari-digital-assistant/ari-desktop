@@ -49,6 +49,11 @@ impl Log {
         }
     }
 
+    /// The id the next message will have.
+    pub fn next_id(&self) -> u64 {
+        self.next_id
+    }
+
     pub fn messages(&self) -> &[Message] {
         &self.messages
     }

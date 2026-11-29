@@ -14,6 +14,7 @@ mod alarms;
 mod alerts;
 mod ari;
 mod autostart;
+mod bar;
 mod cards;
 mod chat;
 mod conversation;
@@ -62,6 +63,10 @@ struct Args {
     /// Start without opening the window, as Ari does at login.
     #[arg(long)]
     background: bool,
+    /// Open the command bar and listen, as Ari's shortcut does. Bind it to a
+    /// key on a desktop whose shortcut settings Ari can't reach.
+    #[arg(long, conflicts_with = "background")]
+    listen: bool,
 }
 
 fn main() -> glib::ExitCode {
@@ -144,7 +149,9 @@ fn main() -> glib::ExitCode {
                 return glib::ExitCode::FAILURE;
             }
         };
-        if !args.background {
+        if args.listen {
+            app.activate_action("listen", None);
+        } else if !args.background {
             app.activate();
         }
         glib::ExitCode::SUCCESS
@@ -184,6 +191,14 @@ fn install_actions(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ar
     ));
     app.add_action(&preferences);
     app.set_accels_for_action("app.preferences", &["<Control>comma"]);
+
+    let listen = gio::SimpleAction::new("listen", None);
+    listen.connect_activate(glib::clone!(
+        #[weak]
+        ari,
+        move |_, _| ari.open_bar()
+    ));
+    app.add_action(&listen);
 
     let about = gio::SimpleAction::new("about", None);
     about.connect_activate(glib::clone!(

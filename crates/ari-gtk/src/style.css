@@ -70,3 +70,60 @@
   color: white;
   text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
 }
+
+/* The command bar: a panel with room round it for its shadow, the window
+   itself see-through. */
+window.ari-bar {
+  background: none;
+}
+
+.ari-bar .panel {
+  margin: 24px;
+  border-radius: 18px;
+  background-color: color-mix(in srgb, var(--window-bg-color) 96%, transparent);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35),
+    0 0 0 1px color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.ari-bar .header {
+  padding: 14px 16px;
+}
+
+.ari-bar entry.ask {
+  min-height: 38px;
+  padding: 0;
+  font-size: 20px;
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+
+/* What was heard, once Ari has it: dimmed under the answer. */
+.ari-bar entry.ask.heard {
+  color: color-mix(in srgb, currentColor 64%, transparent);
+}
+
+.ari-bar .answer {
+  padding: 16px;
+  border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.ari-bar .footer {
+  padding: 8px 16px;
+  border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.ari-bar .hint {
+  font-size: 12px;
+}
+
+.ari-bar button.key {
+  min-height: 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-bottom-width: 2px;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+}

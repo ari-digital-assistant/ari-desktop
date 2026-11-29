@@ -73,6 +73,19 @@ impl Ari {
         };
         let talking = !matches!(state, SessionState::Idle { .. } | SessionState::Error(_));
         self.talking.set(talking);
+        self.voice_thinking
+            .set(matches!(state, SessionState::Thinking));
+        if let Some(bar) = self.bar.borrow().clone() {
+            bar.set_listening(match &state {
+                SessionState::Preparing { message } => Some(message.as_str()),
+                SessionState::Listening { partial } => Some(partial.as_str()),
+                _ => None,
+            });
+            if !talking {
+                bar.turn_over();
+            }
+        }
+        self.show_in_bar();
         if let Some(window) = self.window() {
             window.chat.set_listening(listening);
             window.chat.set_talking(talking);

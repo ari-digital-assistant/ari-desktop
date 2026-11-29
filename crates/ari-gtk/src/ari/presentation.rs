@@ -421,6 +421,9 @@ impl Ari {
         if let Some(window) = self.window() {
             window.chat.refresh_card(id);
         }
+        if let Some(bar) = self.bar.borrow().as_ref() {
+            bar.refresh_card(id);
+        }
         self.show_timers();
     }
 

@@ -12,7 +12,7 @@ use libadwaita::prelude::*;
 
 use crate::APP_ID;
 use crate::ari::Ari;
-use crate::chat::{Attachments, ChatPage};
+use crate::chat::ChatPage;
 use crate::remembered::RememberedPage;
 use crate::skills::SkillsPage;
 use crate::timers::TimersPage;
@@ -76,15 +76,7 @@ pub struct Window {
 
 impl Window {
     pub fn new(app: &adw::Application, ari: &Rc<Ari>) -> Rc<Self> {
-        let weak = Rc::downgrade(ari);
-        let attachments = Attachments {
-            card: Box::new(move |id| weak.upgrade()?.card_widget(id)),
-            open_skill: Rc::new(glib::clone!(
-                #[weak]
-                ari,
-                move |id| ari.show_skill(id)
-            )),
-        };
+        let attachments = ari.attachments();
         let chat = ChatPage::new(
             glib::clone!(
                 #[weak]

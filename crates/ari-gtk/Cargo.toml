@@ -54,6 +54,7 @@ pulldown-cmark = { version = "0.13.6", default-features = false }
 gstreamer = "0.25.4"
 # The microphone, through GStreamer's appsink, from PipeWire or PulseAudio.
 gstreamer-app = "0.25.2"
+gtk4-layer-shell = "0.8.1"
 # Speech model downloads, with the client and checksum the engine already
 # builds with.
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }

@@ -3,6 +3,7 @@ crates/ari-gtk/src/ari.rs
 crates/ari-gtk/src/ari/presentation.rs
 crates/ari-gtk/src/ari/voice.rs
 crates/ari-gtk/src/autostart.rs
+crates/ari-gtk/src/bar.rs
 crates/ari-gtk/src/chat.rs
 crates/ari-gtk/src/engine.rs
 crates/ari-gtk/src/fields.rs
