@@ -12,8 +12,10 @@ use tracing::warn;
 
 use crate::ari::{Ari, Download, SPEECH_KEY};
 use crate::fields::{self, Changed};
+use crate::hyprland::Block;
 use crate::links::{MAPS, SEARCH_ENGINES};
 use crate::providers::{self, LANGUAGES, language_name};
+use crate::shortcut;
 use crate::skills::saving_failed;
 use crate::{autostart, hyprland, speech_models, voices};
 
@@ -41,6 +43,7 @@ pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) 
         .icon_name("preferences-system-symbolic")
         .build();
     page.add(&group);
+    page.add(&shortcut_group(ari, &dialog));
     page.add(&language_group(settings));
     page.add(&conversation_group(settings));
     page.add(&web_group(settings));
@@ -701,7 +704,7 @@ fn hyprland_row(dialog: &adw::PreferencesDialog, settings: &gio::Settings) -> ad
         dialog,
         #[weak]
         row,
-        move |button| toggle_hyprland(&dialog, &row, button)
+        move |button| toggle_hyprland(&dialog, &row, button, Block::Autostart)
     ));
 
     // Switching "Start at Login" off takes Ari out of the config; show that
@@ -731,11 +734,16 @@ fn hyprland_row(dialog: &adw::PreferencesDialog, settings: &gio::Settings) -> ad
 
 // Kept out of the `glib::clone!` above: xgettext doesn't look for strings
 // inside macro calls.
-fn toggle_hyprland(dialog: &adw::PreferencesDialog, row: &adw::ActionRow, button: &gtk4::Button) {
+fn toggle_hyprland(
+    dialog: &adw::PreferencesDialog,
+    row: &adw::ActionRow,
+    button: &gtk4::Button,
+    block: Block,
+) {
     if let Some(config) = hyprland::Config::find() {
-        let result = match config.has_ari() {
-            Ok(true) => config.remove_ari().map(|_| ()),
-            Ok(false) => config.add_ari(),
+        let result = match config.has(block) {
+            Ok(true) => config.remove(block).map(|_| ()),
+            Ok(false) => config.add(block),
             Err(error) => Err(error),
         };
         if let Err(error) = result {
@@ -745,7 +753,10 @@ fn toggle_hyprland(dialog: &adw::PreferencesDialog, row: &adw::ActionRow, button
             dialog.add_toast(adw::Toast::new(&message));
         }
     }
-    show_hyprland_state(row, button);
+    match block {
+        Block::Autostart => show_hyprland_state(row, button),
+        Block::Shortcut => show_hyprland_shortcut(row, button),
+    }
 }
 
 fn show_hyprland_state(row: &adw::ActionRow, button: &gtk4::Button) {
@@ -759,7 +770,7 @@ fn show_hyprland_state(row: &adw::ActionRow, button: &gtk4::Button) {
         return;
     };
     button.set_visible(true);
-    match config.has_ari() {
+    match config.has(Block::Autostart) {
         Ok(true) => {
             row.set_subtitle(&gettext(
                 "Ari is in your Hyprland config, so it starts with Hyprland.",
@@ -770,6 +781,89 @@ fn show_hyprland_state(row: &adw::ActionRow, button: &gtk4::Button) {
             row.set_subtitle(&format!(
                 "{intro} {}",
                 gettext("Ari can add itself to your Hyprland config.")
+            ));
+            button.set_label(&gettext("Add"));
+        }
+        Err(error) => {
+            warn!(%error, path = %config.path().display(), "couldn't read the Hyprland config");
+            row.set_subtitle(
+                &gettext("Couldn't read your Hyprland config: {}")
+                    .replace("{}", &error.to_string()),
+            );
+            button.set_visible(false);
+        }
+    }
+}
+
+/// The shortcut that opens the command bar: on Hyprland a key Ari can add to
+/// its config, elsewhere the one the desktop's shortcuts portal holds, or,
+/// without the portal, how to bind one by hand.
+fn shortcut_group(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Command Bar"))
+        .description(gettext(
+            "A bar that listens, wherever you are, and answers there.",
+        ))
+        .build();
+    let button = gtk4::Button::builder().valign(gtk4::Align::Center).build();
+    let row = adw::ActionRow::builder()
+        .title(gettext("Keyboard Shortcut"))
+        .build();
+    row.add_suffix(&button);
+    group.add(&row);
+    if hyprland::running() {
+        show_hyprland_shortcut(&row, &button);
+        button.connect_clicked(glib::clone!(
+            #[weak]
+            dialog,
+            #[weak]
+            row,
+            move |button| toggle_hyprland(&dialog, &row, button, Block::Shortcut)
+        ));
+        return group;
+    }
+    match ari.shortcuts.state() {
+        shortcut::State::Bound { keys, changeable } => {
+            row.set_subtitle(&if keys.is_empty() {
+                gettext("Not set yet.")
+            } else {
+                keys
+            });
+            button.set_label(&gettext("Change"));
+            button.set_visible(changeable);
+            button.connect_clicked(glib::clone!(
+                #[weak]
+                ari,
+                move |_| ari.shortcuts.change()
+            ));
+        }
+        shortcut::State::Unavailable => {
+            row.set_subtitle(&gettext(
+                "Your desktop can't give Ari a shortcut. Bind “ari-gtk --listen” to a key in its keyboard settings.",
+            ));
+            button.set_visible(false);
+        }
+    }
+    group
+}
+
+fn show_hyprland_shortcut(row: &adw::ActionRow, button: &gtk4::Button) {
+    let Some(config) = hyprland::Config::find() else {
+        row.set_subtitle(&gettext(
+            "Ari couldn't find your Hyprland config. Bind “ari-gtk --listen” to a key in it.",
+        ));
+        button.set_visible(false);
+        return;
+    };
+    button.set_visible(true);
+    match config.has(Block::Shortcut) {
+        Ok(true) => {
+            row.set_subtitle(&gettext("Super+A, in your Hyprland config."));
+            button.set_label(&gettext("Remove"));
+        }
+        Ok(false) => {
+            row.set_subtitle(&gettext(
+                "Hyprland binds keys in its config. Ari can add Super+A there.",
             ));
             button.set_label(&gettext("Add"));
         }

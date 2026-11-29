@@ -145,6 +145,7 @@ dependencies = [
  "ari-voice",
  "ashpd",
  "clap",
+ "futures-util",
  "gettext-rs",
  "glib-build-tools",
  "gstreamer",

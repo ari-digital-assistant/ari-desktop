@@ -63,3 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Ari" carries on in the window, Esc closes it, and it closes by itself a while after an
   answer unless the pointer is on it. On Hyprland, KDE and Sway it floats over everything;
   on GNOME it's a small window.
+- A shortcut opens the command bar from anywhere. GNOME 48 and later and KDE ask you to
+  accept it, suggesting Super+A, and Preferences can change it. On Hyprland, which binds
+  keys in its own config, Preferences can add Super+A there and take it out again.
+  Elsewhere, bind `ari-gtk --listen` to a key in your desktop's settings.

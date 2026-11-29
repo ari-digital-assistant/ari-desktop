@@ -30,6 +30,7 @@ use crate::cards::Cards;
 use crate::conversation::{Attachment, Log};
 use crate::engine::{Engine, Event, Setup, conversation_length};
 use crate::mic::Mic;
+use crate::shortcut::{self, Shortcuts};
 use crate::speech_out::SpeechOut;
 use crate::window::{Page, Window};
 use crate::{providers, store};
@@ -65,6 +66,8 @@ pub struct Ari {
     voice_thinking: Cell<bool>,
     /// The command bar, while it's open.
     bar: RefCell<Option<Rc<CommandBar>>>,
+    /// The shortcut that opens it.
+    pub shortcuts: Shortcuts,
     /// The "your turn" cue while it plays.
     cue: RefCell<Option<Player>>,
     /// Ari's voice.
@@ -112,6 +115,7 @@ impl Ari {
             talking: Cell::default(),
             voice_thinking: Cell::default(),
             bar: RefCell::default(),
+            shortcuts: Shortcuts::default(),
             cue: RefCell::default(),
             speech_out,
             preview: RefCell::default(),
@@ -140,6 +144,7 @@ impl Ari {
         ));
         ari.follow(settings);
         ari.follow_voice();
+        glib::spawn_future_local(shortcut::run(Rc::downgrade(&ari)));
         // What came while Ari wasn't running is reported missed.
         ari.due();
         ari.watch_updates();

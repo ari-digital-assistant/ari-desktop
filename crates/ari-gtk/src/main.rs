@@ -30,6 +30,7 @@ mod mpris;
 mod preferences;
 mod providers;
 mod remembered;
+mod shortcut;
 mod skill_settings;
 mod skills;
 mod speech_models;

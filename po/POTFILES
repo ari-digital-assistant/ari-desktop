@@ -9,6 +9,7 @@ crates/ari-gtk/src/engine.rs
 crates/ari-gtk/src/fields.rs
 crates/ari-gtk/src/preferences.rs
 crates/ari-gtk/src/remembered.rs
+crates/ari-gtk/src/shortcut.rs
 crates/ari-gtk/src/skills.rs
 crates/ari-gtk/src/speech_models.rs
 crates/ari-gtk/src/timers.rs

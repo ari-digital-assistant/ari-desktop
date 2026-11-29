@@ -1,7 +1,8 @@
-//! Starting at login on Hyprland, which runs no XDG autostart entries: what
-//! starts with it is whatever its own config starts. Ari adds itself only when
-//! the user asks, between markers, so it can find its lines and take them out
-//! again and never touches the rest of the file.
+//! Ari's lines in Hyprland's config: starting at login, since Hyprland runs no
+//! XDG autostart entries, and the key that opens the command bar, since its
+//! shortcuts portal leaves binding keys to the config. Ari adds each only when
+//! the user asks, between markers of its own, so it can find its lines and
+//! take them out again and never touches the rest of the file.
 //!
 //! Hyprland 0.55 moved its config to Lua (`hyprland.lua`) and still reads the
 //! older `hyprland.conf` when there's no Lua file, so both are handled.
@@ -16,6 +17,15 @@ use crate::APP_ID;
 /// Whether this session is Hyprland's.
 pub fn running() -> bool {
     std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+}
+
+/// What Ari adds to the config.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Block {
+    /// Start Ari, without a window, when Hyprland starts.
+    Autostart,
+    /// Super+A opens the command bar, listening.
+    Shortcut,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,23 +60,26 @@ impl Config {
         &self.path
     }
 
-    pub fn has_ari(&self) -> io::Result<bool> {
+    pub fn has(&self, block: Block) -> io::Result<bool> {
         let text = std::fs::read_to_string(&self.path)?;
-        Ok(find_block(&text, self.syntax).is_some())
+        Ok(find_block(&text, block, self.syntax).is_some())
     }
 
-    pub fn add_ari(&self) -> io::Result<()> {
+    pub fn add(&self, block: Block) -> io::Result<()> {
         let text = std::fs::read_to_string(&self.path)?;
-        if find_block(&text, self.syntax).is_some() {
+        if find_block(&text, block, self.syntax).is_some() {
             return Ok(());
         }
-        replace(&self.path, &with_block(&text, self.syntax, &command()?))
+        replace(
+            &self.path,
+            &with_block(&text, block, self.syntax, &command(block)?),
+        )
     }
 
-    /// Take Ari's lines out. Returns whether there were any.
-    pub fn remove_ari(&self) -> io::Result<bool> {
+    /// Take Ari's lines for `block` out. Returns whether there were any.
+    pub fn remove(&self, block: Block) -> io::Result<bool> {
         let text = std::fs::read_to_string(&self.path)?;
-        match without_block(&text, self.syntax)? {
+        match without_block(&text, block, self.syntax)? {
             Some(text) => replace(&self.path, &text).map(|()| true),
             None => Ok(false),
         }
@@ -84,16 +97,17 @@ fn config_home() -> PathBuf {
     }
 }
 
-/// The shell command that starts Ari without a window.
-fn command() -> io::Result<String> {
+/// The shell command `block` runs: Ari without a window, or its command bar.
+fn command(block: Block) -> io::Result<String> {
+    let flag = match block {
+        Block::Autostart => "--background",
+        Block::Shortcut => "--listen",
+    };
     if ashpd::is_sandboxed() {
-        return Ok(format!("flatpak run {APP_ID} --background"));
+        return Ok(format!("flatpak run {APP_ID} {flag}"));
     }
     let exe = std::env::current_exe()?;
-    Ok(format!(
-        "{} --background",
-        shell_quote(&exe.to_string_lossy())
-    ))
+    Ok(format!("{} {flag}", shell_quote(&exe.to_string_lossy())))
 }
 
 /// Write `text` over the file at `path` in one step, since Hyprland reloads
@@ -114,33 +128,50 @@ fn replace(path: &Path, text: &str) -> io::Result<()> {
     std::fs::rename(&temporary, &target)
 }
 
-fn markers(syntax: Syntax) -> (&'static str, &'static str) {
-    match syntax {
-        Syntax::Lua => (
+fn markers(block: Block, syntax: Syntax) -> (&'static str, &'static str) {
+    match (block, syntax) {
+        (Block::Autostart, Syntax::Lua) => (
             "-- >>> Ari: start at login. Ari's Preferences add and remove this.",
             "-- <<< Ari",
         ),
-        Syntax::Hyprlang => (
+        (Block::Autostart, Syntax::Hyprlang) => (
             "# >>> Ari: start at login. Ari's Preferences add and remove this.",
             "# <<< Ari",
+        ),
+        (Block::Shortcut, Syntax::Lua) => (
+            "-- >>> Ari: its shortcut. Ari's Preferences add and remove this.",
+            "-- <<< Ari's shortcut",
+        ),
+        (Block::Shortcut, Syntax::Hyprlang) => (
+            "# >>> Ari: its shortcut. Ari's Preferences add and remove this.",
+            "# <<< Ari's shortcut",
         ),
     }
 }
 
-fn statement(syntax: Syntax, command: &str) -> String {
-    match syntax {
-        Syntax::Lua => format!(
+fn statement(block: Block, syntax: Syntax, command: &str) -> String {
+    match (block, syntax) {
+        (Block::Autostart, Syntax::Lua) => format!(
             "hl.on(\"hyprland.start\", function() hl.exec_cmd(\"{}\") end)",
             lua_escape(command)
         ),
+        (Block::Shortcut, Syntax::Lua) => format!(
+            "hl.bind(\"SUPER + A\", hl.dsp.exec_cmd(\"{}\"))",
+            lua_escape(command)
+        ),
         // A `#` starts a comment in hyprlang; `##` is a literal one.
-        Syntax::Hyprlang => format!("exec-once = {}", command.replace('#', "##")),
+        (Block::Autostart, Syntax::Hyprlang) => {
+            format!("exec-once = {}", command.replace('#', "##"))
+        }
+        (Block::Shortcut, Syntax::Hyprlang) => {
+            format!("bind = SUPER, A, exec, {}", command.replace('#', "##"))
+        }
     }
 }
 
 /// Line indexes of the begin marker and, if present, the end marker after it.
-fn find_block(text: &str, syntax: Syntax) -> Option<(usize, Option<usize>)> {
-    let (begin, end) = markers(syntax);
+fn find_block(text: &str, block: Block, syntax: Syntax) -> Option<(usize, Option<usize>)> {
+    let (begin, end) = markers(block, syntax);
     let lines: Vec<&str> = text.lines().collect();
     let start = lines.iter().position(|line| line.trim_end() == begin)?;
     let finish = lines[start..]
@@ -150,8 +181,8 @@ fn find_block(text: &str, syntax: Syntax) -> Option<(usize, Option<usize>)> {
     Some((start, finish))
 }
 
-fn with_block(text: &str, syntax: Syntax, command: &str) -> String {
-    let (begin, end) = markers(syntax);
+fn with_block(text: &str, block: Block, syntax: Syntax, command: &str) -> String {
+    let (begin, end) = markers(block, syntax);
     let mut out = text.to_owned();
     if !out.is_empty() {
         if !out.ends_with('\n') {
@@ -161,7 +192,7 @@ fn with_block(text: &str, syntax: Syntax, command: &str) -> String {
     }
     out.push_str(begin);
     out.push('\n');
-    out.push_str(&statement(syntax, command));
+    out.push_str(&statement(block, syntax, command));
     out.push('\n');
     out.push_str(end);
     out.push('\n');
@@ -170,8 +201,8 @@ fn with_block(text: &str, syntax: Syntax, command: &str) -> String {
 
 /// The text with Ari's block taken out, and the blank line `with_block` put
 /// before it; `None` when there's no block.
-fn without_block(text: &str, syntax: Syntax) -> io::Result<Option<String>> {
-    let Some((start, finish)) = find_block(text, syntax) else {
+fn without_block(text: &str, block: Block, syntax: Syntax) -> io::Result<Option<String>> {
+    let Some((start, finish)) = find_block(text, block, syntax) else {
         return Ok(None);
     };
     let Some(finish) = finish else {
@@ -226,7 +257,12 @@ mod tests {
     fn the_lua_block_is_appended_after_a_blank_line() {
         let text = "require(\"conf.autostart\")\n";
         assert_eq!(
-            with_block(text, Syntax::Lua, "/usr/bin/ari-gtk --background"),
+            with_block(
+                text,
+                Block::Autostart,
+                Syntax::Lua,
+                "/usr/bin/ari-gtk --background"
+            ),
             format!("require(\"conf.autostart\")\n\n{LUA_BLOCK}")
         );
     }
@@ -234,7 +270,12 @@ mod tests {
     #[test]
     fn a_file_without_a_final_newline_gets_one() {
         assert_eq!(
-            with_block("a = 1", Syntax::Lua, "/usr/bin/ari-gtk --background"),
+            with_block(
+                "a = 1",
+                Block::Autostart,
+                Syntax::Lua,
+                "/usr/bin/ari-gtk --background"
+            ),
             format!("a = 1\n\n{LUA_BLOCK}")
         );
     }
@@ -242,7 +283,12 @@ mod tests {
     #[test]
     fn hyprlang_gets_exec_once_with_hashes_doubled() {
         assert_eq!(
-            with_block("", Syntax::Hyprlang, "'/opt/#1/ari-gtk' --background"),
+            with_block(
+                "",
+                Block::Autostart,
+                Syntax::Hyprlang,
+                "'/opt/#1/ari-gtk' --background"
+            ),
             "# >>> Ari: start at login. Ari's Preferences add and remove this.\n\
              exec-once = '/opt/##1/ari-gtk' --background\n\
              # <<< Ari\n"
@@ -253,9 +299,11 @@ mod tests {
     fn removing_restores_the_file_exactly() {
         for original in ["", "monitor = ,preferred,auto,1\n", "a\n\nb\n"] {
             for syntax in [Syntax::Lua, Syntax::Hyprlang] {
-                let added = with_block(original, syntax, "ari-gtk --background");
+                let added = with_block(original, Block::Autostart, syntax, "ari-gtk --background");
                 assert_eq!(
-                    without_block(&added, syntax).unwrap().as_deref(),
+                    without_block(&added, Block::Autostart, syntax)
+                        .unwrap()
+                        .as_deref(),
                     Some(original),
                     "{syntax:?} {original:?}"
                 );
@@ -267,30 +315,76 @@ mod tests {
     fn the_block_is_removed_from_the_middle_of_the_file() {
         let text = format!("before\n\n{LUA_BLOCK}after\n");
         assert_eq!(
-            without_block(&text, Syntax::Lua).unwrap().as_deref(),
+            without_block(&text, Block::Autostart, Syntax::Lua)
+                .unwrap()
+                .as_deref(),
             Some("before\nafter\n")
         );
     }
 
     #[test]
     fn no_block_means_nothing_to_remove() {
-        assert_eq!(without_block("a = 1\n", Syntax::Lua).unwrap(), None);
-        assert!(find_block("a = 1\n", Syntax::Lua).is_none());
+        assert_eq!(
+            without_block("a = 1\n", Block::Autostart, Syntax::Lua).unwrap(),
+            None
+        );
+        assert!(find_block("a = 1\n", Block::Autostart, Syntax::Lua).is_none());
     }
 
     #[test]
     fn a_block_without_its_end_marker_is_left_alone() {
         let text = "-- >>> Ari: start at login. Ari's Preferences add and remove this.\nhl.on()\n";
         assert_eq!(
-            without_block(text, Syntax::Lua).unwrap_err().kind(),
+            without_block(text, Block::Autostart, Syntax::Lua)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
     }
 
     #[test]
     fn the_other_syntax_markers_are_not_ours() {
-        let added = with_block("", Syntax::Hyprlang, "ari-gtk --background");
-        assert!(find_block(&added, Syntax::Lua).is_none());
+        let added = with_block(
+            "",
+            Block::Autostart,
+            Syntax::Hyprlang,
+            "ari-gtk --background",
+        );
+        assert!(find_block(&added, Block::Autostart, Syntax::Lua).is_none());
+    }
+
+    #[test]
+    fn the_shortcut_binds_super_a_to_the_command_bar() {
+        assert_eq!(
+            statement(Block::Shortcut, Syntax::Lua, "/usr/bin/ari-gtk --listen"),
+            r#"hl.bind("SUPER + A", hl.dsp.exec_cmd("/usr/bin/ari-gtk --listen"))"#
+        );
+        assert_eq!(
+            statement(Block::Shortcut, Syntax::Hyprlang, "ari-gtk --listen"),
+            "bind = SUPER, A, exec, ari-gtk --listen"
+        );
+    }
+
+    #[test]
+    fn each_block_comes_and_goes_without_the_other() {
+        for syntax in [Syntax::Lua, Syntax::Hyprlang] {
+            let original = "a = 1\n";
+            let autostart = with_block(original, Block::Autostart, syntax, "ari-gtk --background");
+            let both = with_block(&autostart, Block::Shortcut, syntax, "ari-gtk --listen");
+            assert!(find_block(&both, Block::Autostart, syntax).is_some());
+            assert!(find_block(&both, Block::Shortcut, syntax).is_some());
+            let shortcut_only = without_block(&both, Block::Autostart, syntax)
+                .unwrap()
+                .unwrap();
+            assert!(find_block(&shortcut_only, Block::Autostart, syntax).is_none());
+            assert_eq!(
+                without_block(&shortcut_only, Block::Shortcut, syntax)
+                    .unwrap()
+                    .as_deref(),
+                Some(original),
+                "{syntax:?}"
+            );
+        }
     }
 
     #[test]
@@ -303,7 +397,7 @@ mod tests {
     #[test]
     fn lua_strings_are_escaped() {
         assert_eq!(
-            statement(Syntax::Lua, r#"'/a "b"\c' --background"#),
+            statement(Block::Autostart, Syntax::Lua, r#"'/a "b"\c' --background"#),
             r#"hl.on("hyprland.start", function() hl.exec_cmd("'/a \"b\"\\c' --background") end)"#
         );
     }

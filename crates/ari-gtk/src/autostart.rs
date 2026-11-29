@@ -50,7 +50,7 @@ fn forget_hyprland() {
     let Some(config) = hyprland::Config::find() else {
         return;
     };
-    match config.remove_ari() {
+    match config.remove(hyprland::Block::Autostart) {
         Ok(true) => info!(path = %config.path().display(), "took Ari out of the Hyprland config"),
         Ok(false) => {}
         Err(error) => {

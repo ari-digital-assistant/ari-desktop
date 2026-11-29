@@ -16,7 +16,7 @@ workspace = true
 gtk4 = { version = "0.11", features = ["v4_22"] }
 libadwaita = { version = "0.9", features = ["v1_9"] }
 # The Background portal, for starting at login inside Flatpak.
-ashpd = { version = "0.14", default-features = false, features = ["tokio", "background"] }
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "background", "global_shortcuts"] }
 # ashpd's D-Bus connection runs on Tokio; see `main`. Its channel carries the
 # engine's callbacks to the main loop.
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
@@ -55,6 +55,7 @@ gstreamer = "0.25.4"
 # The microphone, through GStreamer's appsink, from PipeWire or PulseAudio.
 gstreamer-app = "0.25.2"
 gtk4-layer-shell = "0.8.1"
+futures-util = { version = "0.3.34", default-features = false }
 # Speech model downloads, with the client and checksum the engine already
 # builds with.
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }
