@@ -1,6 +1,7 @@
 //! The microphone, through GStreamer from PipeWire or PulseAudio: 16 kHz
 //! mono, handed on in 30 ms reads as the voice pipeline takes them. Open
-//! only while Ari is listening.
+//! only while Ari is listening, or through a conversation Ari can be
+//! interrupted in.
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -11,7 +12,7 @@ use tracing::warn;
 /// 30 ms at 16 kHz, as Android reads.
 const READ: usize = 480;
 
-const PIPELINE: &str = "autoaudiosrc ! audioconvert ! audioresample \
+const PIPELINE: &str = "audioconvert name=convert ! audioresample \
     ! audio/x-raw,format=S16LE,rate=16000,channels=1,layout=interleaved \
     ! appsink name=sink sync=false";
 
@@ -21,13 +22,30 @@ pub struct Mic {
 }
 
 impl Mic {
-    /// Start reading the default microphone. `push` gets each read, on
-    /// GStreamer's thread.
-    pub fn open(push: impl Fn(&[i16]) + Send + 'static) -> Result<Self, glib::Error> {
+    /// Start reading the source named `device`, or the default microphone.
+    /// `push` gets each read, on GStreamer's thread.
+    pub fn open(
+        device: Option<&str>,
+        push: impl Fn(&[i16]) + Send + 'static,
+    ) -> Result<Self, glib::Error> {
         gst::init()?;
+        let failed =
+            |error: glib::BoolError| glib::Error::new(gst::CoreError::Failed, &error.message);
         let pipeline = gst::parse::launch(PIPELINE)?
             .downcast::<gst::Pipeline>()
             .map_err(|_| glib::Error::new(gst::CoreError::Failed, "not a pipeline"))?;
+        let source = match device {
+            Some(device) => gst::ElementFactory::make("pulsesrc")
+                .property("device", device)
+                .build(),
+            None => gst::ElementFactory::make("autoaudiosrc").build(),
+        }
+        .map_err(failed)?;
+        let convert = pipeline
+            .by_name("convert")
+            .ok_or_else(|| glib::Error::new(gst::CoreError::Failed, "no audioconvert"))?;
+        pipeline.add(&source).map_err(failed)?;
+        source.link(&convert).map_err(failed)?;
         let sink = pipeline
             .by_name("sink")
             .and_then(|sink| sink.downcast::<gst_app::AppSink>().ok())

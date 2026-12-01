@@ -19,7 +19,7 @@ use gstreamer_app as gst_app;
 use gtk4::{gio, glib};
 use tracing::{info, warn};
 
-const PIPELINE: &str = "appsrc name=src format=time ! audioconvert ! audioresample ! autoaudiosink";
+const PIPELINE: &str = "appsrc name=src format=time ! audioconvert ! audioresample name=resample";
 
 /// The voice loaded. Its speaker is held by the thread voicing an answer
 /// while it does; the rest is for the main loop.
@@ -37,6 +37,8 @@ struct Inner {
     loaded: RefCell<Option<Arc<Loaded>>>,
     waiting: RefCell<VecDeque<(u64, String)>>,
     playing: RefCell<Option<Playing>>,
+    /// The output to play into instead of the default.
+    sink: RefCell<Option<String>>,
     /// Tells one pipeline's end from another's.
     plays: Cell<u64>,
     finished: Box<dyn Fn(u64)>,
@@ -69,6 +71,7 @@ impl SpeechOut {
                 loaded: RefCell::default(),
                 waiting: RefCell::default(),
                 playing: RefCell::default(),
+                sink: RefCell::default(),
                 plays: Cell::default(),
                 finished: Box::new(finished),
             }),
@@ -119,6 +122,12 @@ impl SpeechOut {
     /// Stop speaking, and say nothing of what was waiting.
     pub fn stop(&self) {
         self.inner.cut();
+    }
+
+    /// Play the answers from the next one on into the output named `sink`,
+    /// or the default.
+    pub fn play_through(&self, sink: Option<String>) {
+        *self.inner.sink.borrow_mut() = sink;
     }
 }
 
@@ -173,6 +182,16 @@ impl Inner {
             .map_err(|e| e.to_string())?
             .downcast::<gst::Pipeline>()
             .map_err(|_| "not a pipeline")?;
+        let output = match this.sink.borrow().as_deref() {
+            Some(device) => gst::ElementFactory::make("pulsesink")
+                .property("device", device)
+                .build(),
+            None => gst::ElementFactory::make("autoaudiosink").build(),
+        }
+        .map_err(|e| e.to_string())?;
+        let resample = pipeline.by_name("resample").ok_or("no audioresample")?;
+        pipeline.add(&output).map_err(|e| e.to_string())?;
+        resample.link(&output).map_err(|e| e.to_string())?;
         let src = pipeline
             .by_name("src")
             .and_then(|src| src.downcast::<gst_app::AppSrc>().ok())

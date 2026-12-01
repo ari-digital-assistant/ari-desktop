@@ -69,3 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Elsewhere, bind `ari-gtk --listen` to a key in your desktop's settings.
 - A cloud assistant answers a typed question at more length, with lists and bold text
   where they help; a spoken answer stays one short sentence.
+- Talk over Ari in a conversation ("let's talk") to cut it off, where PipeWire's echo
+  canceller (its echo-cancel module) is set up: Ari listens through it while speaking,
+  and plays its voice into it so it knows what to take out. Without one, Ari finishes
+  speaking before it listens, as before. Ari notices the echo canceller come and go.

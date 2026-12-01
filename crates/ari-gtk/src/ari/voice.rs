@@ -1,6 +1,7 @@
 //! Spoken turns: the microphone, open only while Ari listens, the turn's
-//! state for the window, the "your turn" cue, how speech is transcribed, and
-//! the voice Ari answers in.
+//! state for the window, the "your turn" cue, how speech is transcribed, the
+//! voice Ari answers in, and talking over Ari where an echo canceller lets
+//! the microphone stay open while it speaks.
 
 use std::rc::Rc;
 
@@ -9,14 +10,15 @@ use ari_voice::tts_voices::{self, PiperVoice};
 use tokio::sync::watch;
 
 use ari_voice::cloud_stt::CloudSttService;
-use ari_voice::session::{SessionError, SessionState};
+use ari_voice::session::{CaptureMode, SessionError, SessionState};
 use gettextrs::gettext;
 use gtk4::glib;
 use gtk4::prelude::*;
-use tracing::warn;
+use tracing::{info, warn};
 
 use super::Ari;
 use crate::alerts;
+use crate::echo_cancel::EchoCanceller;
 use crate::engine::{self, Speech};
 use crate::{speech_models, voices};
 
@@ -46,7 +48,12 @@ impl Ari {
         if self.mic.borrow().is_some() {
             return true;
         }
-        match self.engine.open_mic() {
+        let device = self
+            .echo
+            .get()
+            .filter(|_| self.conversation.get())
+            .and_then(EchoCanceller::source);
+        match self.engine.open_mic(device.as_deref()) {
             Ok(mic) => {
                 *self.mic.borrow_mut() = Some(mic);
                 true
@@ -61,7 +68,8 @@ impl Ari {
     }
 
     /// The turn's state for the window, and the microphone open only while
-    /// Ari listens: without an echo canceller it would hear Ari's own voice.
+    /// Ari listens, or through a conversation with an echo canceller: without
+    /// one it would hear Ari's own voice.
     pub(super) fn voice_state(&self, state: SessionState) {
         let listening = match &state {
             SessionState::Preparing { message } => Some(message.clone()),
@@ -101,9 +109,45 @@ impl Ari {
                     self.log.borrow().save();
                 }
             }
+            _ if self.conversation.get() => {}
             _ => {
                 self.mic.borrow_mut().take();
             }
+        }
+    }
+
+    /// Tell the voice session whether there's an echo canceller, now and as
+    /// it comes and goes.
+    pub(super) fn watch_echo_canceller(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let watched = EchoCanceller::watch(move |present| {
+            info!(present, "echo canceller");
+            if let Some(ari) = weak.upgrade() {
+                ari.engine.set_echo_canceller(present);
+            }
+        });
+        match watched {
+            Ok(echo) => {
+                let _ = self.echo.set(echo);
+            }
+            Err(error) => warn!(%error, "can't watch for an echo canceller"),
+        }
+    }
+
+    /// A conversation the user can talk over Ari in begins or ends. Through
+    /// it the microphone stays open on the echo canceller's source, and Ari
+    /// speaks into its sink so it knows what to take out.
+    pub(super) fn capture_mode(&self, mode: CaptureMode) {
+        let conversation = mode == CaptureMode::Conversation;
+        self.conversation.set(conversation);
+        let echo = self.echo.get().filter(|_| conversation);
+        self.speech_out
+            .play_through(echo.and_then(EchoCanceller::sink));
+        // Opened again on the echo canceller. A conversation ends as the
+        // session goes idle, so after one it stays closed until Ari listens.
+        self.mic.borrow_mut().take();
+        if conversation {
+            self.open_mic();
         }
     }
 

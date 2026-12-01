@@ -19,6 +19,7 @@ mod cards;
 mod chat;
 mod conversation;
 mod downloads;
+mod echo_cancel;
 mod engine;
 mod fields;
 mod hyprland;

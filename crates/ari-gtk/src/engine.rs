@@ -16,8 +16,8 @@ use ari_skill_loader::{Capability, HostCapabilities, LoadOptions, LocaleProvider
 use ari_voice::cloud_stt::CloudSttService;
 use ari_voice::pipeline::{LogLevel, VoiceHost, VoicePipeline};
 use ari_voice::session::{
-    ActionOutcome, CaptureMode, CardPressed, InterceptTargets, LoggedTurn, Phrase, SessionHost,
-    SessionState, TypedFinish,
+    ActionOutcome, CaptureMode, CardPressed, InterceptTargets, LoggedTurn, Phrase, SessionConfig,
+    SessionHost, SessionState, TypedFinish,
 };
 use ari_voice::stt_models;
 use ari_voice::wake_log::WakeLog;
@@ -100,6 +100,9 @@ pub enum Event {
     State(SessionState),
     /// Play the "your turn" cue at this volume (0 to 1).
     Cue(f32),
+    /// A conversation the user can talk over Ari in has begun
+    /// (`Conversation`) or ended (`Normal`).
+    CaptureMode(CaptureMode),
 }
 
 /// How the user wants speech transcribed, as Preferences sets it.
@@ -329,12 +332,23 @@ impl Engine {
         gio::spawn_blocking(move || host.load_speech_model())
     }
 
-    /// Start reading the microphone into the voice pipeline. What it heard
-    /// the last time it was open is never taken for the user's words.
-    pub fn open_mic(&self) -> Result<Mic, gtk4::glib::Error> {
+    /// Start reading the source named `device`, or the default microphone,
+    /// into the voice pipeline. What it heard the last time it was open is
+    /// never taken for the user's words.
+    pub fn open_mic(&self, device: Option<&str>) -> Result<Mic, gtk4::glib::Error> {
         self.pipeline.mic_opened();
         let pipeline = self.pipeline.clone();
-        Mic::open(move |samples| pipeline.push_audio(samples))
+        Mic::open(device, move |samples| pipeline.push_audio(samples))
+    }
+
+    /// Whether there's an echo canceller to listen through while Ari speaks.
+    /// With one, the user can talk over Ari in a conversation.
+    pub fn set_echo_canceller(&self, present: bool) {
+        self.pipeline.configure_session(SessionConfig {
+            barge_in_enabled: true,
+            echo_canceller: present,
+            ..SessionConfig::default()
+        });
     }
 
     /// Begin a voice turn, which says where it is through [`Event::State`].
@@ -468,7 +482,9 @@ impl SessionHost for Host {
         }
     }
 
-    fn capture_mode(&self, _mode: CaptureMode) {}
+    fn capture_mode(&self, mode: CaptureMode) {
+        self.send(Event::CaptureMode(mode));
+    }
 
     /// The downloaded on-device model for Ari's language: the one picked in
     /// Preferences while it serves the language, else the recommended one.

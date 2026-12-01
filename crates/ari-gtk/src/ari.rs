@@ -9,7 +9,7 @@ mod voice;
 pub use presentation::dismiss_notification;
 pub use voice::{Download, SPEECH_KEY};
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -28,6 +28,7 @@ use crate::alerts::{Player, Sounding};
 use crate::bar::CommandBar;
 use crate::cards::Cards;
 use crate::conversation::{Attachment, Log};
+use crate::echo_cancel::EchoCanceller;
 use crate::engine::{Engine, Event, Setup, conversation_length};
 use crate::mic::Mic;
 use crate::shortcut::{self, Shortcuts};
@@ -60,6 +61,11 @@ pub struct Ari {
     muted: Cell<Option<f64>>,
     /// The microphone, open while Ari listens.
     mic: RefCell<Option<Mic>>,
+    /// PipeWire's echo canceller, watched for.
+    echo: OnceCell<EchoCanceller>,
+    /// In a conversation the user can talk over Ari in, which keeps the
+    /// microphone open, listening through the echo canceller.
+    conversation: Cell<bool>,
     /// A voice turn is under way.
     talking: Cell<bool>,
     /// A voice turn has been heard and waits on its answer.
@@ -112,6 +118,8 @@ impl Ari {
             deadline: RefCell::default(),
             muted: Cell::default(),
             mic: RefCell::default(),
+            echo: OnceCell::new(),
+            conversation: Cell::default(),
             talking: Cell::default(),
             voice_thinking: Cell::default(),
             bar: RefCell::default(),
@@ -144,6 +152,7 @@ impl Ari {
         ));
         ari.follow(settings);
         ari.follow_voice();
+        ari.watch_echo_canceller();
         glib::spawn_future_local(shortcut::run(Rc::downgrade(&ari)));
         // What came while Ari wasn't running is reported missed.
         ari.due();
@@ -430,6 +439,7 @@ impl Ari {
             }
             Event::State(state) => self.voice_state(state),
             Event::Cue(volume) => self.cue(volume),
+            Event::CaptureMode(mode) => self.capture_mode(mode),
         }
     }
 
