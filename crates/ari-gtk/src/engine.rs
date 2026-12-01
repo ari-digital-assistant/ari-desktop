@@ -14,13 +14,14 @@ use ari_runtime::skills::{SkillRegistry, SkillRegistryError};
 use ari_runtime::{Providers, Reply, Runtime};
 use ari_skill_loader::{Capability, HostCapabilities, LoadOptions, LocaleProvider};
 use ari_voice::cloud_stt::CloudSttService;
-use ari_voice::pipeline::{LogLevel, VoiceHost, VoicePipeline};
+use ari_voice::pipeline::{LogLevel, VoiceHost, VoicePipeline, WakeConfig};
 use ari_voice::session::{
     ActionOutcome, CaptureMode, CardPressed, InterceptTargets, LoggedTurn, Phrase, SessionConfig,
     SessionHost, SessionState, TypedFinish,
 };
 use ari_voice::stt_models;
 use ari_voice::wake_log::WakeLog;
+use ari_voice::wake_model::{self, WakeSensitivity};
 use gettextrs::gettext;
 use gtk4::gio;
 use tokio::runtime::Handle;
@@ -105,6 +106,10 @@ pub enum Event {
     CaptureMode(CaptureMode),
     /// What a dictation heard, in full.
     Dictated(String),
+    /// The wake word was heard.
+    Wake,
+    /// A wake's turn heard Ari's name: show it.
+    Reveal,
 }
 
 /// How the user wants speech transcribed, as Preferences sets it.
@@ -362,6 +367,48 @@ impl Engine {
             .unwrap_or(false)
     }
 
+    /// Ready the wake word for the microphone: Hey Ari at the default
+    /// sensitivity, a wake with no speech before it dropped, and a wake's
+    /// turn hidden until it hears the name. Loads the models off the main
+    /// loop.
+    pub async fn configure_wake(&self) -> Result<(), String> {
+        let pipeline = self.pipeline.clone();
+        gio::spawn_blocking(move || {
+            pipeline.configure_wake(WakeConfig {
+                model: wake_model::default_model(),
+                sensitivity: WakeSensitivity::DEFAULT,
+                speech_check: true,
+                quiet_wake: true,
+            })
+        })
+        .await
+        .unwrap_or_else(|_| Err("loading the wake word panicked".into()))
+    }
+
+    /// The microphone is open: listen for the wake word.
+    pub fn start_wake(&self) {
+        self.pipeline.start_wake();
+    }
+
+    pub fn stop_wake(&self) {
+        self.pipeline.stop_wake();
+    }
+
+    /// Begin the turn a wake starts, hidden until it hears Ari's name, so a
+    /// false wake shows nothing. False when one is already running.
+    pub async fn start_wake_turn(&self) -> bool {
+        let pipeline = self.pipeline.clone();
+        gio::spawn_blocking(move || pipeline.start_turn(true, true))
+            .await
+            .unwrap_or(false)
+    }
+
+    /// The microphone was open before the user asked: a turn starting now
+    /// mustn't take what it heard before for their first words.
+    pub fn forget_heard(&self) {
+        self.pipeline.mic_opened();
+    }
+
     /// Begin a dictation: the words heard, with no turn. They arrive through
     /// [`Event::State`] while heard and [`Event::Dictated`] in full. False
     /// when a voice turn is already running.
@@ -444,7 +491,7 @@ impl VoiceHost for Host {
     }
 
     fn wake_detected(&self) {
-        debug!("wake word heard, before Ari listens for one");
+        self.send(Event::Wake);
     }
 
     fn log(&self, level: LogLevel, message: &str) {
@@ -465,16 +512,15 @@ impl VoiceHost for Host {
     }
 }
 
-/// Spoken turns start from Ari's buttons and the shortcut; Ari listens for
-/// its name in stage 6 of dev.md.
 impl SessionHost for Host {
     fn state(&self, state: SessionState) {
         debug!(?state, "voice session");
         self.send(Event::State(state));
     }
 
-    /// A quiet wake comes with the wake word, in stage 6.
-    fn reveal(&self) {}
+    fn reveal(&self) {
+        self.send(Event::Reveal);
+    }
 
     fn play_cue(&self, volume: f32) {
         self.send(Event::Cue(volume));

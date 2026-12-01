@@ -75,3 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   speaking before it listens, as before. Ari notices the echo canceller come and go.
 - Dictate into the conversation's text field with the button inside it: what you say is
   typed after what's there, for you to edit and send.
+- The wake word: switch on "Listen for “Hey Ari”" in Preferences, Speech, and saying
+  "Hey Ari" opens the command bar and listens. Off by default, since the microphone stays
+  on while it's on. A wake shows nothing until Ari has heard its name, so a false one
+  goes unseen. About Ari credits openWakeWord and the Hey Ari model.

@@ -1,7 +1,8 @@
-//! Spoken turns: the microphone, open only while Ari listens, the turn's
-//! state for the window, the "your turn" cue, how speech is transcribed, the
-//! voice Ari answers in, and talking over Ari where an echo canceller lets
-//! the microphone stay open while it speaks.
+//! Spoken turns: the microphone, open only while Ari listens unless it
+//! listens for the wake word, the turn's state for the window, the "your
+//! turn" cue, how speech is transcribed, the voice Ari answers in, and
+//! talking over Ari where an echo canceller lets the microphone stay open
+//! while it speaks.
 
 use std::rc::Rc;
 
@@ -32,7 +33,7 @@ impl Ari {
             self.engine.dismiss();
             return;
         }
-        if !self.open_mic() {
+        if !self.mic_for_turn() {
             return;
         }
         let ari = self.clone();
@@ -50,7 +51,7 @@ impl Ari {
             self.engine.stop_dictation();
             return;
         }
-        if self.talking.get() || !self.open_mic() {
+        if self.talking.get() || !self.mic_for_turn() {
             return;
         }
         self.dictating.set(true);
@@ -70,6 +71,72 @@ impl Ari {
         self.dictating.set(false);
         if let Some(window) = self.window() {
             window.chat.set_dictating(false);
+        }
+    }
+
+    /// The microphone for a turn the user starts. Already open for the wake
+    /// word, it has been hearing the room, which isn't the user's turn.
+    fn mic_for_turn(&self) -> bool {
+        if self.mic.borrow().is_some() {
+            self.engine.forget_heard();
+            return true;
+        }
+        self.open_mic()
+    }
+
+    /// Listen for the wake word, or stop, as Preferences says. While Ari
+    /// listens for it the microphone stays open.
+    pub(super) fn follow_wake(self: &Rc<Self>) {
+        let on = self.settings.boolean("wake-word");
+        if self.wake.replace(on) == on {
+            return;
+        }
+        if !on {
+            self.engine.stop_wake();
+            if !self.talking.get() && !self.conversation.get() {
+                self.mic.borrow_mut().take();
+            }
+            return;
+        }
+        let ari = self.clone();
+        glib::spawn_future_local(async move {
+            match ari.engine.configure_wake().await {
+                // Unless it was switched off meanwhile.
+                Ok(()) if ari.wake.get() => {
+                    if ari.open_mic() {
+                        ari.engine.start_wake();
+                        info!("listening for the wake word");
+                    }
+                }
+                Ok(()) => {}
+                Err(error) => warn!(error, "the wake word won't load"),
+            }
+        });
+    }
+
+    /// The wake word was heard: begin a turn, which shows itself once it
+    /// hears Ari's name.
+    pub(super) fn wake(self: &Rc<Self>) {
+        if self.talking.get() {
+            return;
+        }
+        *self.hidden.borrow_mut() = Some(None);
+        let ari = self.clone();
+        glib::spawn_future_local(async move {
+            if !ari.engine.start_wake_turn().await {
+                ari.hidden.borrow_mut().take();
+            }
+        });
+    }
+
+    /// The wake's turn heard Ari's name: open the command bar on it.
+    pub(super) fn reveal(self: &Rc<Self>) {
+        let Some(state) = self.hidden.borrow_mut().take() else {
+            return;
+        };
+        self.open_bar();
+        if let Some(state) = state {
+            self.voice_state(state);
         }
     }
 
@@ -98,10 +165,21 @@ impl Ari {
     }
 
     /// The turn's state for the window, and the microphone open only while
-    /// Ari listens, or through a conversation with an echo canceller: without
-    /// one it would hear Ari's own voice. A dictation's words go into the
-    /// field instead.
+    /// Ari listens, through a conversation with an echo canceller, or for the
+    /// wake word: without an echo canceller it would hear Ari's own voice. A
+    /// dictation's words go into the field instead, and a wake's turn shows
+    /// nothing until it hears Ari's name.
     pub(super) fn voice_state(&self, state: SessionState) {
+        let talking = !matches!(state, SessionState::Idle { .. } | SessionState::Error(_));
+        if let Some(hidden) = self.hidden.borrow_mut().as_mut()
+            && talking
+        {
+            self.talking.set(true);
+            *hidden = Some(state);
+            return;
+        }
+        // Turned away unseen, or never hidden.
+        self.hidden.borrow_mut().take();
         if self.dictating.get()
             && let Some(window) = self.window()
             && let SessionState::Listening { partial } = &state
@@ -117,7 +195,6 @@ impl Ari {
             _ => None,
         }
         .filter(|_| !self.dictating.get());
-        let talking = !matches!(state, SessionState::Idle { .. } | SessionState::Error(_));
         self.talking.set(talking);
         if !talking && self.dictating.get() {
             self.end_dictation();
@@ -144,13 +221,15 @@ impl Ari {
                 self.open_mic();
             }
             SessionState::Error(error) => {
-                self.mic.borrow_mut().take();
+                if !self.wake.get() {
+                    self.mic.borrow_mut().take();
+                }
                 if let Some(said) = trouble(&error) {
                     self.add(false, said, None);
                     self.log.borrow().save();
                 }
             }
-            _ if self.conversation.get() => {}
+            _ if self.conversation.get() || self.wake.get() => {}
             _ => {
                 self.mic.borrow_mut().take();
             }
@@ -185,9 +264,10 @@ impl Ari {
         self.speech_out
             .play_through(echo.and_then(EchoCanceller::sink));
         // Opened again on the echo canceller. A conversation ends as the
-        // session goes idle, so after one it stays closed until Ari listens.
+        // session goes idle, so after one it stays closed until Ari listens,
+        // unless it listens for the wake word.
         self.mic.borrow_mut().take();
-        if conversation {
+        if conversation || self.wake.get() {
             self.open_mic();
         }
     }

@@ -1,4 +1,5 @@
-//! The About dialog, with the credit each voice's licence asks for.
+//! The About dialog, with the credit each voice's licence asks for, and the
+//! wake word's.
 
 use ari_voice::tts_voices::{self, PiperVoice};
 use gettextrs::gettext;
@@ -27,6 +28,26 @@ pub fn present(app: &adw::Application) {
             Some(&credit(&voice)),
         );
     }
+    dialog.add_legal_section(
+        "openWakeWord",
+        Some("© 2022 David Scripka"),
+        gtk4::License::Apache20,
+        None,
+    );
+    dialog.add_legal_section(
+        &gettext("Hey Ari wake word"),
+        None,
+        gtk4::License::Custom,
+        Some(&format!(
+            "{}
+{}",
+            gettext("Trained on {}").replace(
+                "{}",
+                "<a href=\"https://openwakeword.com\">openwakeword.com</a>"
+            ),
+            gettext("For personal and non-commercial use"),
+        )),
+    );
     dialog.present(app.active_window().as_ref());
 }
 

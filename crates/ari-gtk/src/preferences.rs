@@ -197,6 +197,8 @@ fn speech_page(
         .icon_name("audio-input-microphone-symbolic")
         .build();
 
+    page.add(&wake_group(settings));
+
     let labels = [
         gettext("On This Computer"),
         gettext("OpenAI"),
@@ -274,6 +276,23 @@ fn speech_page(
         }
     ));
     page
+}
+
+/// Whether Ari listens all the time for its name, which keeps the
+/// microphone on.
+fn wake_group(settings: &gio::Settings) -> adw::PreferencesGroup {
+    let listen = adw::SwitchRow::builder()
+        .title(gettext("Listen for “Hey Ari”"))
+        .subtitle(gettext(
+            "The microphone stays on while Ari listens for its name, which it does on this computer.",
+        ))
+        .build();
+    settings.bind("wake-word", &listen, "active").build();
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Wake Word"))
+        .build();
+    group.add(&listen);
+    group
 }
 
 /// The models for Ari's language, recommended first, each to pick and

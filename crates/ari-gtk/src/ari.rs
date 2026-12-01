@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use ari_runtime::skills::SkillRegistryError;
-use ari_voice::session::{ActionOutcome, CardPressed};
+use ari_voice::session::{ActionOutcome, CardPressed, SessionState};
 use gettextrs::{gettext, ngettext};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
@@ -70,6 +70,11 @@ pub struct Ari {
     talking: Cell<bool>,
     /// The voice turn under way is a dictation into the conversation's field.
     dictating: Cell<bool>,
+    /// Ari listens for the wake word, with the microphone open all the time.
+    wake: Cell<bool>,
+    /// The turn under way was started by the wake word and hasn't heard
+    /// Ari's name yet: nothing shows. Its latest state, to show once it does.
+    hidden: RefCell<Option<Option<SessionState>>>,
     /// A voice turn has been heard and waits on its answer.
     voice_thinking: Cell<bool>,
     /// The command bar, while it's open.
@@ -124,6 +129,8 @@ impl Ari {
             conversation: Cell::default(),
             talking: Cell::default(),
             dictating: Cell::default(),
+            wake: Cell::default(),
+            hidden: RefCell::default(),
             voice_thinking: Cell::default(),
             bar: RefCell::default(),
             shortcuts: Shortcuts::default(),
@@ -155,6 +162,7 @@ impl Ari {
         ));
         ari.follow(settings);
         ari.follow_voice();
+        ari.follow_wake();
         ari.watch_echo_canceller();
         glib::spawn_future_local(shortcut::run(Rc::downgrade(&ari)));
         // What came while Ari wasn't running is reported missed.
@@ -228,6 +236,7 @@ impl Ari {
                             ari.follow_voice();
                         }
                         "voice" => ari.follow_voice(),
+                        "wake-word" => ari.follow_wake(),
                         "speech-recognition"
                         | "speech-model"
                         | "speech-server"
@@ -443,6 +452,8 @@ impl Ari {
             Event::State(state) => self.voice_state(state),
             Event::Cue(volume) => self.cue(volume),
             Event::CaptureMode(mode) => self.capture_mode(mode),
+            Event::Wake => self.wake(),
+            Event::Reveal => self.reveal(),
             Event::Dictated(text) => {
                 if let Some(window) = self.window() {
                     window.chat.dictated(&text);
