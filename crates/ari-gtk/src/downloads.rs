@@ -171,6 +171,93 @@ mod tests {
         assert!(!is_fetched(&fetch(Some(&"0".repeat(64)), Some(3)), &path));
     }
 
+    const FILE: &[u8] = b"abcdefghij";
+
+    /// A server for one request for [`FILE`], answering a range request with
+    /// the rest of it when `ranges`, else with all of it. Gives the request's
+    /// head.
+    fn serve(ranges: bool) -> (String, std::sync::mpsc::Receiver<String>) {
+        use std::io::BufRead;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/tokens.txt", listener.local_addr().unwrap());
+        let (heads, head) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut request = String::new();
+            let mut reader = std::io::BufReader::new(socket.try_clone().unwrap());
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line.trim().is_empty() {
+                    break;
+                }
+                request.push_str(&line.to_ascii_lowercase());
+            }
+            let from = request
+                .lines()
+                .find_map(|l| l.strip_prefix("range: bytes="))
+                .and_then(|r| r.trim().trim_end_matches('-').parse::<usize>().ok())
+                .filter(|_| ranges);
+            let (status, body) = match from {
+                Some(from) => ("206 Partial Content", &FILE[from..]),
+                None => ("200 OK", FILE),
+            };
+            write!(
+                socket,
+                "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                body.len()
+            )
+            .unwrap();
+            socket.write_all(body).unwrap();
+            heads.send(request).unwrap();
+        });
+        (url, head)
+    }
+
+    fn resume(ranges: bool) -> (String, Vec<u8>, Vec<u64>) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tokens.txt");
+        fs::write(dir.path().join("tokens.txt.part"), &FILE[..4]).unwrap();
+        let (url, head) = serve(ranges);
+        let fetch = Fetch {
+            name: "tokens.txt".into(),
+            url,
+            sha256: Some(sha256_of(FILE)),
+            size: Some(FILE.len() as u64),
+        };
+        let mut seen = Vec::new();
+        fetch_file(&client().unwrap(), &fetch, &path, &mut |done| {
+            seen.push(done)
+        })
+        .unwrap();
+        assert!(!dir.path().join("tokens.txt.part").exists());
+        (head.recv().unwrap(), fs::read(&path).unwrap(), seen)
+    }
+
+    fn sha256_of(bytes: &[u8]) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f");
+        fs::write(&path, bytes).unwrap();
+        sha256(&path).unwrap()
+    }
+
+    #[test]
+    fn a_stopped_download_carries_on_from_its_part_file() {
+        let (head, file, seen) = resume(true);
+        assert!(head.contains("range: bytes=4-"), "{head}");
+        assert_eq!(file, FILE);
+        assert_eq!(seen.last(), Some(&10));
+        assert!(seen.iter().all(|&done| done > 4), "{seen:?}");
+    }
+
+    #[test]
+    fn a_server_that_ignores_the_range_starts_the_file_again() {
+        let (head, file, seen) = resume(false);
+        assert!(head.contains("range: bytes=4-"), "{head}");
+        assert_eq!(file, FILE);
+        assert_eq!(seen.last(), Some(&10));
+    }
+
     #[test]
     fn a_file_s_checksum_is_its_sha256() {
         let dir = tempfile::tempdir().unwrap();

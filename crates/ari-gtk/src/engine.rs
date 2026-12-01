@@ -103,6 +103,8 @@ pub enum Event {
     /// A conversation the user can talk over Ari in has begun
     /// (`Conversation`) or ended (`Normal`).
     CaptureMode(CaptureMode),
+    /// What a dictation heard, in full.
+    Dictated(String),
 }
 
 /// How the user wants speech transcribed, as Preferences sets it.
@@ -360,6 +362,21 @@ impl Engine {
             .unwrap_or(false)
     }
 
+    /// Begin a dictation: the words heard, with no turn. They arrive through
+    /// [`Event::State`] while heard and [`Event::Dictated`] in full. False
+    /// when a voice turn is already running.
+    pub async fn start_dictation(&self) -> bool {
+        let pipeline = self.pipeline.clone();
+        gio::spawn_blocking(move || pipeline.start_dictation())
+            .await
+            .unwrap_or(false)
+    }
+
+    /// Stop a dictation, keeping what it heard so far.
+    pub fn stop_dictation(&self) {
+        self.pipeline.stop_dictation();
+    }
+
     /// End the voice turn: its window was closed.
     pub fn dismiss(&self) {
         self.pipeline.dismiss();
@@ -554,7 +571,9 @@ impl SessionHost for Host {
 
     fn false_wake(&self) {}
 
-    fn dictated(&self, _text: &str) {}
+    fn dictated(&self, text: &str) {
+        self.send(Event::Dictated(text.to_string()));
+    }
 
     fn typed_thinking(&self, turn: u64) {
         self.send(Event::Thinking(turn));

@@ -88,6 +88,11 @@ impl Window {
                 ari,
                 move || ari.talk()
             ),
+            glib::clone!(
+                #[weak]
+                ari,
+                move || ari.dictate()
+            ),
             attachments,
         );
         let timers = TimersPage::new(ari);

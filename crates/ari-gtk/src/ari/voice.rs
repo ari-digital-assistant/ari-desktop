@@ -43,6 +43,36 @@ impl Ari {
         });
     }
 
+    /// Type what the user says into the conversation's field, or stop. Not
+    /// while a spoken turn is under way.
+    pub fn dictate(self: &Rc<Self>) {
+        if self.dictating.get() {
+            self.engine.stop_dictation();
+            return;
+        }
+        if self.talking.get() || !self.open_mic() {
+            return;
+        }
+        self.dictating.set(true);
+        if let Some(window) = self.window() {
+            window.chat.set_dictating(true);
+        }
+        let ari = self.clone();
+        glib::spawn_future_local(async move {
+            if !ari.engine.start_dictation().await {
+                warn!("a voice turn is already under way");
+                ari.end_dictation();
+            }
+        });
+    }
+
+    fn end_dictation(&self) {
+        self.dictating.set(false);
+        if let Some(window) = self.window() {
+            window.chat.set_dictating(false);
+        }
+    }
+
     /// Open the microphone if it isn't, saying so if it won't.
     fn open_mic(&self) -> bool {
         if self.mic.borrow().is_some() {
@@ -69,8 +99,15 @@ impl Ari {
 
     /// The turn's state for the window, and the microphone open only while
     /// Ari listens, or through a conversation with an echo canceller: without
-    /// one it would hear Ari's own voice.
+    /// one it would hear Ari's own voice. A dictation's words go into the
+    /// field instead.
     pub(super) fn voice_state(&self, state: SessionState) {
+        if self.dictating.get()
+            && let Some(window) = self.window()
+            && let SessionState::Listening { partial } = &state
+        {
+            window.chat.dictated(partial);
+        }
         let listening = match &state {
             SessionState::Preparing { message } => Some(message.clone()),
             SessionState::Listening { partial } if partial.is_empty() => {
@@ -78,9 +115,13 @@ impl Ari {
             }
             SessionState::Listening { partial } => Some(partial.clone()),
             _ => None,
-        };
+        }
+        .filter(|_| !self.dictating.get());
         let talking = !matches!(state, SessionState::Idle { .. } | SessionState::Error(_));
         self.talking.set(talking);
+        if !talking && self.dictating.get() {
+            self.end_dictation();
+        }
         self.voice_thinking
             .set(matches!(state, SessionState::Thinking));
         if let Some(bar) = self.bar.borrow().clone() {

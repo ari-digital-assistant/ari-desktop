@@ -68,6 +68,8 @@ pub struct Ari {
     conversation: Cell<bool>,
     /// A voice turn is under way.
     talking: Cell<bool>,
+    /// The voice turn under way is a dictation into the conversation's field.
+    dictating: Cell<bool>,
     /// A voice turn has been heard and waits on its answer.
     voice_thinking: Cell<bool>,
     /// The command bar, while it's open.
@@ -121,6 +123,7 @@ impl Ari {
             echo: OnceCell::new(),
             conversation: Cell::default(),
             talking: Cell::default(),
+            dictating: Cell::default(),
             voice_thinking: Cell::default(),
             bar: RefCell::default(),
             shortcuts: Shortcuts::default(),
@@ -440,6 +443,11 @@ impl Ari {
             Event::State(state) => self.voice_state(state),
             Event::Cue(volume) => self.cue(volume),
             Event::CaptureMode(mode) => self.capture_mode(mode),
+            Event::Dictated(text) => {
+                if let Some(window) = self.window() {
+                    window.chat.dictated(&text);
+                }
+            }
         }
     }
 

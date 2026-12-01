@@ -42,16 +42,21 @@ pub struct ChatPage {
     button: gtk4::Button,
     /// A voice turn is under way.
     talking: Rc<Cell<bool>>,
+    /// What the field held when a dictation began, the words heard going
+    /// after it; None when there's no dictation.
+    dictating: RefCell<Option<String>>,
     /// Keep the newest message in view: true until the user scrolls up.
     follow: Rc<Cell<bool>>,
 }
 
 impl ChatPage {
     /// `send` gets what the user typed, trimmed and never empty; `talk`
-    /// starts a voice turn, or stops the one under way.
+    /// starts a voice turn, or stops the one under way; `dictate` starts or
+    /// stops typing what the user says into the field.
     pub fn new(
         send: impl Fn(String) + 'static,
         talk: impl Fn() + 'static,
+        dictate: impl Fn() + 'static,
         attachments: Attachments,
     ) -> Rc<Self> {
         let messages = gtk4::Box::new(gtk4::Orientation::Vertical, 20);
@@ -152,6 +157,7 @@ impl ChatPage {
             entry: entry.clone(),
             button: button.clone(),
             talking,
+            dictating: RefCell::default(),
             follow,
         });
         let send = Rc::new(move |entry: &gtk4::Entry| {
@@ -166,6 +172,11 @@ impl ChatPage {
             send,
             move |entry| send(entry)
         ));
+        entry.connect_icon_press(move |_, position| {
+            if position == gtk4::EntryIconPosition::Secondary {
+                dictate();
+            }
+        });
         button.connect_clicked(glib::clone!(
             #[weak]
             entry,
@@ -280,6 +291,31 @@ impl ChatPage {
     pub fn set_talking(&self, talking: bool) {
         self.talking.set(talking);
         show_button(&self.button, !self.entry.text().trim().is_empty(), talking);
+    }
+
+    /// A dictation has started or ended. What it hears goes after what the
+    /// field held when it started, and stays there when it ends.
+    pub fn set_dictating(&self, dictating: bool) {
+        *self.dictating.borrow_mut() = dictating.then(|| self.entry.text().trim_end().to_string());
+        show_dictation(&self.entry, dictating);
+        if dictating {
+            self.entry.grab_focus();
+        }
+    }
+
+    /// What the dictation has heard so far, in the field.
+    pub fn dictated(&self, words: &str) {
+        let Some(before) = self.dictating.borrow().clone() else {
+            return;
+        };
+        let words = words.trim();
+        let text = match (before.is_empty(), words.is_empty()) {
+            (true, _) => words.to_string(),
+            (false, true) => before,
+            (false, false) => format!("{before} {words}"),
+        };
+        self.entry.set_text(&text);
+        self.entry.set_position(-1);
     }
 
     fn show_status(&self) {
@@ -448,9 +484,9 @@ fn avatar() -> gtk4::Image {
         .build()
 }
 
-/// The text field in its ring, and the button beside it: the microphone
-/// while there's nothing typed, Send once there is, and Stop while Ari
-/// listens.
+/// The text field in its ring, with a button in it for dictating, and
+/// the button beside it: the microphone to talk while there's nothing typed,
+/// Send once there is, and Stop while Ari listens.
 fn composer(talking: Rc<Cell<bool>>) -> (gtk4::Box, gtk4::Entry, gtk4::Button) {
     let entry = gtk4::Entry::builder()
         .hexpand(true)
@@ -458,6 +494,7 @@ fn composer(talking: Rc<Cell<bool>>) -> (gtk4::Box, gtk4::Entry, gtk4::Button) {
         .placeholder_text(gettext("Ask Ari something"))
         .build();
     entry.update_property(&[gtk4::accessible::Property::Label(&gettext("Message Ari"))]);
+    show_dictation(&entry, false);
     let button = gtk4::Button::builder()
         .valign(gtk4::Align::Center)
         .css_classes(["circular", "suggested-action"])
@@ -476,6 +513,18 @@ fn composer(talking: Rc<Cell<bool>>) -> (gtk4::Box, gtk4::Entry, gtk4::Button) {
     composer.append(&entry);
     composer.append(&button);
     (composer, entry, button)
+}
+
+/// The field's dictation button: it types what the user says into the field.
+fn show_dictation(entry: &gtk4::Entry, dictating: bool) {
+    let (icon, tooltip) = if dictating {
+        ("media-playback-stop-symbolic", gettext("Stop Dictating"))
+    } else {
+        // Not the microphone: the button beside the field is one already.
+        ("media-view-subtitles-symbolic", gettext("Dictate"))
+    };
+    entry.set_secondary_icon_name(Some(icon));
+    entry.set_secondary_icon_tooltip_text(Some(&tooltip));
 }
 
 fn show_button(button: &gtk4::Button, typed: bool, talking: bool) {

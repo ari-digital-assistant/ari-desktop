@@ -73,3 +73,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   canceller (its echo-cancel module) is set up: Ari listens through it while speaking,
   and plays its voice into it so it knows what to take out. Without one, Ari finishes
   speaking before it listens, as before. Ari notices the echo canceller come and go.
+- Dictate into the conversation's text field with the button inside it: what you say is
+  typed after what's there, for you to edit and send.

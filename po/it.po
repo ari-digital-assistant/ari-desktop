@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-11-29 11:31+0000\n"
+"POT-Creation-Date: 2026-12-01 11:15+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -23,11 +23,11 @@ msgstr ""
 msgid "{} voice"
 msgstr "Voce {}"
 
-#: crates/ari-gtk/src/ari.rs:188
+#: crates/ari-gtk/src/ari.rs:200
 msgid "Skill Updates"
 msgstr "Aggiornamenti delle skill"
 
-#: crates/ari-gtk/src/ari.rs:191
+#: crates/ari-gtk/src/ari.rs:203
 #, rust-format
 msgid "{} skill can be updated."
 msgid_plural "{} skills can be updated."
@@ -136,25 +136,25 @@ msgstr "Sveglia"
 msgid "Missed while your computer was off or asleep."
 msgstr "Persa mentre il computer era spento o in sospensione."
 
-#: crates/ari-gtk/src/ari/voice.rs:56
+#: crates/ari-gtk/src/ari/voice.rs:93
 msgid "I can't open the microphone."
 msgstr "Non riesco ad aprire il microfono."
 
-#: crates/ari-gtk/src/ari/voice.rs:69 crates/ari-gtk/src/bar.rs:100
+#: crates/ari-gtk/src/ari/voice.rs:114 crates/ari-gtk/src/bar.rs:100
 #: crates/ari-gtk/src/bar.rs:336
 msgid "Listening…"
 msgstr "Ti ascolto…"
 
-#: crates/ari-gtk/src/ari/voice.rs:256
+#: crates/ari-gtk/src/ari/voice.rs:341
 msgid "I need a speech model first. Download one in Preferences, under Speech."
 msgstr ""
 "Prima mi serve un modello vocale. Scaricane uno in Preferenze, sotto Voce."
 
-#: crates/ari-gtk/src/ari/voice.rs:262
+#: crates/ari-gtk/src/ari/voice.rs:347
 msgid "I couldn't make out what you said."
 msgstr "Non ho capito cosa hai detto."
 
-#: crates/ari-gtk/src/ari/voice.rs:266
+#: crates/ari-gtk/src/ari/voice.rs:351
 msgid "Something went wrong while I was listening."
 msgstr "Qualcosa è andato storto mentre ascoltavo."
 
@@ -168,8 +168,8 @@ msgstr "Ari resta attivo per essere pronto quando ti serve"
 msgid "Ari"
 msgstr "Ari"
 
-#: crates/ari-gtk/src/bar.rs:118 crates/ari-gtk/src/chat.rs:61
-#: crates/ari-gtk/src/chat.rs:292
+#: crates/ari-gtk/src/bar.rs:118 crates/ari-gtk/src/chat.rs:66
+#: crates/ari-gtk/src/chat.rs:328
 msgid "Thinking…"
 msgstr "Ci sto pensando…"
 
@@ -201,36 +201,44 @@ msgstr "Ti ascolto. Oppure scrivi."
 msgid "Type to follow up."
 msgstr "Scrivi per continuare."
 
-#: crates/ari-gtk/src/chat.rs:365
+#: crates/ari-gtk/src/chat.rs:401
 #, rust-format
 msgid "Get {}"
 msgstr "Scarica {}"
 
-#: crates/ari-gtk/src/chat.rs:458
+#: crates/ari-gtk/src/chat.rs:494
 msgid "Ask Ari something"
 msgstr "Chiedi qualcosa ad Ari"
 
-#: crates/ari-gtk/src/chat.rs:460
+#: crates/ari-gtk/src/chat.rs:496
 msgid "Message Ari"
 msgstr "Messaggio per Ari"
 
-#: crates/ari-gtk/src/chat.rs:483
+#: crates/ari-gtk/src/chat.rs:521
+msgid "Stop Dictating"
+msgstr "Smetti di dettare"
+
+#: crates/ari-gtk/src/chat.rs:523
+msgid "Dictate"
+msgstr "Detta"
+
+#: crates/ari-gtk/src/chat.rs:531
 msgid "Send"
 msgstr "Invia"
 
-#: crates/ari-gtk/src/chat.rs:485
+#: crates/ari-gtk/src/chat.rs:533
 msgid "Stop Listening"
 msgstr "Smetti di ascoltare"
 
-#: crates/ari-gtk/src/chat.rs:487
+#: crates/ari-gtk/src/chat.rs:535
 msgid "Talk to Ari"
 msgstr "Parla con Ari"
 
-#: crates/ari-gtk/src/engine.rs:466
+#: crates/ari-gtk/src/engine.rs:497
 msgid "One moment…"
 msgstr "Un momento…"
 
-#: crates/ari-gtk/src/engine.rs:467
+#: crates/ari-gtk/src/engine.rs:498
 msgid "Sorry, what was that?"
 msgstr "Scusa, cosa hai detto?"
 
@@ -559,7 +567,7 @@ msgstr "Elimina"
 msgid "Delete “{}”"
 msgstr "Elimina «{}»"
 
-#: crates/ari-gtk/src/shortcut.rs:93
+#: crates/ari-gtk/src/shortcut.rs:96
 msgid "Open the command bar, listening"
 msgstr "Apri la barra dei comandi, in ascolto"
 
@@ -958,26 +966,26 @@ msgstr "Skill"
 msgid "Remembered"
 msgstr "Cose che ricordo"
 
-#: crates/ari-gtk/src/window.rs:115
+#: crates/ari-gtk/src/window.rs:120
 msgid "New Conversation"
 msgstr "Nuova conversazione"
 
-#: crates/ari-gtk/src/window.rs:256
+#: crates/ari-gtk/src/window.rs:261
 #, rust-format
 msgid "{} fact"
 msgid_plural "{} facts"
 msgstr[0] "{} cosa ricordata"
 msgstr[1] "{} cose ricordate"
 
-#: crates/ari-gtk/src/window.rs:268
+#: crates/ari-gtk/src/window.rs:273
 msgid "_Preferences"
 msgstr "_Preferenze"
 
-#: crates/ari-gtk/src/window.rs:269
+#: crates/ari-gtk/src/window.rs:274
 msgid "_About Ari"
 msgstr "_Informazioni su Ari"
 
-#: crates/ari-gtk/src/window.rs:274
+#: crates/ari-gtk/src/window.rs:279
 msgid "Main Menu"
 msgstr "Menu principale"
 
