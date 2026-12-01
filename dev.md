@@ -83,7 +83,7 @@ Keith's check: the shortcut opens the command bar, "set a timer for ten minutes 
 - [x] Speech output with Piper voices through sherpa-onnx's text-to-speech. The maintained Piper (piper1-gpl) is Python only now. Both are GPL-3, like this repo. Grant `tts` with it. sherpa-onnx 2.0 dropped espeak-ng, so the engine phonemizes with espeak-ng 1.53 itself (`ari_voice::espeak`); the Flatpak needs it as a module in stage 9.
 - [/] Mic button in the main window: talk from the composer, and dictate into the text field.
 - [ ] Barge-in only where an echo canceller is present (PipeWire's echo-cancel module), off everywhere else.
-- [ ] **(engine)** Tell the assistant whether its answer will be spoken or read. A typed turn is read on screen, so it can be longer and formatted; a spoken one stays one short sentence. The assistant skills' prompts change with it, through an ari-skills PR.
+- [x] **(engine)** Tell the assistant whether its answer will be spoken or read. A typed turn is read on screen, so it can be longer and formatted; a spoken one stays one short sentence. The assistant skills' prompts change with it, through an ari-skills PR.
 
 ## Stage 6: Wake word
 

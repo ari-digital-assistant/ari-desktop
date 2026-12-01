@@ -67,3 +67,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accept it, suggesting Super+A, and Preferences can change it. On Hyprland, which binds
   keys in its own config, Preferences can add Super+A there and take it out again.
   Elsewhere, bind `ari-gtk --listen` to a key in your desktop's settings.
+- A cloud assistant answers a typed question at more length, with lists and bold text
+  where they help; a spoken answer stays one short sentence.

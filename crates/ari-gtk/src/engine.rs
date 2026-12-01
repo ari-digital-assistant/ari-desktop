@@ -284,7 +284,7 @@ impl Engine {
     /// The engine's reply to `text`, outside the conversation's turns: the
     /// words a card's button or a notification's sends.
     pub async fn respond(&self, text: String) -> Option<Reply> {
-        let reply = self.off_main(move |runtime| runtime.reply(&text, None, None).0);
+        let reply = self.off_main(move |runtime| runtime.reply(&text, None, true, None).0);
         reply.await.ok()
     }
 
