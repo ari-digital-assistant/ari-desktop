@@ -30,6 +30,7 @@ mod mic;
 mod mpris;
 mod preferences;
 mod providers;
+mod recordings;
 mod remembered;
 mod shortcut;
 mod skill_settings;

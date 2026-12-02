@@ -30,12 +30,12 @@ use crate::bar::CommandBar;
 use crate::cards::Cards;
 use crate::conversation::{Attachment, Log};
 use crate::echo_cancel::EchoCanceller;
-use crate::engine::{Engine, Event, Setup, conversation_length};
+use crate::engine::{Engine, Event, KeepAudio, Setup, conversation_length};
 use crate::mic::Mic;
 use crate::shortcut::{self, Shortcuts};
 use crate::speech_out::SpeechOut;
 use crate::window::{Page, Window};
-use crate::{providers, store};
+use crate::{providers, recordings, store};
 use presentation::Pressed;
 
 pub struct Ari {
@@ -107,6 +107,7 @@ impl Ari {
         let facts: Vec<String> = store::load(&facts_path);
         let (engine, mut events) = Engine::start(Setup {
             dir: &dir,
+            recordings: recordings::dir(),
             facts: facts.clone(),
             language: providers::language(&settings.string("language")),
             conversation_memory: settings.boolean("conversation-memory"),
@@ -172,6 +173,7 @@ impl Ari {
             }
         ));
         ari.follow(settings);
+        ari.follow_recordings();
         ari.follow_voice();
         ari.follow_wake();
         ari.follow_review();
@@ -252,6 +254,9 @@ impl Ari {
                         "wake-sensitivity" | "wake-ladder" if ari.wake.get() => {
                             ari.listen_for_wake()
                         }
+                        "keep-false-wake-audio" | "keep-wake-audio" | "keep-command-audio" => {
+                            ari.follow_recordings()
+                        }
                         "speech-recognition"
                         | "speech-model"
                         | "speech-server"
@@ -267,6 +272,16 @@ impl Ari {
                 }
             ),
         );
+    }
+
+    /// Have the voice session keep the recordings Preferences ask for.
+    fn follow_recordings(&self) {
+        let settings = &self.settings;
+        self.engine.keep_audio(KeepAudio {
+            false_wakes: settings.boolean("keep-false-wake-audio"),
+            wakes: settings.boolean("keep-wake-audio"),
+            commands: settings.boolean("keep-command-audio"),
+        });
     }
 
     /// Show the window, building it the first time.

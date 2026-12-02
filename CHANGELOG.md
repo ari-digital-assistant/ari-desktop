@@ -86,3 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it, a notification offers to make it less sensitive. Ari counts those times and records
   nothing. If it makes itself stricter, it asks two days later whether it still hears
   everyone, and can put it back as it was.
+- Recordings, in Preferences, Speech, all off by default: keep false wakes, wakes, or
+  everything you say to Ari, for finding out why it woke by mistake or misheard. They stay
+  on this computer, only the newest are kept, and Preferences shows how many there are,
+  opens their folder and deletes them.

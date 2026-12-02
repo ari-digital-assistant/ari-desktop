@@ -17,7 +17,7 @@ use crate::links::{MAPS, SEARCH_ENGINES};
 use crate::providers::{self, LANGUAGES, language_name};
 use crate::shortcut;
 use crate::skills::saving_failed;
-use crate::{autostart, hyprland, speech_models, tuning, voices};
+use crate::{autostart, hyprland, recordings, speech_models, tuning, voices};
 
 pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
     let dialog = adw::PreferencesDialog::new();
@@ -252,6 +252,7 @@ fn speech_page(
     page.add(&openai);
     page.add(&server);
     page.add(&voice_group(settings, ari));
+    page.add(&recordings::group(settings));
 
     let show = move |recognition: &adw::ComboRow| {
         let at = recognition.selected() as usize;

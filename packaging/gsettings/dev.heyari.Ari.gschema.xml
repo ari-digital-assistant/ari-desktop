@@ -133,6 +133,21 @@
       <summary>The wake word sensitivity before Ari made itself stricter</summary>
       <description>What wake-sensitivity held, so the change can be undone.</description>
     </key>
+    <key name="keep-false-wake-audio" type="b">
+      <default>false</default>
+      <summary>Keep false wakes</summary>
+      <description>Whether the voice session keeps the recording when the wake word wakes Ari with nobody talking to it.</description>
+    </key>
+    <key name="keep-wake-audio" type="b">
+      <default>false</default>
+      <summary>Keep wakes</summary>
+      <description>Whether the voice session keeps the moment the wake word was said, when it was.</description>
+    </key>
+    <key name="keep-command-audio" type="b">
+      <default>false</default>
+      <summary>Keep what is said to Ari</summary>
+      <description>Whether the voice session keeps a recording of everything said to Ari, with what it heard.</description>
+    </key>
     <key name="assistant" type="s">
       <default>''</default>
       <summary>Assistant</summary>

@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
-use std::sync::{Arc, OnceLock, RwLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 
 use ari_engine::ConversationLength;
 use ari_runtime::assistants::AssistantRegistry;
@@ -127,6 +127,14 @@ pub struct Speech {
     pub model: Option<String>,
 }
 
+/// Which recordings the voice session keeps, as Preferences says.
+#[derive(Debug, Clone, Copy)]
+pub struct KeepAudio {
+    pub false_wakes: bool,
+    pub wakes: bool,
+    pub commands: bool,
+}
+
 /// The `conversation-length` setting's value as the engine's.
 pub fn conversation_length(name: &str) -> ConversationLength {
     match name {
@@ -139,6 +147,8 @@ pub fn conversation_length(name: &str) -> ConversationLength {
 /// How the engine starts: what the user set, and where its files go.
 pub struct Setup<'a> {
     pub dir: &'a Path,
+    /// Where the voice session keeps the recordings Preferences ask for.
+    pub recordings: PathBuf,
     pub facts: Vec<String>,
     pub language: String,
     pub conversation_memory: bool,
@@ -157,6 +167,9 @@ pub struct Engine {
     locale: Arc<Locale>,
     skill_dir: PathBuf,
     options: LoadOptions,
+    /// What the voice session was last told. It takes all of it at once, so
+    /// a change to one part sends the rest again.
+    session: Mutex<SessionConfig>,
 }
 
 impl Engine {
@@ -230,6 +243,12 @@ impl Engine {
         let _ = host.pipeline.set(Arc::downgrade(&pipeline));
         pipeline.attach_session_host(host.clone());
         pipeline.attach_engine(runtime.clone());
+        let session = SessionConfig {
+            barge_in_enabled: true,
+            captures_dir: Some(setup.recordings),
+            ..SessionConfig::default()
+        };
+        pipeline.configure_session(session.clone());
         let engine = Self {
             runtime,
             host,
@@ -240,6 +259,7 @@ impl Engine {
             locale,
             skill_dir,
             options,
+            session: Mutex::new(session),
         };
         Ok((engine, receiver))
     }
@@ -352,13 +372,24 @@ impl Engine {
         Mic::open(device, move |samples| pipeline.push_audio(samples))
     }
 
+    fn configure_session(&self, change: impl FnOnce(&mut SessionConfig)) {
+        let mut session = self.session.lock().expect("session config lock poisoned");
+        change(&mut session);
+        self.pipeline.configure_session(session.clone());
+    }
+
     /// Whether there's an echo canceller to listen through while Ari speaks.
     /// With one, the user can talk over Ari in a conversation.
     pub fn set_echo_canceller(&self, present: bool) {
-        self.pipeline.configure_session(SessionConfig {
-            barge_in_enabled: true,
-            echo_canceller: present,
-            ..SessionConfig::default()
+        self.configure_session(|session| session.echo_canceller = present);
+    }
+
+    /// Keep the recordings `keep` says from the next voice turn on.
+    pub fn keep_audio(&self, keep: KeepAudio) {
+        self.configure_session(|session| {
+            session.keep_false_trigger_audio = keep.false_wakes;
+            session.keep_wake_audio = keep.wakes;
+            session.keep_utterance_audio = keep.commands;
         });
     }
 
@@ -719,6 +750,7 @@ mod tests {
         let tokio = tokio::runtime::Runtime::new().unwrap();
         let (engine, receiver) = Engine::start(Setup {
             dir: dir.path(),
+            recordings: dir.path().join("recordings"),
             facts,
             language: "en".into(),
             conversation_memory: true,
