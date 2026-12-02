@@ -5,9 +5,12 @@
 //! while it speaks.
 
 use std::rc::Rc;
+use std::sync::mpsc::Receiver;
 
+use ari_voice::ladder::TunedLadder;
 use ari_voice::stt_models::SttModel;
 use ari_voice::tts_voices::{self, PiperVoice};
+use ari_voice::wake_model::WakeSensitivity;
 use tokio::sync::watch;
 
 use ari_voice::cloud_stt::CloudSttService;
@@ -91,16 +94,33 @@ impl Ari {
         if self.wake.replace(on) == on {
             return;
         }
-        if !on {
+        if on {
+            self.listen_for_wake();
+        } else {
             self.engine.stop_wake();
-            if !self.talking.get() && !self.conversation.get() {
-                self.mic.borrow_mut().take();
-            }
+            self.close_mic_unless_needed();
+        }
+    }
+
+    /// Load the wake word at the sensitivity and on the ladder Preferences
+    /// hold, replacing the one listening, and listen for it. One load at a
+    /// time, the latest settings last: two at once can finish in either
+    /// order, and the older one's would stay.
+    pub(super) fn listen_for_wake(self: &Rc<Self>) {
+        if self.wake_loading.replace(true) {
+            self.wake_stale.set(true);
             return;
         }
+        let (sensitivity, ladder) = self.wake_setting();
         let ari = self.clone();
         glib::spawn_future_local(async move {
-            match ari.engine.configure_wake().await {
+            let loaded = ari.engine.configure_wake(sensitivity, ladder).await;
+            ari.wake_loading.set(false);
+            if ari.wake_stale.replace(false) {
+                ari.listen_for_wake();
+                return;
+            }
+            match loaded {
                 // Unless it was switched off meanwhile.
                 Ok(()) if ari.wake.get() => {
                     if ari.open_mic() {
@@ -112,6 +132,43 @@ impl Ari {
                 Err(error) => warn!(error, "the wake word won't load"),
             }
         });
+    }
+
+    /// The wake word's sensitivity and tuned ladder, as Preferences hold them.
+    pub(super) fn wake_setting(&self) -> (WakeSensitivity, Option<TunedLadder>) {
+        let name = self
+            .settings
+            .string("wake-sensitivity")
+            .to_ascii_uppercase();
+        let ladder = TunedLadder::parse(Some(self.settings.string("wake-ladder").as_str()));
+        (WakeSensitivity::from_name(Some(&name)), ladder)
+    }
+
+    /// What the microphone hears from now on, for tuning the wake word. None
+    /// when it won't open or a turn is listening.
+    pub fn hear_for_tuning(&self) -> Option<Receiver<Vec<i16>>> {
+        if !self.mic_for_turn() {
+            return None;
+        }
+        let heard = self.engine.hear();
+        if heard.is_none() {
+            self.close_mic_unless_needed();
+        }
+        heard
+    }
+
+    /// Tuning is over.
+    pub fn stop_hearing_for_tuning(&self) {
+        self.engine.stop_hearing();
+        self.close_mic_unless_needed();
+    }
+
+    /// Close the microphone unless a turn, a conversation or the wake word
+    /// needs it.
+    fn close_mic_unless_needed(&self) {
+        if !self.talking.get() && !self.conversation.get() && !self.wake.get() {
+            self.mic.borrow_mut().take();
+        }
     }
 
     /// The wake word was heard: begin a turn, which shows itself once it

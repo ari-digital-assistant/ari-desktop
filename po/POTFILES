@@ -13,6 +13,7 @@ crates/ari-gtk/src/shortcut.rs
 crates/ari-gtk/src/skills.rs
 crates/ari-gtk/src/speech_models.rs
 crates/ari-gtk/src/timers.rs
+crates/ari-gtk/src/tuning.rs
 crates/ari-gtk/src/voices.rs
 crates/ari-gtk/src/window.rs
 packaging/desktop/dev.heyari.Ari.desktop

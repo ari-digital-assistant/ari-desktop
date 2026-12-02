@@ -83,6 +83,21 @@
       <summary>Listen for the wake word</summary>
       <description>Whether Ari listens all the time for “Hey Ari”, which keeps the microphone on.</description>
     </key>
+    <key name="wake-sensitivity" type="s">
+      <choices>
+        <choice value="high"/>
+        <choice value="medium"/>
+        <choice value="low"/>
+      </choices>
+      <default>'medium'</default>
+      <summary>Wake word sensitivity</summary>
+      <description>How readily the wake word wakes Ari: high most readily, low strictest.</description>
+    </key>
+    <key name="wake-ladder" type="s">
+      <default>''</default>
+      <summary>Tuned wake word sensitivities</summary>
+      <description>The three sensitivities tuning measured for the voices of the people who use this computer, as the engine stores them. Empty uses the wake word's own.</description>
+    </key>
     <key name="assistant" type="s">
       <default>''</default>
       <summary>Assistant</summary>

@@ -17,7 +17,7 @@ use crate::links::{MAPS, SEARCH_ENGINES};
 use crate::providers::{self, LANGUAGES, language_name};
 use crate::shortcut;
 use crate::skills::saving_failed;
-use crate::{autostart, hyprland, speech_models, voices};
+use crate::{autostart, hyprland, speech_models, tuning, voices};
 
 pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
     let dialog = adw::PreferencesDialog::new();
@@ -197,7 +197,7 @@ fn speech_page(
         .icon_name("audio-input-microphone-symbolic")
         .build();
 
-    page.add(&wake_group(settings));
+    page.add(&wake_group(settings, ari, dialog));
 
     let labels = [
         gettext("On This Computer"),
@@ -278,9 +278,16 @@ fn speech_page(
     page
 }
 
+const SENSITIVITIES: [&str; 3] = ["high", "medium", "low"];
+
 /// Whether Ari listens all the time for its name, which keeps the
-/// microphone on.
-fn wake_group(settings: &gio::Settings) -> adw::PreferencesGroup {
+/// microphone on, how readily it wakes, and tuning that to the voices of the
+/// people who use it.
+fn wake_group(
+    settings: &gio::Settings,
+    ari: &Rc<Ari>,
+    dialog: &adw::PreferencesDialog,
+) -> adw::PreferencesGroup {
     let listen = adw::SwitchRow::builder()
         .title(gettext("Listen for “Hey Ari”"))
         .subtitle(gettext(
@@ -288,10 +295,80 @@ fn wake_group(settings: &gio::Settings) -> adw::PreferencesGroup {
         ))
         .build();
     settings.bind("wake-word", &listen, "active").build();
+
+    let labels = [gettext("High"), gettext("Medium"), gettext("Low")];
+    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let sensitivity = adw::ComboRow::builder()
+        .title(gettext("Sensitivity"))
+        .model(&gtk4::StringList::new(&labels))
+        .build();
+    let show = |row: &adw::ComboRow, at: usize| {
+        row.set_selected(at as u32);
+        row.set_subtitle(&match at {
+            0 => gettext("Wakes much more readily. Use it if Ari misses someone."),
+            2 => gettext("Strictest. Use it if Ari wakes when it shouldn't."),
+            _ => gettext("Recommended. Suits most voices and most rooms."),
+        });
+    };
+    let current = settings.string("wake-sensitivity");
+    show(
+        &sensitivity,
+        SENSITIVITIES
+            .iter()
+            .position(|s| *s == current)
+            .unwrap_or(1),
+    );
+    sensitivity.connect_selected_notify(glib::clone!(
+        #[weak]
+        settings,
+        move |row| {
+            let at = row.selected() as usize;
+            if let Some(value) = SENSITIVITIES.get(at) {
+                let _ = settings.set_string("wake-sensitivity", value);
+            }
+            show(row, at);
+        }
+    ));
+    // Tuning puts Ari on Medium.
+    settings.connect_changed(
+        Some("wake-sensitivity"),
+        glib::clone!(
+            #[weak]
+            sensitivity,
+            move |settings, key| {
+                let value = settings.string(key);
+                let at = SENSITIVITIES.iter().position(|s| *s == value).unwrap_or(1);
+                if sensitivity.selected() as usize != at {
+                    sensitivity.set_selected(at as u32);
+                }
+            }
+        ),
+    );
+
+    let tune = adw::ActionRow::builder()
+        .title(gettext("Tune to Your Voices"))
+        .subtitle(gettext(
+            "Say a few things for Ari, so it knows how readily to wake for the people who use this computer.",
+        ))
+        .activatable(true)
+        .build();
+    tune.add_suffix(&gtk4::Image::from_icon_name("go-next-symbolic"));
+    tune.connect_activated(glib::clone!(
+        #[weak]
+        ari,
+        #[weak]
+        settings,
+        #[weak]
+        dialog,
+        move |_| dialog.push_subpage(&tuning::page(&ari, &settings))
+    ));
+
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Wake Word"))
         .build();
     group.add(&listen);
+    group.add(&sensitivity);
+    group.add(&tune);
     group
 }
 

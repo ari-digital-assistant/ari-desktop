@@ -72,6 +72,10 @@ pub struct Ari {
     dictating: Cell<bool>,
     /// Ari listens for the wake word, with the microphone open all the time.
     wake: Cell<bool>,
+    /// The wake word is loading.
+    wake_loading: Cell<bool>,
+    /// Its settings changed while it loaded: load it again.
+    wake_stale: Cell<bool>,
     /// The turn under way was started by the wake word and hasn't heard
     /// Ari's name yet: nothing shows. Its latest state, to show once it does.
     hidden: RefCell<Option<Option<SessionState>>>,
@@ -130,6 +134,8 @@ impl Ari {
             talking: Cell::default(),
             dictating: Cell::default(),
             wake: Cell::default(),
+            wake_loading: Cell::default(),
+            wake_stale: Cell::default(),
             hidden: RefCell::default(),
             voice_thinking: Cell::default(),
             bar: RefCell::default(),
@@ -237,6 +243,9 @@ impl Ari {
                         }
                         "voice" => ari.follow_voice(),
                         "wake-word" => ari.follow_wake(),
+                        "wake-sensitivity" | "wake-ladder" if ari.wake.get() => {
+                            ari.listen_for_wake()
+                        }
                         "speech-recognition"
                         | "speech-model"
                         | "speech-server"

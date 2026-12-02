@@ -5,6 +5,7 @@
 //! those that return one.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, OnceLock, RwLock, Weak};
 
 use ari_engine::ConversationLength;
@@ -14,6 +15,7 @@ use ari_runtime::skills::{SkillRegistry, SkillRegistryError};
 use ari_runtime::{Providers, Reply, Runtime};
 use ari_skill_loader::{Capability, HostCapabilities, LoadOptions, LocaleProvider};
 use ari_voice::cloud_stt::CloudSttService;
+use ari_voice::ladder::TunedLadder;
 use ari_voice::pipeline::{LogLevel, VoiceHost, VoicePipeline, WakeConfig};
 use ari_voice::session::{
     ActionOutcome, CaptureMode, CardPressed, InterceptTargets, LoggedTurn, Phrase, SessionConfig,
@@ -367,16 +369,20 @@ impl Engine {
             .unwrap_or(false)
     }
 
-    /// Ready the wake word for the microphone: Hey Ari at the default
-    /// sensitivity, a wake with no speech before it dropped, and a wake's
-    /// turn hidden until it hears the name. Loads the models off the main
-    /// loop.
-    pub async fn configure_wake(&self) -> Result<(), String> {
+    /// Ready the wake word for the microphone: Hey Ari at `sensitivity`, on
+    /// the ladder tuned to this household if there is one, a wake with no
+    /// speech before it dropped, and a wake's turn hidden until it hears the
+    /// name. Replaces the one listening. Loads the models off the main loop.
+    pub async fn configure_wake(
+        &self,
+        sensitivity: WakeSensitivity,
+        ladder: Option<TunedLadder>,
+    ) -> Result<(), String> {
         let pipeline = self.pipeline.clone();
         gio::spawn_blocking(move || {
             pipeline.configure_wake(WakeConfig {
-                model: wake_model::default_model(),
-                sensitivity: WakeSensitivity::DEFAULT,
+                model: wake_model::default_model().with_ladder(ladder.as_ref()),
+                sensitivity,
                 speech_check: true,
                 quiet_wake: true,
             })
@@ -401,6 +407,17 @@ impl Engine {
         gio::spawn_blocking(move || pipeline.start_turn(true, true))
             .await
             .unwrap_or(false)
+    }
+
+    /// What the microphone hears from now on, for tuning the wake word, which
+    /// doesn't wake meanwhile. None while a turn is listening.
+    pub fn hear(&self) -> Option<Receiver<Vec<i16>>> {
+        self.pipeline.arm(0.0)
+    }
+
+    /// Stop handing on what the microphone hears.
+    pub fn stop_hearing(&self) {
+        self.pipeline.disarm();
     }
 
     /// The microphone was open before the user asked: a turn starting now
@@ -442,6 +459,15 @@ pub struct Installed {
     pub sounds: PathBuf,
     /// espeak-ng's data, `share/espeak-ng-data` under the prefix.
     espeak_data: PathBuf,
+}
+
+/// One of the wake word and speech detector models Ari ships, by name.
+pub fn voice_model(name: &str) -> Result<Vec<u8>, String> {
+    let path = installed()
+        .ok_or("can't tell where Ari is installed")?
+        .voice
+        .join(name);
+    std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 pub fn installed() -> Option<Installed> {

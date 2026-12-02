@@ -33,11 +33,11 @@ clap = { version = "4", features = ["derive"] }
 #   ari-voice = { path = "../ari-engine/crates/ari-voice" }
 # Without `llm`: the on-device assistant comes with stage 9 of dev.md.
 # What a skill's envelope asks for, and what pressing a card's button does.
-ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "75dd863ffb8fd9d410e79ed97226b584373374e1" }
-ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "75dd863ffb8fd9d410e79ed97226b584373374e1", default-features = false }
-ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "75dd863ffb8fd9d410e79ed97226b584373374e1", default-features = false }
-ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "75dd863ffb8fd9d410e79ed97226b584373374e1" }
-ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "75dd863ffb8fd9d410e79ed97226b584373374e1" }
+ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "c1c30d9266592ecc1bf7907b4c13fea8b1f9b709" }
+ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "c1c30d9266592ecc1bf7907b4c13fea8b1f9b709", default-features = false }
+ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "c1c30d9266592ecc1bf7907b4c13fea8b1f9b709", default-features = false }
+ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "c1c30d9266592ecc1bf7907b4c13fea8b1f9b709" }
+ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "c1c30d9266592ecc1bf7907b4c13fea8b1f9b709" }
 # The conversation log and remembered facts on disk.
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

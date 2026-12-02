@@ -38,6 +38,7 @@ mod speech_models;
 mod speech_out;
 mod store;
 mod timers;
+mod tuning;
 mod voices;
 mod window;
 

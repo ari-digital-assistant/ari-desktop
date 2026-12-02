@@ -79,3 +79,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Hey Ari" opens the command bar and listens. Off by default, since the microphone stays
   on while it's on. A wake shows nothing until Ari has heard its name, so a false one
   goes unseen. About Ari credits openWakeWord and the Hey Ari model.
+- Wake word sensitivity in Preferences, Speech: High, Medium or Low, and Tune to Your
+  Voices, which listens to the room, asks you to say "Hey Ari" and a few other things, and
+  sets the sensitivity for the people who use this computer.
