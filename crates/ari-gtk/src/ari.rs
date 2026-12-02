@@ -3,6 +3,7 @@
 //! ringing. The window shows them while it's open.
 
 mod command_bar;
+mod false_wake;
 mod presentation;
 mod voice;
 
@@ -76,6 +77,9 @@ pub struct Ari {
     wake_loading: Cell<bool>,
     /// Its settings changed while it loaded: load it again.
     wake_stale: Cell<bool>,
+    /// Wakes Ari to ask whether the wake word it made stricter still hears
+    /// everyone.
+    review: RefCell<Option<glib::SourceId>>,
     /// The turn under way was started by the wake word and hasn't heard
     /// Ari's name yet: nothing shows. Its latest state, to show once it does.
     hidden: RefCell<Option<Option<SessionState>>>,
@@ -136,6 +140,7 @@ impl Ari {
             wake: Cell::default(),
             wake_loading: Cell::default(),
             wake_stale: Cell::default(),
+            review: RefCell::default(),
             hidden: RefCell::default(),
             voice_thinking: Cell::default(),
             bar: RefCell::default(),
@@ -169,6 +174,7 @@ impl Ari {
         ari.follow(settings);
         ari.follow_voice();
         ari.follow_wake();
+        ari.follow_review();
         ari.watch_echo_canceller();
         glib::spawn_future_local(shortcut::run(Rc::downgrade(&ari)));
         // What came while Ari wasn't running is reported missed.
@@ -463,6 +469,7 @@ impl Ari {
             Event::CaptureMode(mode) => self.capture_mode(mode),
             Event::Wake => self.wake(),
             Event::Reveal => self.reveal(),
+            Event::FalseWake => self.false_wake(),
             Event::Dictated(text) => {
                 if let Some(window) = self.window() {
                     window.chat.dictated(&text);

@@ -112,6 +112,8 @@ pub enum Event {
     Wake,
     /// A wake's turn heard Ari's name: show it.
     Reveal,
+    /// A wake's turn heard nobody call Ari.
+    FalseWake,
 }
 
 /// How the user wants speech transcribed, as Preferences sets it.
@@ -641,7 +643,9 @@ impl SessionHost for Host {
         self.send(Event::FactsChanged);
     }
 
-    fn false_wake(&self) {}
+    fn false_wake(&self) {
+        self.send(Event::FalseWake);
+    }
 
     fn dictated(&self, text: &str) {
         self.send(Event::Dictated(text.to_string()));

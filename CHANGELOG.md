@@ -82,3 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wake word sensitivity in Preferences, Speech: High, Medium or Low, and Tune to Your
   Voices, which listens to the room, asks you to say "Hey Ari" and a few other things, and
   sets the sensitivity for the people who use this computer.
+- Tune During Normal Use, off by default: when Ari keeps waking up with nobody talking to
+  it, a notification offers to make it less sensitive. Ari counts those times and records
+  nothing. If it makes itself stricter, it asks two days later whether it still hears
+  everyone, and can put it back as it was.

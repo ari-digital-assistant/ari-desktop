@@ -92,7 +92,7 @@ Keith's check: with the wake word on, "Hey Ari, what time is it" opens the comma
 - [x] Wake word setting, off by default. While it's on the mic stays open, and Preferences says so.
 - [x] Wake models shipped with the app from the engine's `assets/voice`.
 - [x] **(engine)** Move the sensitivity tuner's measuring out of Android's `SensitivityTuner.kt`, then build the tuning page.
-- [ ] False-wake count and the offer to fix it. The rules are already the engine's (`ari_voice::false_wake`); the app keeps the timestamps and raises the notification.
+- [x] False-wake count and the offer to fix it. The rules are already the engine's (`ari_voice::false_wake`); the app keeps the timestamps and raises the notification.
 - [ ] Wake log and opt-in debug captures, as on Android.
 
 ## Stage 7: Paired devices

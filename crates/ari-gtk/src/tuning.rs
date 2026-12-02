@@ -329,6 +329,13 @@ impl Page {
             .settings
             .set_string("wake-ladder", &fit.ladder.format());
         let _ = self.settings.set_string("wake-sensitivity", "medium");
+        // Tuning answers what Ari would ask about a wake word it made
+        // stricter, which this replaces.
+        let _ = self.settings.set_int64("wake-tightened-at", 0);
+        let _ = self
+            .settings
+            .set_string("wake-ladder-before-tightening", "");
+        self.settings.reset("wake-sensitivity-before-tightening");
         self.result_detail.set_label(
             &gettext("Ari heard the wake phrase {} times out of {} at the new setting, and ignored everything else you said. One setting serves everyone who uses this computer: add the rest of the household and Ari will keep whichever is strict enough for all of you.")
                 .replacen("{}", &fit.phrases_heard.to_string(), 1)

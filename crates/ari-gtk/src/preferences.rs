@@ -363,12 +363,23 @@ fn wake_group(
         move |_| dialog.push_subpage(&tuning::page(&ari, &settings))
     ));
 
+    let during_use = adw::SwitchRow::builder()
+        .title(gettext("Tune During Normal Use"))
+        .subtitle(gettext(
+            "When Ari keeps waking up with nobody talking to it, it offers to make itself less sensitive. It only counts those times: nothing is recorded.",
+        ))
+        .build();
+    settings
+        .bind("tune-during-use", &during_use, "active")
+        .build();
+
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Wake Word"))
         .build();
     group.add(&listen);
     group.add(&sensitivity);
     group.add(&tune);
+    group.add(&during_use);
     group
 }
 

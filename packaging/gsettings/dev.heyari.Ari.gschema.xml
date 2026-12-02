@@ -98,6 +98,41 @@
       <summary>Tuned wake word sensitivities</summary>
       <description>The three sensitivities tuning measured for the voices of the people who use this computer, as the engine stores them. Empty uses the wake word's own.</description>
     </key>
+    <key name="tune-during-use" type="b">
+      <default>false</default>
+      <summary>Offer to make the wake word stricter</summary>
+      <description>Whether Ari offers to make itself less sensitive when it keeps waking with nobody talking to it.</description>
+    </key>
+    <key name="false-wakes" type="ax">
+      <default>[]</default>
+      <summary>Recent false wakes</summary>
+      <description>When the wake word woke Ari with nobody talking to it in the last day, in milliseconds since 1970.</description>
+    </key>
+    <key name="false-wakes-offered-at" type="x">
+      <default>0</default>
+      <summary>When Ari last offered to make itself stricter</summary>
+      <description>In milliseconds since 1970, or 0. Only false wakes since count toward the next offer.</description>
+    </key>
+    <key name="wake-tightened-at" type="x">
+      <default>0</default>
+      <summary>When Ari made itself stricter</summary>
+      <description>In milliseconds since 1970, or 0 once the user has said whether it still hears everyone. Ari asks two days after.</description>
+    </key>
+    <key name="wake-ladder-before-tightening" type="s">
+      <default>''</default>
+      <summary>The wake word sensitivities before Ari made itself stricter</summary>
+      <description>What wake-ladder held, so the change can be undone.</description>
+    </key>
+    <key name="wake-sensitivity-before-tightening" type="s">
+      <choices>
+        <choice value="high"/>
+        <choice value="medium"/>
+        <choice value="low"/>
+      </choices>
+      <default>'low'</default>
+      <summary>The wake word sensitivity before Ari made itself stricter</summary>
+      <description>What wake-sensitivity held, so the change can be undone.</description>
+    </key>
     <key name="assistant" type="s">
       <default>''</default>
       <summary>Assistant</summary>

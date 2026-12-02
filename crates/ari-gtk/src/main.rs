@@ -247,4 +247,18 @@ fn install_actions(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ar
         move |_, _| ari.present_page(window::Page::Skills)
     ));
     app.add_action(&show_skills);
+    let false_wakes = gio::SimpleAction::new("false-wakes", None);
+    false_wakes.connect_activate(glib::clone!(
+        #[weak]
+        ari,
+        move |_, _| ari.offer_false_wake_fix()
+    ));
+    app.add_action(&false_wakes);
+    let review = gio::SimpleAction::new("review-wake-word", None);
+    review.connect_activate(glib::clone!(
+        #[weak]
+        ari,
+        move |_, _| ari.review_tightening()
+    ));
+    app.add_action(&review);
 }

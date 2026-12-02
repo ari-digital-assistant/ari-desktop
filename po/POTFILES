@@ -1,5 +1,6 @@
 crates/ari-gtk/src/about.rs
 crates/ari-gtk/src/ari.rs
+crates/ari-gtk/src/ari/false_wake.rs
 crates/ari-gtk/src/ari/presentation.rs
 crates/ari-gtk/src/ari/voice.rs
 crates/ari-gtk/src/autostart.rs

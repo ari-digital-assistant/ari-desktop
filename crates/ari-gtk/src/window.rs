@@ -67,6 +67,7 @@ pub struct Window {
     pub remembered: RememberedPage,
     pub timers: TimersPage,
     skills: Rc<SkillsPage>,
+    toasts: adw::ToastOverlay,
     pages: gtk4::ListBox,
     page: Cell<Page>,
     facts: Cell<usize>,
@@ -194,6 +195,7 @@ impl Window {
             remembered,
             timers,
             skills,
+            toasts,
             pages: pages.clone(),
             page: Cell::new(Page::Conversation),
             facts: Cell::new(0),
@@ -229,6 +231,10 @@ impl Window {
 
     pub fn gtk(&self) -> &adw::ApplicationWindow {
         &self.window
+    }
+
+    pub fn toast(&self, text: &str) {
+        self.toasts.add_toast(adw::Toast::new(text));
     }
 
     /// Show page `page`, as picking it in the sidebar does.
