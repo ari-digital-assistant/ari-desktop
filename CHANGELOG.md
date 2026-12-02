@@ -57,12 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Each can be heard before it's downloaded. It speaks a sentence at a time, so it starts
   before the whole answer is voiced. Skills that speak their answers can be installed.
 - About Ari, in the main menu, with the credit each voice's licence asks for.
-- The command bar: `ari-gtk --listen` opens a bar under the top of the screen that
-  listens, shows your words as you say them, then the answer with its cards, which work
-  there. Start typing instead to ask in writing, or after an answer to follow up. "Open in
-  Ari" carries on in the window, Esc closes it, and it closes by itself a while after an
-  answer unless the pointer is on it. On Hyprland, KDE and Sway it floats over everything;
-  on GNOME it's a small window.
+- The command bar: `ari-gtk --listen` opens a bar that listens, shows your words as you
+  say them, then the answer with its cards, which work there. Start typing instead to ask
+  in writing, or after an answer to follow up. "Open in Ari" carries on in the window, Esc
+  closes it, and it closes by itself 5 seconds after Ari finishes speaking, or 10 after a
+  written answer, unless the pointer is on it. On Hyprland, KDE and Sway it floats over
+  everything in the top right corner; on GNOME it's a small window that GNOME places.
 - A shortcut opens the command bar from anywhere. GNOME 48 and later and KDE ask you to
   accept it, suggesting Super+A, and Preferences can change it. On Hyprland, which binds
   keys in its own config, Preferences can add Super+A there and take it out again.

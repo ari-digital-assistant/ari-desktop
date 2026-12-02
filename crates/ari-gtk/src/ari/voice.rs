@@ -6,6 +6,7 @@
 
 use std::rc::Rc;
 use std::sync::mpsc::Receiver;
+use std::time::Instant;
 
 use ari_voice::ladder::TunedLadder;
 use ari_voice::stt_models::SttModel;
@@ -265,7 +266,7 @@ impl Ari {
                 _ => None,
             });
             if !talking {
-                bar.turn_over();
+                bar.turn_over(self.spoke_until());
             }
         }
         self.show_in_bar();
@@ -275,6 +276,7 @@ impl Ari {
         }
         match state {
             SessionState::Preparing { .. } | SessionState::Listening { .. } => {
+                self.listened_at.set(Some(Instant::now()));
                 self.open_mic();
             }
             SessionState::Error(error) => {
@@ -291,6 +293,13 @@ impl Ari {
                 self.mic.borrow_mut().take();
             }
         }
+    }
+
+    /// When Ari stopped saying the answer to the voice turn just over, if it
+    /// said one.
+    fn spoke_until(&self) -> Option<Instant> {
+        let (spoke, listened) = (self.spoke_at.get()?, self.listened_at.get()?);
+        (spoke > listened).then_some(spoke)
     }
 
     /// Tell the voice session whether there's an echo canceller, now and as

@@ -1,5 +1,5 @@
-//! The command bar: a panel under the top of the screen that the shortcut
-//! opens, listening. It shows the words as they're heard, then the answer
+//! The command bar: a panel in the top right corner of the screen that the
+//! shortcut opens, listening. It shows the words as they're heard, then the answer
 //! with its cards, which work there. Typing instead of speaking, or after an
 //! answer, asks Ari in writing. "Open in Ari" carries on in the window, Esc
 //! closes it, and it closes itself a while after an answer unless the pointer
@@ -14,6 +14,7 @@
 use std::cell::{Cell, RefCell};
 use std::f64::consts::TAU;
 use std::rc::{Rc, Weak};
+use std::time::{Duration, Instant};
 
 use gettextrs::gettext;
 use gtk4::prelude::*;
@@ -28,11 +29,13 @@ use crate::conversation::Message;
 
 /// Room round the panel for its shadow.
 const SHADOW: i32 = 24;
-/// The panel's top, from the top of the screen.
-const FROM_TOP: i32 = 72;
+/// The panel's distance from the top and right edges of the screen.
+const FROM_EDGE: i32 = 24;
 const WIDTH: i32 = 620;
-/// How long an answer stays once the turn is over.
-const CLOSE_AFTER_SECONDS: u32 = 10;
+/// How long an answer stays once Ari has finished saying it.
+const CLOSE_AFTER_SPEAKING: Duration = Duration::from_secs(5);
+/// How long a written answer stays: it has to be read.
+const CLOSE_AFTER_READING: Duration = Duration::from_secs(10);
 
 pub struct CommandBar {
     window: gtk4::Window,
@@ -54,6 +57,8 @@ pub struct CommandBar {
     /// The first message this opening shows.
     since: Cell<u64>,
     closing: RefCell<Option<glib::SourceId>>,
+    /// How long from the turn's end, or the pointer leaving, to closing.
+    close_after: Cell<Duration>,
     hovered: Cell<bool>,
     ticking: RefCell<Vec<gtk4::TickCallbackId>>,
 }
@@ -75,7 +80,9 @@ impl CommandBar {
             window.set_layer(Layer::Top);
             window.set_namespace(Some("ari"));
             window.set_anchor(Edge::Top, true);
-            window.set_margin(Edge::Top, FROM_TOP - SHADOW);
+            window.set_anchor(Edge::Right, true);
+            window.set_margin(Edge::Top, FROM_EDGE - SHADOW);
+            window.set_margin(Edge::Right, FROM_EDGE - SHADOW);
             // The keyboard when it opens and when it's clicked; clicking
             // another window takes it back.
             window.set_keyboard_mode(KeyboardMode::OnDemand);
@@ -181,6 +188,7 @@ impl CommandBar {
             typing: Cell::new(false),
             since: Cell::new(since),
             closing: RefCell::default(),
+            close_after: Cell::new(CLOSE_AFTER_READING),
             hovered: Cell::new(false),
             ticking: RefCell::default(),
         });
@@ -225,7 +233,7 @@ impl CommandBar {
             self,
             move |_| {
                 bar.hovered.set(false);
-                bar.turn_over();
+                bar.close_in(bar.close_after.get());
             }
         ));
         self.window.add_controller(pointer);
@@ -403,15 +411,28 @@ impl CommandBar {
         self.drawer.refresh_card(id);
     }
 
-    /// The turn is over: close the bar a while from now, unless the pointer
-    /// is on it or the user is typing.
-    pub fn turn_over(&self) {
+    /// The turn is over: close the bar a while after Ari stopped speaking
+    /// (`spoke_until`), or a longer while after an answer there to be read.
+    /// Counted from the speech, not from now: the voice session keeps a
+    /// short answer up for a few seconds after it's been said.
+    pub fn turn_over(&self, spoke_until: Option<Instant>) {
+        let (after, gone) = match spoke_until {
+            Some(at) => (CLOSE_AFTER_SPEAKING, at.elapsed()),
+            None => (CLOSE_AFTER_READING, Duration::ZERO),
+        };
+        self.close_after.set(after);
+        self.close_in(after.saturating_sub(gone));
+    }
+
+    /// Close the bar `wait` from now, unless the pointer is on it or the
+    /// user is typing.
+    fn close_in(&self, wait: Duration) {
         self.stay();
         if self.hovered.get() || self.typing.get() || self.listening.get() {
             return;
         }
         let ari = self.ari.clone();
-        let source = glib::timeout_add_seconds_local_once(CLOSE_AFTER_SECONDS, move || {
+        let source = glib::timeout_add_local_once(wait, move || {
             if let Some(ari) = ari.upgrade() {
                 ari.close_bar(false);
             }

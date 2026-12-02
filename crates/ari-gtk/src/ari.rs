@@ -14,6 +14,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Instant;
 
 use ari_runtime::skills::SkillRegistryError;
 use ari_voice::session::{ActionOutcome, CardPressed, SessionState};
@@ -93,6 +94,10 @@ pub struct Ari {
     cue: RefCell<Option<Player>>,
     /// Ari's voice.
     speech_out: SpeechOut,
+    /// When Ari last stopped speaking.
+    spoke_at: Rc<Cell<Option<Instant>>>,
+    /// When a voice turn last listened.
+    listened_at: Cell<Option<Instant>>,
     /// A voice's preview while it plays.
     preview: RefCell<Option<Player>>,
     /// The speech model and voice downloads under way, by id.
@@ -117,7 +122,16 @@ impl Ari {
         engine
             .assistants
             .set_active_assistant(assistant(settings, "assistant"));
-        let speech_out = SpeechOut::new(engine.speech_finisher());
+        let spoke_at = Rc::new(Cell::new(None));
+        let finished = engine.speech_finisher();
+        let speech_out = SpeechOut::new(glib::clone!(
+            #[strong]
+            spoke_at,
+            move |id| {
+                spoke_at.set(Some(Instant::now()));
+                finished(id);
+            }
+        ));
         let ari = Rc::new(Self {
             engine,
             settings: settings.clone(),
@@ -148,6 +162,8 @@ impl Ari {
             shortcuts: Shortcuts::default(),
             cue: RefCell::default(),
             speech_out,
+            spoke_at,
+            listened_at: Cell::default(),
             preview: RefCell::default(),
             downloads: RefCell::default(),
         });
@@ -415,7 +431,7 @@ impl Ari {
                 self.log.borrow().save();
                 self.show_thinking();
                 if let Some(bar) = self.bar.borrow().as_ref() {
-                    bar.turn_over();
+                    bar.turn_over(None);
                 }
             }
             Event::Logged(turn) => {
