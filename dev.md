@@ -101,12 +101,12 @@ Keith's check: with the phone and laptop paired, "Hey Ari" near both gets one an
 
 Every task here changes ari-android too, with its own CHANGELOG entry.
 
-- [ ] Choose the link between devices: local network, Bluetooth, or both.
+- [x] Choose the link between devices: both. One QR code pairs them, and messages go over Bluetooth or the local network, whichever is up; Bluetooth range decides where an alarm rings, and a computer without Bluetooth falls back to whether it can be reached.
 - [ ] **(engine)** Pairing and the messages between devices: pair once, a group key every paired device shares, messages encrypted with it. A new device pairs with any device already in the group.
 - [ ] Pairing screens: the laptop shows a QR code and the phone scans it. Each device has a name the user can change.
 - [ ] **(engine)** Wake vote: every device that hears the wake word shares how well it heard it and waits a fraction of a second, and the best one answers. Losing a vote isn't a false wake. If the vote can't happen, they all answer.
 - [ ] **(engine)** Handoff: "continue this on <device>" sends the conversation to that device, which opens the chat with it.
-- [ ] **(engine)** Alarms and timers set on the desktop are copied to the paired phone, which keeps them on standby while the desktop answers. When it stops answering (moved away, asleep, shut down), they move to the phone, ring through Ari's own alert so either side can cancel them, and the user is told they moved. The phone checks when it loses contact and again shortly before each one is due.
+- [ ] **(engine)** Alarms and timers set on the desktop are copied to the paired phone, which keeps them on standby. When one is due, the desktop rings it if the phone is in Bluetooth range or someone is using the desktop (recent typing or pointer movement, screen unlocked). The phone rings it if the desktop is out of Bluetooth range or asleep, through Ari's own alert so either side can cancel it, tells the user it moved, and tells the desktop it has it when they can still talk. The phone checks when it loses contact and again shortly before each one is due.
 - [ ] Once an alarm or timer has moved it stays on the phone, and the desktop drops its copy when they next meet, so it never rings twice.
 
 ## Stage 8: The user's own data
