@@ -34,13 +34,13 @@ clap = { version = "4", features = ["derive"] }
 #   ari-voice = { path = "../ari-engine/crates/ari-voice" }
 # Without `llm`: the on-device assistant comes with stage 9 of dev.md.
 # What a skill's envelope asks for, and what pressing a card's button does.
-ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "b6b7ea88020079e2c05bf5cf04f3b1ba57cf258a" }
+ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c" }
 # Paired devices: pairing, and the link to them on the local network.
-ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "b6b7ea88020079e2c05bf5cf04f3b1ba57cf258a" }
-ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "b6b7ea88020079e2c05bf5cf04f3b1ba57cf258a", default-features = false }
-ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "b6b7ea88020079e2c05bf5cf04f3b1ba57cf258a", default-features = false }
-ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "b6b7ea88020079e2c05bf5cf04f3b1ba57cf258a" }
-ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "b6b7ea88020079e2c05bf5cf04f3b1ba57cf258a" }
+ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c" }
+ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c", default-features = false }
+ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c", default-features = false }
+ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c" }
+ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c" }
 # Draws the QR code a phone scans to pair with this computer.
 qrcode = { version = "0.15.0", default-features = false }
 # The conversation log and remembered facts on disk.
