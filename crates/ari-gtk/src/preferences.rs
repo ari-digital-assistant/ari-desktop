@@ -17,7 +17,7 @@ use crate::links::{MAPS, SEARCH_ENGINES};
 use crate::providers::{self, LANGUAGES, language_name};
 use crate::shortcut;
 use crate::skills::saving_failed;
-use crate::{autostart, hyprland, recordings, speech_models, tuning, voices};
+use crate::{autostart, hyprland, pairing, recordings, speech_models, tuning, voices};
 
 pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
     let dialog = adw::PreferencesDialog::new();
@@ -50,6 +50,9 @@ pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) 
     dialog.add(&page);
     dialog.add(&speech_page(settings, ari, &dialog));
     dialog.add(&assistant_page(settings, ari, &dialog));
+    if let Some(devices) = ari.devices.get() {
+        dialog.add(&pairing::page(devices, &dialog));
+    }
     dialog.present(app.active_window().as_ref());
 }
 

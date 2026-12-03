@@ -30,6 +30,7 @@ use crate::alerts::{Player, Sounding};
 use crate::bar::CommandBar;
 use crate::cards::Cards;
 use crate::conversation::{Attachment, Log};
+use crate::devices::Devices;
 use crate::echo_cancel::EchoCanceller;
 use crate::engine::{Engine, Event, KeepAudio, Setup, conversation_length};
 use crate::mic::Mic;
@@ -100,6 +101,9 @@ pub struct Ari {
     listened_at: Cell<Option<Instant>>,
     /// A voice's preview while it plays.
     preview: RefCell<Option<Player>>,
+    /// This computer among the user's paired devices, once its identity is
+    /// read from the keyring.
+    pub devices: OnceCell<Rc<Devices>>,
     /// The speech model and voice downloads under way, by id.
     downloads: RefCell<HashMap<&'static str, tokio::sync::watch::Receiver<Download>>>,
 }
@@ -110,6 +114,7 @@ impl Ari {
         let dir = store::dir();
         let facts_path = dir.join("facts.json");
         let facts: Vec<String> = store::load(&facts_path);
+        let devices_tokio = tokio.clone();
         let (engine, mut events) = Engine::start(Setup {
             dir: &dir,
             recordings: recordings::dir(),
@@ -166,6 +171,7 @@ impl Ari {
             listened_at: Cell::default(),
             preview: RefCell::default(),
             downloads: RefCell::default(),
+            devices: OnceCell::new(),
         });
         let weak = Rc::downgrade(&ari);
         glib::spawn_future_local(async move {
@@ -185,6 +191,18 @@ impl Ari {
                 ari.follow_speech();
                 if ari.engine.reload_skills().await.is_err() {
                     warn!("loading the installed skills panicked");
+                }
+            }
+        ));
+        glib::spawn_future_local(glib::clone!(
+            #[weak]
+            ari,
+            async move {
+                match Devices::start(devices_tokio).await {
+                    Ok(devices) => {
+                        let _ = ari.devices.set(devices);
+                    }
+                    Err(error) => warn!(error, "paired devices won't start"),
                 }
             }
         ));

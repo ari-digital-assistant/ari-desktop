@@ -90,3 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   everything you say to Ari, for finding out why it woke by mistake or misheard. They stay
   on this computer, only the newest are kept, and Preferences shows how many there are,
   opens their folder and deletes them.
+- Devices, in Preferences: this computer's name, the devices paired with it, and pairing
+  more. Pair a Phone shows a QR code for Ari on the phone to scan; Pair Another Computer
+  shows an 8-digit code for the other computer to type. Paired devices find each other
+  on the local network, and removing one removes it from all of them.

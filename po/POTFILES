@@ -8,6 +8,7 @@ crates/ari-gtk/src/bar.rs
 crates/ari-gtk/src/chat.rs
 crates/ari-gtk/src/engine.rs
 crates/ari-gtk/src/fields.rs
+crates/ari-gtk/src/pairing.rs
 crates/ari-gtk/src/preferences.rs
 crates/ari-gtk/src/recordings.rs
 crates/ari-gtk/src/remembered.rs
