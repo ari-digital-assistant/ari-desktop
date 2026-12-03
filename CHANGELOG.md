@@ -94,3 +94,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more. Pair a Phone shows a QR code for Ari on the phone to scan; Pair Another Computer
   shows an 8-digit code for the other computer to type. Paired devices find each other
   on the local network, and removing one removes it from all of them.
+- Paired devices also reach each other over Bluetooth, through BlueZ, when they aren't on
+  the same network: pairing, typed codes and keeping in touch all work without it.

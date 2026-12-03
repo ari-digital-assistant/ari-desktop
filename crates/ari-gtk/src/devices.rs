@@ -15,6 +15,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tracing::{info, warn};
 
 use crate::APP_ID;
+use crate::bluetooth::Radio;
 
 /// How the identity is found in the keyring.
 const ATTRIBUTES: [(&str, &str); 2] = [("application", APP_ID), ("device", "identity")];
@@ -45,14 +46,20 @@ impl Devices {
         let (keeps, to_keep) = unbounded_channel();
         tokio.spawn(keep(to_keep));
         let (changes, changed) = unbounded_channel();
-        let host = Arc::new(Keeper { keeps, changes });
+        let radio = Radio::new(tokio.clone());
+        let host = Arc::new(Keeper {
+            keeps,
+            changes,
+            radio: radio.clone(),
+        });
         if new {
             // Kept now, so it's the same computer to the others after a restart.
             host.keep(&device.keep());
         }
-        let network = Network::start(device, host, true).map_err(describe)?;
+        let network = Arc::new(Network::start(device, host, true).map_err(describe)?);
+        radio.attach(&network);
         let devices = Rc::new(Self {
-            network: Arc::new(network),
+            network,
             on_change: RefCell::default(),
         });
         glib::spawn_future_local(follow(Rc::downgrade(&devices), changed));
@@ -113,6 +120,7 @@ impl Devices {
 struct Keeper {
     keeps: UnboundedSender<String>,
     changes: UnboundedSender<()>,
+    radio: Arc<Radio>,
 }
 
 impl Host for Keeper {
@@ -127,6 +135,26 @@ impl Host for Keeper {
 
     fn log(&self, message: &str) {
         info!(target: "ari_devices", "{message}");
+    }
+
+    fn bluetooth_advertise(&self, data: Option<Vec<u8>>) {
+        self.radio.advertise(data);
+    }
+
+    fn bluetooth_scan(&self, on: bool) {
+        self.radio.scan(on);
+    }
+
+    fn bluetooth_connect(&self, device: &str) {
+        self.radio.connect(device);
+    }
+
+    fn bluetooth_send(&self, link: u64, bytes: &[u8]) {
+        self.radio.send(link, bytes);
+    }
+
+    fn bluetooth_close(&self, link: u64) {
+        self.radio.close(link);
     }
 }
 

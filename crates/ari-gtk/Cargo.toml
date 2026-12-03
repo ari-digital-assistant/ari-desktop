@@ -34,13 +34,17 @@ clap = { version = "4", features = ["derive"] }
 #   ari-voice = { path = "../ari-engine/crates/ari-voice" }
 # Without `llm`: the on-device assistant comes with stage 9 of dev.md.
 # What a skill's envelope asks for, and what pressing a card's button does.
-ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c" }
+ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e" }
 # Paired devices: pairing, and the link to them on the local network.
-ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c" }
-ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c", default-features = false }
-ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c", default-features = false }
-ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c" }
-ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "40e1e395de12feea06a9e9a4ae7751c35585381c" }
+ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e" }
+ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e", default-features = false }
+ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e", default-features = false }
+ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e" }
+ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e" }
+# Bluetooth for paired devices: BlueZ on the system bus, through the D-Bus
+# library the portals already use.
+zbus = { version = "6.5", default-features = false, features = ["tokio"] }
+rustix = { version = "1.1.6", features = ["net"] }
 # Draws the QR code a phone scans to pair with this computer.
 qrcode = { version = "0.15.0", default-features = false }
 # The conversation log and remembered facts on disk.

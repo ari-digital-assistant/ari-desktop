@@ -15,6 +15,7 @@ mod alerts;
 mod ari;
 mod autostart;
 mod bar;
+mod bluetooth;
 mod cards;
 mod chat;
 mod conversation;

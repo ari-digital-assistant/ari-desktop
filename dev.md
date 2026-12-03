@@ -140,7 +140,7 @@ Keith's check: Ari installs from FriendlyHub or Flathub and passes the checks of
 
 - [ ] Flatpak build of every dependency from source: ONNX Runtime, sherpa-onnx, TFLite Micro, LiteRT-LM.
 - [ ] Flatpak manifest, written by Keith: Flathub accepts neither AI-written manifests nor AI-made submission PRs.
-- [ ] Sandbox pass: every feature works through portals with only the permissions Flathub allows. The Hyprland offer needs `--filesystem=xdg-config/hypr`, or falls back to showing the line to copy. Barge-in has to find PipeWire's echo canceller through PulseAudio's device list, the only one the sandbox sees: checked on the host, not yet inside it.
+- [ ] Sandbox pass: every feature works through portals with only the permissions Flathub allows. The Hyprland offer needs `--filesystem=xdg-config/hypr`, or falls back to showing the line to copy. Barge-in has to find PipeWire's echo canceller through PulseAudio's device list, the only one the sandbox sees: checked on the host, not yet inside it. Paired devices over Bluetooth talk to BlueZ on the system bus, so the manifest needs `--system-talk-name=org.bluez`; there's no portal for it.
 - [ ] AppStream release notes, screenshots and the AI disclosure Flathub asks for.
 - [ ] Release process: version tags, and CHANGELOG `[Unreleased]` turned into the version.
 - [ ] Publish on Flathub, or on FriendlyHub if Flathub refuses.
