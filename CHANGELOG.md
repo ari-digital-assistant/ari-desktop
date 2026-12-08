@@ -96,3 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on the local network, and removing one removes it from all of them.
 - Paired devices also reach each other over Bluetooth, through BlueZ, when they aren't on
   the same network: pairing, typed codes and keeping in touch all work without it.
+- When this computer and a paired device both hear "Hey Ari", only one answers: the one
+  you're using, or else the one that heard you most clearly. This computer counts as in
+  use while it's unlocked and you've typed or moved the pointer in the last 30 seconds.
+  A device you're in a conversation with keeps it, and the others stay quiet.

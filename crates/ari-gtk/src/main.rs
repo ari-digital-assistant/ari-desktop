@@ -32,6 +32,7 @@ mod mic;
 mod mpris;
 mod pairing;
 mod preferences;
+mod presence;
 mod providers;
 mod recordings;
 mod remembered;

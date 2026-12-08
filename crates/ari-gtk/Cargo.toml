@@ -34,13 +34,13 @@ clap = { version = "4", features = ["derive"] }
 #   ari-voice = { path = "../ari-engine/crates/ari-voice" }
 # Without `llm`: the on-device assistant comes with stage 9 of dev.md.
 # What a skill's envelope asks for, and what pressing a card's button does.
-ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e" }
+ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877" }
 # Paired devices: pairing, and the link to them on the local network.
-ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e" }
-ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e", default-features = false }
-ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e", default-features = false }
-ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e" }
-ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "3f1ab658baa9f711843a37a093e3d4431437924e" }
+ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877" }
+ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877", default-features = false }
+ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877", default-features = false }
+ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877" }
+ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877" }
 # Bluetooth for paired devices: BlueZ on the system bus, through the D-Bus
 # library the portals already use.
 zbus = { version = "6.5", default-features = false, features = ["tokio"] }
@@ -65,6 +65,11 @@ gstreamer = "0.25.4"
 gstreamer-app = "0.25.2"
 gtk4-layer-shell = "0.8.1"
 futures-util = { version = "0.3.34", default-features = false }
+# Whether someone is using this computer, for the wake vote: the compositor's
+# idle notifications (ext-idle-notify) on KDE, Hyprland and the others that
+# have them. Pure Rust: no libwayland.
+wayland-client = "0.31.15"
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 # Speech model downloads, with the client and checksum the engine already
 # builds with.
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }

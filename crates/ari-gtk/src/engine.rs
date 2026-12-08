@@ -22,6 +22,7 @@ use ari_voice::session::{
     SessionHost, SessionState, TypedFinish,
 };
 use ari_voice::stt_models;
+use ari_voice::vote::WakeVote;
 use ari_voice::wake_log::WakeLog;
 use ari_voice::wake_model::{self, WakeSensitivity};
 use gettextrs::gettext;
@@ -32,6 +33,7 @@ use tokio::sync::oneshot;
 use tracing::{debug, info, warn};
 
 use crate::mic::Mic;
+use crate::presence::Presence;
 use crate::providers::{Clock, Locale, SkillLog};
 use crate::skill_settings::SkillSettings;
 use crate::speech_models;
@@ -180,8 +182,11 @@ impl Engine {
         let skill_dir = dir.join("skills");
         let options = ari_runtime::load_options(&dir.join("skill-storage"), host_capabilities());
         let store = Arc::new(SettingsStore::new());
-        let settings =
-            SkillSettings::open(store.clone(), dir.join("skill-settings.json"), setup.tokio);
+        let settings = SkillSettings::open(
+            store.clone(),
+            dir.join("skill-settings.json"),
+            setup.tokio.clone(),
+        );
         let locale = Arc::new(Locale::new(setup.language));
         let runtime = Arc::new(Runtime::new(Providers {
             log_sink: Arc::new(SkillLog),
@@ -235,6 +240,7 @@ impl Engine {
             locale: locale.clone(),
             speech: RwLock::default(),
             pipeline: OnceLock::new(),
+            presence: Presence::start(setup.tokio),
         });
         let pipeline = VoicePipeline::new(
             host.clone(),
@@ -308,6 +314,11 @@ impl Engine {
 
     pub fn set_conversation_length(&self, length: ConversationLength) {
         self.off_main(move |runtime| runtime.engine().set_conversation_length(length));
+    }
+
+    /// Put wakes to the vote with the paired devices, once they're running.
+    pub fn attach_vote(&self, vote: Arc<dyn WakeVote>) {
+        self.pipeline.attach_vote(Some(vote));
     }
 
     /// A turn typed into the chat. The chat shows the words itself.
@@ -523,6 +534,8 @@ struct Host {
     speech: RwLock<Speech>,
     /// For loading the speech model the session asks for.
     pipeline: OnceLock<Weak<VoicePipeline>>,
+    /// Whether someone is using this computer, for the wake vote.
+    presence: Arc<Presence>,
 }
 
 impl Host {
@@ -676,6 +689,12 @@ impl SessionHost for Host {
 
     fn false_wake(&self) {
         self.send(Event::FalseWake);
+    }
+
+    fn in_use(&self) -> bool {
+        let in_use = self.presence.in_use();
+        debug!(in_use, "claiming a wake");
+        in_use
     }
 
     fn dictated(&self, text: &str) {

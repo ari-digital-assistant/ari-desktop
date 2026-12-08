@@ -200,6 +200,7 @@ impl Ari {
             async move {
                 match Devices::start(devices_tokio).await {
                     Ok(devices) => {
+                        ari.engine.attach_vote(std::sync::Arc::new(devices.vote()));
                         let _ = ari.devices.set(devices);
                     }
                     Err(error) => warn!(error, "paired devices won't start"),

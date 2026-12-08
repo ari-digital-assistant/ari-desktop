@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ari_devices::{Device, DeviceId, Error, Host, Invite, Kind, Member, Network};
+use ari_runtime::vote::PairedVote;
 use gtk4::{gio, glib};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -64,6 +65,11 @@ impl Devices {
         });
         glib::spawn_future_local(follow(Rc::downgrade(&devices), changed));
         Ok(devices)
+    }
+
+    /// The wake vote with the other devices, for the voice session.
+    pub fn vote(&self) -> PairedVote {
+        PairedVote::new(&self.network)
     }
 
     pub fn name(&self) -> String {
