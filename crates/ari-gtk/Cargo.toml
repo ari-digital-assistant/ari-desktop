@@ -34,13 +34,13 @@ clap = { version = "4", features = ["derive"] }
 #   ari-voice = { path = "../ari-engine/crates/ari-voice" }
 # Without `llm`: the on-device assistant comes with stage 9 of dev.md.
 # What a skill's envelope asks for, and what pressing a card's button does.
-ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877" }
+ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "4437740ceafba1df27807c169a6eaf372565e3b3" }
 # Paired devices: pairing, and the link to them on the local network.
-ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877" }
-ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877", default-features = false }
-ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877", default-features = false }
-ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877" }
-ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "cdf9e377b38d3f311dd1ea6aade0b30158141877" }
+ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "4437740ceafba1df27807c169a6eaf372565e3b3" }
+ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "4437740ceafba1df27807c169a6eaf372565e3b3", default-features = false }
+ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "4437740ceafba1df27807c169a6eaf372565e3b3", default-features = false }
+ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "4437740ceafba1df27807c169a6eaf372565e3b3" }
+ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "4437740ceafba1df27807c169a6eaf372565e3b3" }
 # Bluetooth for paired devices: BlueZ on the system bus, through the D-Bus
 # library the portals already use.
 zbus = { version = "6.5", default-features = false, features = ["tokio"] }

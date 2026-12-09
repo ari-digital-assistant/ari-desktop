@@ -241,6 +241,16 @@ impl ChatPage {
             self.follow.set(true);
             self.history.borrow_mut().push(message.text.clone());
         }
+        if let Some(from) = &message.handed_from {
+            let handed = gtk4::Label::builder()
+                // Translators: above a conversation handed to this computer
+                // by another of the user's devices; {} is that device's name.
+                .label(gettext("From {}").replace("{}", from))
+                .css_classes(["dim-label", "caption"])
+                .halign(gtk4::Align::Center)
+                .build();
+            self.messages.append(&handed);
+        }
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
         self.drawer.fill(&content, message);
         let row: gtk4::Widget = if message.from_user {

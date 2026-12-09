@@ -100,3 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you're using, or else the one that heard you most clearly. This computer counts as in
   use while it's unlocked and you've typed or moved the pointer in the last 30 seconds.
   A device you're in a conversation with keeps it, and the others stay quiet.
+- Say or type "continue this on my phone" (or "move this to my Pixel") to hand the
+  conversation to a paired device, which carries on from where you were. A conversation
+  handed to this computer joins the end of the Conversation page, marked with the device
+  it came from, and the window opens.

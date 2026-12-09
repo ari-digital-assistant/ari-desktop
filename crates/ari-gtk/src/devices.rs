@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use ari_devices::handoff::Exchange;
 use ari_devices::{Device, DeviceId, Error, Host, Invite, Kind, Member, Network};
-use ari_runtime::vote::PairedVote;
 use gtk4::{gio, glib};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -31,7 +31,12 @@ pub struct Devices {
 impl Devices {
     /// This computer's identity from the keyring, or a new one kept there,
     /// and the link to the other devices. `tokio` runs the keyring's calls.
-    pub async fn start(tokio: Handle) -> Result<Rc<Self>, String> {
+    /// A conversation another device hands this one goes to `handed`, with
+    /// that device's name, on the main loop.
+    pub async fn start(
+        tokio: Handle,
+        handed: impl Fn(String, Vec<Exchange>) + 'static,
+    ) -> Result<Rc<Self>, String> {
         let kept = tokio
             .spawn(read())
             .await
@@ -47,10 +52,12 @@ impl Devices {
         let (keeps, to_keep) = unbounded_channel();
         tokio.spawn(keep(to_keep));
         let (changes, changed) = unbounded_channel();
+        let (handoffs, mut handed_off) = unbounded_channel();
         let radio = Radio::new(tokio.clone());
         let host = Arc::new(Keeper {
             keeps,
             changes,
+            handoffs,
             radio: radio.clone(),
         });
         if new {
@@ -64,12 +71,17 @@ impl Devices {
             on_change: RefCell::default(),
         });
         glib::spawn_future_local(follow(Rc::downgrade(&devices), changed));
+        glib::spawn_future_local(async move {
+            while let Some((from, exchanges)) = handed_off.recv().await {
+                handed(from, exchanges);
+            }
+        });
         Ok(devices)
     }
 
-    /// The wake vote with the other devices, for the voice session.
-    pub fn vote(&self) -> PairedVote {
-        PairedVote::new(&self.network)
+    /// The link, for the engine: the wake vote and handoff run on it.
+    pub fn network(&self) -> &Arc<Network> {
+        &self.network
     }
 
     pub fn name(&self) -> String {
@@ -126,6 +138,7 @@ impl Devices {
 struct Keeper {
     keeps: UnboundedSender<String>,
     changes: UnboundedSender<()>,
+    handoffs: UnboundedSender<(String, Vec<Exchange>)>,
     radio: Arc<Radio>,
 }
 
@@ -161,6 +174,10 @@ impl Host for Keeper {
 
     fn bluetooth_close(&self, link: u64) {
         self.radio.close(link);
+    }
+
+    fn handed_off(&self, from: &Member, exchanges: &[Exchange]) {
+        let _ = self.handoffs.send((from.name.clone(), exchanges.to_vec()));
     }
 }
 

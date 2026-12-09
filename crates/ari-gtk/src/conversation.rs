@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use ari_devices::handoff::Exchange;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
@@ -18,6 +19,10 @@ pub struct Message {
     pub markdown: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<Attachment>,
+    /// The device the conversation was handed from, on the first message
+    /// it handed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handed_from: Option<String>,
 }
 
 /// What shows under an answer besides its words.
@@ -67,8 +72,23 @@ impl Log {
             text,
             markdown,
             attachments: Vec::new(),
+            handed_from: None,
         });
         self.messages.last().expect("just pushed")
+    }
+
+    /// The exchanges of a conversation device `from` handed this computer,
+    /// the first marked with its name. The messages added.
+    pub fn add_handed(&mut self, from: &str, exchanges: Vec<Exchange>) -> &[Message] {
+        let start = self.messages.len();
+        for exchange in exchanges {
+            self.add(true, exchange.user, None);
+            self.add(false, exchange.answer, exchange.markdown);
+        }
+        if let Some(first) = self.messages.get_mut(start) {
+            first.handed_from = Some(from.to_string());
+        }
+        &self.messages[start..]
     }
 
     /// Put `text` in place of message `id`'s. None when it has gone, cleared
@@ -133,6 +153,50 @@ mod tests {
         log.add(false, "84".into(), None);
         log.save();
 
+        let reopened = Log::open(dir.path().join("conversation.json"));
+        assert_eq!(reopened.messages(), log.messages());
+    }
+
+    #[test]
+    fn a_handed_conversation_joins_the_end_marked_with_where_it_came_from() {
+        let (dir, mut log) = log();
+        log.add(true, "hello".into(), None);
+        let added = log
+            .add_handed(
+                "Pixel 10 Pro Fold",
+                vec![
+                    Exchange {
+                        user: "suggest a book about the sea".into(),
+                        answer: "Moby-Dick.".into(),
+                        markdown: Some("*Moby-Dick*.".into()),
+                    },
+                    Exchange {
+                        user: "who wrote it".into(),
+                        answer: "Herman Melville.".into(),
+                        markdown: None,
+                    },
+                ],
+            )
+            .to_vec();
+        assert_eq!(
+            added
+                .iter()
+                .map(|m| (m.from_user, m.text.as_str(), m.handed_from.as_deref()))
+                .collect::<Vec<_>>(),
+            [
+                (
+                    true,
+                    "suggest a book about the sea",
+                    Some("Pixel 10 Pro Fold")
+                ),
+                (false, "Moby-Dick.", None),
+                (true, "who wrote it", None),
+                (false, "Herman Melville.", None),
+            ]
+        );
+        assert_eq!(added[1].markdown.as_deref(), Some("*Moby-Dick*."));
+        assert_eq!(log.messages().len(), 5);
+        log.save();
         let reopened = Log::open(dir.path().join("conversation.json"));
         assert_eq!(reopened.messages(), log.messages());
     }

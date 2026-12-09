@@ -8,10 +8,13 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 
+use ari_devices::Network;
 use ari_engine::ConversationLength;
 use ari_runtime::assistants::AssistantRegistry;
+use ari_runtime::handoff;
 use ari_runtime::settings::SettingsStore;
 use ari_runtime::skills::{SkillRegistry, SkillRegistryError};
+use ari_runtime::vote::PairedVote;
 use ari_runtime::{Providers, Reply, Runtime};
 use ari_skill_loader::{Capability, HostCapabilities, LoadOptions, LocaleProvider};
 use ari_voice::cloud_stt::CloudSttService;
@@ -22,7 +25,6 @@ use ari_voice::session::{
     SessionHost, SessionState, TypedFinish,
 };
 use ari_voice::stt_models;
-use ari_voice::vote::WakeVote;
 use ari_voice::wake_log::WakeLog;
 use ari_voice::wake_model::{self, WakeSensitivity};
 use gettextrs::gettext;
@@ -316,9 +318,12 @@ impl Engine {
         self.off_main(move |runtime| runtime.engine().set_conversation_length(length));
     }
 
-    /// Put wakes to the vote with the paired devices, once they're running.
-    pub fn attach_vote(&self, vote: Arc<dyn WakeVote>) {
-        self.pipeline.attach_vote(Some(vote));
+    /// The paired devices, once they're running: wakes go to the vote with
+    /// those in touch, and the conversation can be handed to them.
+    pub fn attach_devices(&self, network: &Arc<Network>) {
+        self.pipeline
+            .attach_vote(Some(Arc::new(PairedVote::new(network))));
+        handoff::attach(network, &self.runtime);
     }
 
     /// A turn typed into the chat. The chat shows the words itself.

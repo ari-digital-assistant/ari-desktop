@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-03 08:58+0000\n"
+"POT-Creation-Date: 2026-12-09 09:22+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -36,11 +36,11 @@ msgstr "Addestrata su {}"
 msgid "For personal and non-commercial use"
 msgstr "Per uso personale e non commerciale"
 
-#: crates/ari-gtk/src/ari.rs:256
+#: crates/ari-gtk/src/ari.rs:263
 msgid "Skill Updates"
 msgstr "Aggiornamenti delle skill"
 
-#: crates/ari-gtk/src/ari.rs:259
+#: crates/ari-gtk/src/ari.rs:266
 #, rust-format
 msgid "{} skill can be updated."
 msgid_plural "{} skills can be updated."
@@ -309,7 +309,7 @@ msgid "Ari"
 msgstr "Ari"
 
 #: crates/ari-gtk/src/bar.rs:125 crates/ari-gtk/src/chat.rs:66
-#: crates/ari-gtk/src/chat.rs:328
+#: crates/ari-gtk/src/chat.rs:338
 msgid "Thinking…"
 msgstr "Ci sto pensando…"
 
@@ -337,44 +337,51 @@ msgstr "Ti ascolto. Oppure scrivi."
 msgid "Type to follow up."
 msgstr "Scrivi per continuare."
 
-#: crates/ari-gtk/src/chat.rs:401
+#. Translators: above a conversation handed to this computer
+#. by another of the user's devices; {} is that device's name.
+#: crates/ari-gtk/src/chat.rs:248
+#, rust-format
+msgid "From {}"
+msgstr "Da {}"
+
+#: crates/ari-gtk/src/chat.rs:411
 #, rust-format
 msgid "Get {}"
 msgstr "Scarica {}"
 
-#: crates/ari-gtk/src/chat.rs:494
+#: crates/ari-gtk/src/chat.rs:504
 msgid "Ask Ari something"
 msgstr "Chiedi qualcosa ad Ari"
 
-#: crates/ari-gtk/src/chat.rs:496
+#: crates/ari-gtk/src/chat.rs:506
 msgid "Message Ari"
 msgstr "Messaggio per Ari"
 
-#: crates/ari-gtk/src/chat.rs:521
+#: crates/ari-gtk/src/chat.rs:531
 msgid "Stop Dictating"
 msgstr "Smetti di dettare"
 
-#: crates/ari-gtk/src/chat.rs:524
+#: crates/ari-gtk/src/chat.rs:534
 msgid "Dictate"
 msgstr "Detta"
 
-#: crates/ari-gtk/src/chat.rs:532
+#: crates/ari-gtk/src/chat.rs:542
 msgid "Send"
 msgstr "Invia"
 
-#: crates/ari-gtk/src/chat.rs:534
+#: crates/ari-gtk/src/chat.rs:544
 msgid "Stop Listening"
 msgstr "Smetti di ascoltare"
 
-#: crates/ari-gtk/src/chat.rs:536
+#: crates/ari-gtk/src/chat.rs:546
 msgid "Talk to Ari"
 msgstr "Parla con Ari"
 
-#: crates/ari-gtk/src/engine.rs:602
+#: crates/ari-gtk/src/engine.rs:620
 msgid "One moment…"
 msgstr "Un momento…"
 
-#: crates/ari-gtk/src/engine.rs:603
+#: crates/ari-gtk/src/engine.rs:621
 msgid "Sorry, what was that?"
 msgstr "Scusa, cosa hai detto?"
 

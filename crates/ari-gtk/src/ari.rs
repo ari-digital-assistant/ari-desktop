@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
 
+use ari_devices::handoff::Exchange;
 use ari_runtime::skills::SkillRegistryError;
 use ari_voice::session::{ActionOutcome, CardPressed, SessionState};
 use gettextrs::{gettext, ngettext};
@@ -198,9 +199,14 @@ impl Ari {
             #[weak]
             ari,
             async move {
-                match Devices::start(devices_tokio).await {
+                let handed = glib::clone!(
+                    #[weak]
+                    ari,
+                    move |from, exchanges| ari.handed_off(from, exchanges)
+                );
+                match Devices::start(devices_tokio, handed).await {
                     Ok(devices) => {
-                        ari.engine.attach_vote(std::sync::Arc::new(devices.vote()));
+                        ari.engine.attach_devices(devices.network());
                         let _ = ari.devices.set(devices);
                     }
                     Err(error) => warn!(error, "paired devices won't start"),
@@ -374,6 +380,25 @@ impl Ari {
                 ari.log.borrow().save();
             }
         });
+    }
+
+    /// A paired device handed this computer the conversation: it joins the
+    /// end of the Conversation page, which opens. The engine already follows
+    /// up on it.
+    fn handed_off(self: &Rc<Self>, from: String, exchanges: Vec<Exchange>) {
+        info!(
+            from,
+            exchanges = exchanges.len(),
+            "a conversation was handed here"
+        );
+        let added = self.log.borrow_mut().add_handed(&from, exchanges).to_vec();
+        self.log.borrow().save();
+        if let Some(window) = self.window() {
+            for message in &added {
+                window.chat.add(message);
+            }
+        }
+        self.present_page(Page::Conversation);
     }
 
     fn window(&self) -> Option<Rc<Window>> {
