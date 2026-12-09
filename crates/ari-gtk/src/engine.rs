@@ -326,6 +326,12 @@ impl Engine {
         handoff::attach(network, &self.runtime);
     }
 
+    /// Whether someone is using this computer: unlocked, with input in the
+    /// last 30 seconds.
+    pub fn in_use(&self) -> bool {
+        self.host.presence.in_use()
+    }
+
     /// A turn typed into the chat. The chat shows the words itself.
     pub fn submit(&self, text: String) {
         self.pipeline.submit_text(text, false);

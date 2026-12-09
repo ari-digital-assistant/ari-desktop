@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-09 09:22+0000\n"
+"POT-Creation-Date: 2026-12-09 10:59+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -36,11 +36,11 @@ msgstr "Addestrata su {}"
 msgid "For personal and non-commercial use"
 msgstr "Per uso personale e non commerciale"
 
-#: crates/ari-gtk/src/ari.rs:263
+#: crates/ari-gtk/src/ari.rs:270
 msgid "Skill Updates"
 msgstr "Aggiornamenti delle skill"
 
-#: crates/ari-gtk/src/ari.rs:266
+#: crates/ari-gtk/src/ari.rs:273
 #, rust-format
 msgid "{} skill can be updated."
 msgid_plural "{} skills can be updated."
@@ -174,105 +174,112 @@ msgstr "Media"
 msgid "Low"
 msgstr "Bassa"
 
-#: crates/ari-gtk/src/ari/presentation.rs:85
+#: crates/ari-gtk/src/ari/presentation.rs:89
 msgid "I couldn't understand that action."
 msgstr "Non ho capito questa azione."
 
-#: crates/ari-gtk/src/ari/presentation.rs:89
+#: crates/ari-gtk/src/ari/presentation.rs:93
 msgid "I can't open apps on this computer."
 msgstr "Non posso aprire app su questo computer."
 
-#: crates/ari-gtk/src/ari/presentation.rs:93
+#: crates/ari-gtk/src/ari/presentation.rs:97
 msgid "What would you like me to search for?"
 msgstr "Cosa devo cercare?"
 
-#: crates/ari-gtk/src/ari/presentation.rs:98
+#: crates/ari-gtk/src/ari/presentation.rs:102
 msgid "I couldn't open the search."
 msgstr "Non riesco ad aprire la ricerca."
 
-#: crates/ari-gtk/src/ari/presentation.rs:100
+#: crates/ari-gtk/src/ari/presentation.rs:104
 #, rust-format
 msgid "Searching for {}."
 msgstr "Cerco {}."
 
-#: crates/ari-gtk/src/ari/presentation.rs:104
+#: crates/ari-gtk/src/ari/presentation.rs:108
 msgid "I couldn't open that link."
 msgstr "Non riesco ad aprire il link."
 
-#: crates/ari-gtk/src/ari/presentation.rs:105
+#: crates/ari-gtk/src/ari/presentation.rs:109
 msgid "Opening that link."
 msgstr "Apro il link."
 
-#: crates/ari-gtk/src/ari/presentation.rs:114
+#: crates/ari-gtk/src/ari/presentation.rs:118
 msgid "I couldn't open the map."
 msgstr "Non riesco ad aprire la mappa."
 
-#: crates/ari-gtk/src/ari/presentation.rs:171
+#: crates/ari-gtk/src/ari/presentation.rs:175
 msgid "What would you like me to play?"
 msgstr "Cosa devo riprodurre?"
 
-#: crates/ari-gtk/src/ari/presentation.rs:172
+#: crates/ari-gtk/src/ari/presentation.rs:176
 msgid "I can't play music by name on this computer."
 msgstr "Su questo computer non posso riprodurre musica per nome."
 
-#: crates/ari-gtk/src/ari/presentation.rs:180
+#: crates/ari-gtk/src/ari/presentation.rs:184
 msgid "Paused."
 msgstr "In pausa."
 
-#: crates/ari-gtk/src/ari/presentation.rs:181
+#: crates/ari-gtk/src/ari/presentation.rs:185
 msgid "Resumed."
 msgstr "Riprendo."
 
-#: crates/ari-gtk/src/ari/presentation.rs:182
+#: crates/ari-gtk/src/ari/presentation.rs:186
 msgid "Skipped."
 msgstr "Vado avanti."
 
-#: crates/ari-gtk/src/ari/presentation.rs:183
+#: crates/ari-gtk/src/ari/presentation.rs:187
 msgid "Going back."
 msgstr "Torno indietro."
 
-#: crates/ari-gtk/src/ari/presentation.rs:184
+#: crates/ari-gtk/src/ari/presentation.rs:188
 msgid "Stopped."
 msgstr "Ho fermato la musica."
 
-#: crates/ari-gtk/src/ari/presentation.rs:185
+#: crates/ari-gtk/src/ari/presentation.rs:189
 msgid "Muted."
 msgstr "Audio disattivato."
 
-#: crates/ari-gtk/src/ari/presentation.rs:186
+#: crates/ari-gtk/src/ari/presentation.rs:190
 msgid "Unmuted."
 msgstr "Audio riattivato."
 
-#: crates/ari-gtk/src/ari/presentation.rs:189
+#: crates/ari-gtk/src/ari/presentation.rs:193
 #, rust-format
 msgid "Volume set to {}%."
 msgstr "Volume impostato al {}%."
 
-#: crates/ari-gtk/src/ari/presentation.rs:191
+#: crates/ari-gtk/src/ari/presentation.rs:195
 msgid "Nothing's playing right now."
 msgstr "Non c'è niente in riproduzione."
 
-#: crates/ari-gtk/src/ari/presentation.rs:194
+#: crates/ari-gtk/src/ari/presentation.rs:198
 msgid "The media player didn't answer."
 msgstr "Il lettore multimediale non risponde."
 
-#: crates/ari-gtk/src/ari/presentation.rs:204
-#: crates/ari-gtk/src/ari/presentation.rs:206
-#: crates/ari-gtk/src/ari/presentation.rs:220
+#: crates/ari-gtk/src/ari/presentation.rs:208
+#: crates/ari-gtk/src/ari/presentation.rs:210
+#: crates/ari-gtk/src/ari/presentation.rs:224
 msgid "I couldn't set that alarm."
 msgstr "Non riesco a impostare la sveglia."
 
-#: crates/ari-gtk/src/ari/presentation.rs:445
-#: crates/ari-gtk/src/ari/presentation.rs:623
-#: crates/ari-gtk/src/ari/presentation.rs:646
+#: crates/ari-gtk/src/ari/presentation.rs:456
+#: crates/ari-gtk/src/ari/presentation.rs:735
+#: crates/ari-gtk/src/ari/presentation.rs:758
+#: crates/ari-gtk/src/ari/presentation.rs:788
 msgid "Stop"
 msgstr "Ferma"
 
-#: crates/ari-gtk/src/ari/presentation.rs:627 crates/ari-gtk/src/timers.rs:79
+#: crates/ari-gtk/src/ari/presentation.rs:739 crates/ari-gtk/src/timers.rs:79
 msgid "Alarm"
 msgstr "Sveglia"
 
-#: crates/ari-gtk/src/ari/presentation.rs:713
+#: crates/ari-gtk/src/ari/presentation.rs:776 crates/ari-gtk/src/pairing.rs:166
+#: crates/ari-gtk/src/recordings.rs:147 crates/ari-gtk/src/skills.rs:353
+#: crates/ari-gtk/src/skills.rs:453 crates/ari-gtk/src/timers.rs:73
+msgid "Cancel"
+msgstr "Annulla"
+
+#: crates/ari-gtk/src/ari/presentation.rs:855
 msgid "Missed while your computer was off or asleep."
 msgstr "Persa mentre il computer era spento o in sospensione."
 
@@ -377,11 +384,11 @@ msgstr "Smetti di ascoltare"
 msgid "Talk to Ari"
 msgstr "Parla con Ari"
 
-#: crates/ari-gtk/src/engine.rs:620
+#: crates/ari-gtk/src/engine.rs:626
 msgid "One moment…"
 msgstr "Un momento…"
 
-#: crates/ari-gtk/src/engine.rs:621
+#: crates/ari-gtk/src/engine.rs:627
 msgid "Sorry, what was that?"
 msgstr "Scusa, cosa hai detto?"
 
@@ -459,12 +466,6 @@ msgid "It stops working with your other devices until it's paired again."
 msgstr ""
 "Smette di funzionare con gli altri tuoi dispositivi finché non viene "
 "associato di nuovo."
-
-#: crates/ari-gtk/src/pairing.rs:166 crates/ari-gtk/src/recordings.rs:147
-#: crates/ari-gtk/src/skills.rs:353 crates/ari-gtk/src/skills.rs:453
-#: crates/ari-gtk/src/timers.rs:73
-msgid "Cancel"
-msgstr "Annulla"
 
 #: crates/ari-gtk/src/pairing.rs:204
 msgid ""
@@ -1205,6 +1206,10 @@ msgstr "i tuoi contatti"
 msgid "replying to messages"
 msgstr "la risposta ai messaggi"
 
+#: crates/ari-gtk/src/sleep.rs:78
+msgid "Moving alarms and timers to your phone"
+msgstr "Sposto sveglie e timer sul telefono"
+
 #: crates/ari-gtk/src/speech_models.rs:30
 msgid "English speech model"
 msgstr "Modello vocale inglese"
@@ -1245,7 +1250,14 @@ msgstr "Chiedi ad Ari di impostarne uno."
 msgid "Delete Alarm"
 msgstr "Elimina sveglia"
 
-#: crates/ari-gtk/src/timers.rs:118
+#. Translators: a timer that moved to the user's phone, as in
+#. "4:59 left, on Pixel".
+#: crates/ari-gtk/src/timers.rs:123
+#, rust-format
+msgid "{time} left, on {phone}"
+msgstr "Mancano {time}, su {phone}"
+
+#: crates/ari-gtk/src/timers.rs:126
 #, rust-format
 msgid "{} left"
 msgstr "Mancano {}"

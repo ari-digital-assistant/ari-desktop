@@ -66,7 +66,7 @@ impl TimersPage {
                 continue;
             };
             let row = adw::ActionRow::builder().title(&card.title).build();
-            counting(&row, deadline);
+            counting(&row, deadline, cards.moved_to(&card.id).map(str::to_string));
             // Through the card's own Cancel, so its skill hears of it.
             if card.actions.iter().any(|a| a.id == "cancel") {
                 let id = card.id.clone();
@@ -111,11 +111,20 @@ impl TimersPage {
     }
 }
 
-/// Keep `row`'s subtitle on the time left until `deadline`.
-fn counting(row: &adw::ActionRow, deadline: i64) {
+/// Keep `row`'s subtitle on the time left until `deadline`, with the phone
+/// it moved to, which rings it now, if it did.
+fn counting(row: &adw::ActionRow, deadline: i64, moved_to: Option<String>) {
     let show = move |row: &adw::ActionRow| {
         let now = now_ms();
-        row.set_subtitle(&gettext("{} left").replace("{}", &left(deadline - now)));
+        let time = left(deadline - now);
+        row.set_subtitle(&match &moved_to {
+            // Translators: a timer that moved to the user's phone, as in
+            // "4:59 left, on Pixel".
+            Some(phone) => gettext("{time} left, on {phone}")
+                .replace("{time}", &time)
+                .replace("{phone}", phone),
+            None => gettext("{} left").replace("{}", &time),
+        });
         now < deadline
     };
     if show(row) {

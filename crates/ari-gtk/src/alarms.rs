@@ -25,6 +25,14 @@ pub struct Alarm {
     pub next_ms: i64,
 }
 
+impl Alarm {
+    /// Its next ring's id, as it goes on standby on the phone: each ring is
+    /// its own, since the phone takes one ring at a time.
+    pub fn ring_id(&self) -> String {
+        format!("alarm_{}_{}", self.id, self.next_ms)
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
 struct Kept {
     alarms: Vec<Alarm>,
@@ -81,6 +89,28 @@ impl Alarms {
     pub fn remove(&mut self, id: u64) -> Option<Alarm> {
         let at = self.kept.alarms.iter().position(|a| a.id == id)?;
         Some(self.kept.alarms.remove(at))
+    }
+
+    /// The phone took over ring `ring`: a one-off alarm goes, a repeating
+    /// one is set for the ring after, in `zone`. False when no alarm rings
+    /// then.
+    pub fn taken(&mut self, ring: &str, zone: &glib::TimeZone) -> bool {
+        let Some(at) = self.kept.alarms.iter().position(|a| a.ring_id() == ring) else {
+            return false;
+        };
+        let alarm = &mut self.kept.alarms[at];
+        let next = glib::DateTime::from_unix_utc(alarm.next_ms / 1000)
+            .and_then(|rung| rung.to_timezone(zone))
+            .ok()
+            .and_then(|rung| next_after(&rung, alarm.hour, alarm.minute, &alarm.days));
+        match next {
+            Some(next_ms) if !alarm.days.is_empty() => alarm.next_ms = next_ms,
+            _ => {
+                self.kept.alarms.remove(at);
+            }
+        }
+        self.sort();
+        true
     }
 
     /// Take out the alarms due by `now`, setting each repeating one for its
@@ -259,6 +289,32 @@ mod tests {
             .map(|a| (a.hour, a.minute, a.next_ms))
             .collect();
         assert_eq!(left, [(9, 0, at(25, 9, 0)), (7, 30, at(30, 7, 30))]);
+    }
+
+    #[test]
+    fn a_ring_the_phone_took_ends_a_one_off_and_moves_a_repeating_alarm_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut alarms = Alarms::open(dir.path().join("alarms.json"));
+        let once = alarms
+            .add(&wednesday(6, 0), 7, 0, None, vec![])
+            .unwrap()
+            .clone();
+        let weekly = alarms
+            .add(&wednesday(6, 0), 7, 30, None, days(&["wed"]))
+            .unwrap()
+            .clone();
+        assert_eq!(
+            once.ring_id(),
+            format!("alarm_{}_{}", once.id, at(25, 7, 0))
+        );
+
+        let utc = glib::TimeZone::utc();
+        assert!(alarms.taken(&once.ring_id(), &utc));
+        assert!(alarms.taken(&weekly.ring_id(), &utc));
+        // That ring has gone: the next has its own id.
+        assert!(!alarms.taken(&weekly.ring_id(), &utc));
+        let left: Vec<(u64, i64)> = alarms.all().iter().map(|a| (a.id, a.next_ms)).collect();
+        assert_eq!(left, [(weekly.id, at(25, 7, 30) + 7 * 24 * 3_600_000)]);
     }
 
     #[test]

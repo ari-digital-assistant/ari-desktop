@@ -17,6 +17,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use ari_devices::handoff::Exchange;
+use ari_devices::standby::Item;
 use ari_runtime::skills::SkillRegistryError;
 use ari_voice::session::{ActionOutcome, CardPressed, SessionState};
 use gettextrs::{gettext, ngettext};
@@ -31,14 +32,14 @@ use crate::alerts::{Player, Sounding};
 use crate::bar::CommandBar;
 use crate::cards::Cards;
 use crate::conversation::{Attachment, Log};
-use crate::devices::Devices;
+use crate::devices::{Devices, Told};
 use crate::echo_cancel::EchoCanceller;
 use crate::engine::{Engine, Event, KeepAudio, Setup, conversation_length};
 use crate::mic::Mic;
 use crate::shortcut::{self, Shortcuts};
 use crate::speech_out::SpeechOut;
 use crate::window::{Page, Window};
-use crate::{providers, recordings, store};
+use crate::{providers, recordings, sleep, store};
 use presentation::Pressed;
 
 pub struct Ari {
@@ -61,6 +62,15 @@ pub struct Ari {
     held: RefCell<Vec<Attachment>>,
     /// Wakes Ari for the soonest card deadline or alarm.
     deadline: RefCell<Option<glib::SourceId>>,
+    /// What was last put on standby on the phones.
+    standby: RefCell<Option<Vec<Item>>>,
+    /// Items come due whose ringer is still being decided. The list on
+    /// standby waits for them: without one, the phone no longer holds it,
+    /// and can't be asked to ring it.
+    deciding: Cell<usize>,
+    /// Deadlines wait while the paired devices start, so one the phone rang
+    /// while Ari wasn't running isn't reported missed.
+    devices_starting: Cell<bool>,
     /// The volume a mute of the media player left behind.
     muted: Cell<Option<f64>>,
     /// The microphone, open while Ari listens.
@@ -152,6 +162,9 @@ impl Ari {
             sounding: RefCell::default(),
             held: RefCell::default(),
             deadline: RefCell::default(),
+            standby: RefCell::default(),
+            deciding: Cell::default(),
+            devices_starting: Cell::new(true),
             muted: Cell::default(),
             mic: RefCell::default(),
             echo: OnceCell::new(),
@@ -199,18 +212,22 @@ impl Ari {
             #[weak]
             ari,
             async move {
-                let handed = glib::clone!(
+                let told = glib::clone!(
                     #[weak]
                     ari,
-                    move |from, exchanges| ari.handed_off(from, exchanges)
+                    move |told| ari.told(told)
                 );
-                match Devices::start(devices_tokio, handed).await {
+                match Devices::start(devices_tokio.clone(), told).await {
                     Ok(devices) => {
                         ari.engine.attach_devices(devices.network());
+                        sleep::follow(&devices_tokio, devices.network());
                         let _ = ari.devices.set(devices);
+                        // What's on standby, now there's a phone to tell.
+                        ari.schedule();
                     }
                     Err(error) => warn!(error, "paired devices won't start"),
                 }
+                ari.devices_started();
             }
         ));
         ari.follow(settings);
@@ -220,8 +237,17 @@ impl Ari {
         ari.follow_review();
         ari.watch_echo_canceller();
         glib::spawn_future_local(shortcut::run(Rc::downgrade(&ari)));
-        // What came while Ari wasn't running is reported missed.
-        ari.due();
+        // What came while Ari wasn't running is reported missed, unless the
+        // phone had it: once the paired devices have started, or 10 seconds
+        // on, should the keyring keep them waiting.
+        glib::timeout_add_seconds_local_once(
+            10,
+            glib::clone!(
+                #[weak]
+                ari,
+                move || ari.devices_started()
+            ),
+        );
         ari.watch_updates();
         Ok(ari)
     }
@@ -380,6 +406,23 @@ impl Ari {
                 ari.log.borrow().save();
             }
         });
+    }
+
+    /// The paired devices have started, or Ari has waited long enough: deal
+    /// with the deadlines that came, and put what's pending on standby.
+    fn devices_started(self: &Rc<Self>) {
+        if self.devices_starting.replace(false) {
+            self.due();
+        }
+    }
+
+    /// What another device did.
+    fn told(self: &Rc<Self>, told: Told) {
+        match told {
+            Told::HandedOff { from, exchanges } => self.handed_off(from, exchanges),
+            Told::Taken { by, ids } => self.taken(&by, &ids),
+            Told::Cancel(id) => self.cancelled_there(id),
+        }
     }
 
     /// A paired device handed this computer the conversation: it joins the

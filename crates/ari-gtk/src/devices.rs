@@ -6,9 +6,10 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 
 use ari_devices::handoff::Exchange;
+use ari_devices::standby::{Due, Item};
 use ari_devices::{Device, DeviceId, Error, Host, Invite, Kind, Member, Network};
 use gtk4::{gio, glib};
 use tokio::runtime::Handle;
@@ -16,13 +17,28 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tracing::{info, warn};
 
 use crate::APP_ID;
-use crate::bluetooth::Radio;
+use crate::bluetooth::{self, Radio};
 
 /// How the identity is found in the keyring.
 const ATTRIBUTES: [(&str, &str); 2] = [("application", APP_ID), ("device", "identity")];
 
+/// What another device did that the app shows.
+pub enum Told {
+    /// Handed this computer the conversation `exchanges`.
+    HandedOff {
+        from: String,
+        exchanges: Vec<Exchange>,
+    },
+    /// The phone named `by` took over these alarms and timers on standby.
+    Taken { by: String, ids: Vec<String> },
+    /// A timer that moved was cancelled on the phone: cancel card `id` here.
+    Cancel(String),
+}
+
 pub struct Devices {
     network: Arc<Network>,
+    /// What's on standby on the phones, to send in turn.
+    standby: mpsc::Sender<Vec<Item>>,
     /// Told when the paired devices change: Preferences' pages, until they
     /// say they've gone.
     on_change: RefCell<Vec<Box<dyn Fn() -> glib::ControlFlow>>>,
@@ -31,12 +47,8 @@ pub struct Devices {
 impl Devices {
     /// This computer's identity from the keyring, or a new one kept there,
     /// and the link to the other devices. `tokio` runs the keyring's calls.
-    /// A conversation another device hands this one goes to `handed`, with
-    /// that device's name, on the main loop.
-    pub async fn start(
-        tokio: Handle,
-        handed: impl Fn(String, Vec<Exchange>) + 'static,
-    ) -> Result<Rc<Self>, String> {
+    /// What the other devices do goes to `told`, on the main loop.
+    pub async fn start(tokio: Handle, told: impl Fn(Told) + 'static) -> Result<Rc<Self>, String> {
         let kept = tokio
             .spawn(read())
             .await
@@ -52,12 +64,12 @@ impl Devices {
         let (keeps, to_keep) = unbounded_channel();
         tokio.spawn(keep(to_keep));
         let (changes, changed) = unbounded_channel();
-        let (handoffs, mut handed_off) = unbounded_channel();
+        let (tells, mut telling) = unbounded_channel();
         let radio = Radio::new(tokio.clone());
         let host = Arc::new(Keeper {
             keeps,
             changes,
-            handoffs,
+            tells,
             radio: radio.clone(),
         });
         if new {
@@ -67,13 +79,14 @@ impl Devices {
         let network = Arc::new(Network::start(device, host, true).map_err(describe)?);
         radio.attach(&network);
         let devices = Rc::new(Self {
+            standby: send_standby(&network),
             network,
             on_change: RefCell::default(),
         });
         glib::spawn_future_local(follow(Rc::downgrade(&devices), changed));
         glib::spawn_future_local(async move {
-            while let Some((from, exchanges)) = handed_off.recv().await {
-                handed(from, exchanges);
+            while let Some(told_now) = telling.recv().await {
+                told(told_now);
             }
         });
         Ok(devices)
@@ -82,6 +95,30 @@ impl Devices {
     /// The link, for the engine: the wake vote and handoff run on it.
     pub fn network(&self) -> &Arc<Network> {
         &self.network
+    }
+
+    /// The alarms and timers to keep on standby on the phones, in place of
+    /// the last list.
+    pub fn set_standby(&self, items: Vec<Item>) {
+        // Only fails once the app is quitting.
+        let _ = self.standby.send(items);
+    }
+
+    /// Item `id` is due: whether it rings here or on the phone, which may
+    /// take some seconds to say. `in_use`: whether someone is using this
+    /// computer.
+    pub async fn due(&self, id: String, in_use: bool) -> Due {
+        let network = self.network.clone();
+        gio::spawn_blocking(move || network.due(&id, in_use))
+            .await
+            .unwrap_or(Due::Here)
+    }
+
+    /// Card `id` was cancelled before it was due: one that moved to the
+    /// phone is cancelled there too.
+    pub fn card_cancelled(&self, id: String) {
+        let network = self.network.clone();
+        gio::spawn_blocking(move || network.card_cancelled(&id));
     }
 
     pub fn name(&self) -> String {
@@ -138,7 +175,7 @@ impl Devices {
 struct Keeper {
     keeps: UnboundedSender<String>,
     changes: UnboundedSender<()>,
-    handoffs: UnboundedSender<(String, Vec<Exchange>)>,
+    tells: UnboundedSender<Told>,
     radio: Arc<Radio>,
 }
 
@@ -177,8 +214,50 @@ impl Host for Keeper {
     }
 
     fn handed_off(&self, from: &Member, exchanges: &[Exchange]) {
-        let _ = self.handoffs.send((from.name.clone(), exchanges.to_vec()));
+        let _ = self.tells.send(Told::HandedOff {
+            from: from.name.clone(),
+            exchanges: exchanges.to_vec(),
+        });
     }
+
+    fn taken(&self, by: &Member, ids: &[String]) {
+        let _ = self.tells.send(Told::Taken {
+            by: by.name.clone(),
+            ids: ids.to_vec(),
+        });
+    }
+
+    fn cancel_card(&self, id: &str) {
+        let _ = self.tells.send(Told::Cancel(id.to_string()));
+    }
+
+    fn bluetooth_available(&self) -> bool {
+        bluetooth::on()
+    }
+}
+
+/// A thread sending each standby list to the phones in turn, the latest
+/// only when they come faster than they go.
+fn send_standby(network: &Arc<Network>) -> mpsc::Sender<Vec<Item>> {
+    let (lists, listed) = mpsc::channel::<Vec<Item>>();
+    let network = Arc::downgrade(network);
+    let spawned = std::thread::Builder::new()
+        .name("AriStandby".into())
+        .spawn(move || {
+            while let Ok(mut items) = listed.recv() {
+                while let Ok(later) = listed.try_recv() {
+                    items = later;
+                }
+                let Some(network) = network.upgrade() else {
+                    return;
+                };
+                network.set_standby(items);
+            }
+        });
+    if let Err(error) = spawned {
+        warn!(%error, "couldn't start sending alarms and timers on standby");
+    }
+    lists
 }
 
 /// Tell Preferences of each change, on the main loop.

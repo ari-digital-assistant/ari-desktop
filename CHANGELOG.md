@@ -104,3 +104,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conversation to a paired device, which carries on from where you were. A conversation
   handed to this computer joins the end of the Conversation page, marked with the device
   it came from, and the window opens.
+- Alarms and timers on standby: what's set on this computer is copied to your paired phone.
+  Shut the lid, or walk away with the phone, and it rings there instead. When one is due
+  with the computer awake, it rings here if you're using the computer or the phone is
+  within Bluetooth range, and on the phone otherwise. A timer that moved stays on the
+  Timers and Alarms page, marked with the phone's name; cancelling it here or on the phone
+  cancels it on both. One the phone rang while the computer slept isn't reported missed.

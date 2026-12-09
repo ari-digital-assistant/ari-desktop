@@ -5,16 +5,17 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use ari_core::envelope::{
-    AlarmAction, AlertAction, AlertSpec, ButtonStyle, CardAction, CardPress, Importance,
+    AlarmAction, AlertAction, AlertSpec, ButtonStyle, Card, CardAction, CardPress, Importance,
     MediaAction, NotificationSpec, PresentationEnvelope, Urgency,
 };
-use ari_runtime::Reply;
+use ari_devices::standby::{Due, Item, ItemKind};
+use ari_runtime::{Reply, standby};
 use ari_voice::session::{AlertTarget, CardButton, CardTarget, InterceptTargets};
 use gettextrs::gettext;
 use gtk4::prelude::*;
 use gtk4::{gdk, gio, glib};
-use serde_json::Value;
-use tracing::warn;
+use serde_json::{Value, json};
+use tracing::{info, warn};
 
 use super::Ari;
 use crate::alarms::{self, Alarm};
@@ -30,6 +31,9 @@ const LATE_MS: i64 = 60_000;
 
 /// How long an alarm rings for unless it's stopped.
 const ALARM_RINGS_MS: i64 = 5 * 60_000;
+
+/// The skill that sets alarms, whose they are on the phone.
+const ALARM_SKILL: &str = "dev.heyari.alarm";
 
 /// What running an envelope came to.
 pub(super) struct Ran {
@@ -409,11 +413,18 @@ impl Ari {
     }
 
     fn remove_card(self: &Rc<Self>, id: &str) {
-        if self.cards.borrow_mut().remove(id).is_some() {
-            self.cards.borrow().save();
-            self.refresh_card(id);
-            self.schedule();
+        let Some(card) = self.cards.borrow_mut().remove(id) else {
+            return;
+        };
+        self.cards.borrow().save();
+        // Cancelled before it was due: on the phone too, if it moved there.
+        if card.countdown_to_ts_ms.is_some_and(|at| at > now_ms())
+            && let Some(devices) = self.devices.get()
+        {
+            devices.card_cancelled(id.to_string());
         }
+        self.refresh_card(id);
+        self.schedule();
     }
 
     /// Draw card `id` again wherever it shows.
@@ -523,6 +534,7 @@ impl Ari {
     /// than half a minute, as the main loop's clock stops while the computer
     /// sleeps and the deadlines are on the wall clock.
     pub(super) fn schedule(self: &Rc<Self>) {
+        self.put_on_standby();
         if let Some(id) = self.deadline.take() {
             id.remove();
         }
@@ -555,54 +567,179 @@ impl Ari {
     }
 
     /// Deal with the card deadlines and alarms that have come: ring them, or
-    /// report them missed if they came while Ari couldn't ring.
+    /// report them missed if they came while Ari couldn't ring, unless the
+    /// phone rings them or did.
     pub(super) fn due(self: &Rc<Self>) {
+        if self.devices_starting.get() {
+            return;
+        }
         let now = now_ms();
-        let due: Vec<_> = self
+        let due: Vec<Card> = self
             .cards
             .borrow()
             .pending()
             .filter(|card| card.countdown_to_ts_ms.is_some_and(|at| at <= now))
             .cloned()
             .collect();
-        for card in due {
+        for card in &due {
             self.cards.borrow_mut().done(&card.id);
-            let (Some(complete), Some(at)) = (&card.on_complete, card.countdown_to_ts_ms) else {
-                continue;
-            };
-            for id in &complete.dismiss_notifications {
-                withdraw(&skill_notification(id));
-            }
-            let late = now - at > LATE_MS;
-            match &complete.alert {
-                Some(alert) if late => missed(&alert.title),
-                Some(alert) => self.sound(alert.clone()),
-                None => {}
-            }
-            // A card whose alert rings stays, for its Stop, until it ends.
-            if complete.dismiss_card && (complete.alert.is_none() || late) {
-                self.remove_card(&card.id);
-            } else {
-                self.refresh_card(&card.id);
-            }
         }
         self.cards.borrow().save();
+        for card in due {
+            self.deciding.set(self.deciding.get() + 1);
+            let ari = self.clone();
+            glib::spawn_future_local(async move { ari.card_due(card, now).await });
+        }
 
         if let Ok(local) = glib::DateTime::now_local() {
             let rung = self.alarms.borrow_mut().due(&local);
             if !rung.is_empty() {
                 self.alarms.borrow().save();
                 for alarm in rung {
-                    if now - alarm.next_ms > LATE_MS {
-                        missed(&alarm_title(&alarm));
-                    } else {
-                        self.sound(alarm_alert(&alarm));
-                    }
+                    self.deciding.set(self.deciding.get() + 1);
+                    let ari = self.clone();
+                    glib::spawn_future_local(async move {
+                        let late = now - alarm.next_ms > LATE_MS;
+                        let here = ari.rings_here(alarm.ring_id(), late).await;
+                        ari.decided();
+                        if !here {
+                            return;
+                        }
+                        if late {
+                            missed(&alarm_title(&alarm));
+                        } else {
+                            ari.sound(alarm_alert(&alarm));
+                        }
+                    });
                 }
                 self.show_timers();
             }
         }
         self.schedule();
+    }
+
+    /// Card `card`'s deadline came by `now`: ring it here, or leave it to
+    /// the phone.
+    async fn card_due(self: &Rc<Self>, card: Card, now: i64) {
+        let (Some(complete), Some(at)) = (&card.on_complete, card.countdown_to_ts_ms) else {
+            self.decided();
+            return;
+        };
+        let late = now - at > LATE_MS;
+        let here = self.rings_here(card.id.clone(), late).await;
+        self.decided();
+        info!(id = card.id, late, here, "a card's deadline came");
+        for id in &complete.dismiss_notifications {
+            withdraw(&skill_notification(id));
+        }
+        if !here {
+            // The phone rings it, or rang it while this computer slept.
+            self.remove_card(&card.id);
+            return;
+        }
+        match &complete.alert {
+            Some(alert) if late => missed(&alert.title),
+            Some(alert) => self.sound(alert.clone()),
+            None => {}
+        }
+        // A card whose alert rings stays, for its Stop, until it ends.
+        if complete.dismiss_card && (complete.alert.is_none() || late) {
+            self.remove_card(&card.id);
+        } else {
+            self.refresh_card(&card.id);
+        }
+    }
+
+    /// Whether item `id`, due now, rings on this computer rather than on the
+    /// phone holding it, which can take some seconds to tell. `late`: it
+    /// came while this computer slept, when all that matters is whether the
+    /// phone had it.
+    async fn rings_here(&self, id: String, late: bool) -> bool {
+        let Some(devices) = self.devices.get().cloned() else {
+            return true;
+        };
+        let in_use = !late && self.engine.in_use();
+        devices.due(id, in_use).await == Due::Here
+    }
+
+    /// One item come due has had its ringer decided: once none is left
+    /// deciding, the list on standby can go without them.
+    fn decided(&self) {
+        self.deciding.set(self.deciding.get().saturating_sub(1));
+        self.put_on_standby();
+    }
+
+    /// Put on standby on the phones what's to ring here: each card counting
+    /// down to an alert that hasn't moved to the phone, and each alarm's
+    /// next ring. Sent only when it changed, and not while an item come due
+    /// is being decided.
+    fn put_on_standby(&self) {
+        if self.deciding.get() > 0 {
+            return;
+        }
+        let Some(devices) = self.devices.get() else {
+            return;
+        };
+        let now = now_ms();
+        let cards = self.cards.borrow();
+        let timers = cards
+            .standby()
+            .filter_map(|(skill, card)| standby::item(ItemKind::Timer, skill, card));
+        let alarms = self.alarms.borrow();
+        let rings = alarms
+            .all()
+            .iter()
+            .filter_map(|alarm| standby::item(ItemKind::Alarm, ALARM_SKILL, &alarm_card(alarm)));
+        let items: Vec<Item> = timers.chain(rings).filter(|item| item.due > now).collect();
+        if self.standby.borrow().as_ref() == Some(&items) {
+            return;
+        }
+        info!(
+            count = items.len(),
+            "alarms and timers on standby on the phones"
+        );
+        devices.set_standby(items.clone());
+        *self.standby.borrow_mut() = Some(items);
+    }
+
+    /// The phone named `by` took these alarms and timers over: a timer stays
+    /// listed, marked with the phone, and doesn't ring here; an alarm's ring
+    /// leaves this computer.
+    pub(super) fn taken(self: &Rc<Self>, by: &str, ids: &[String]) {
+        info!(by, ?ids, "the phone took over alarms and timers");
+        let zone = glib::TimeZone::local();
+        let (mut timers, mut alarms) = (Vec::new(), false);
+        for id in ids {
+            let moved = self.cards.borrow_mut().moved(id, by);
+            if moved {
+                timers.push(id);
+            } else {
+                alarms |= self.alarms.borrow_mut().taken(id, &zone);
+            }
+        }
+        if !timers.is_empty() {
+            self.cards.borrow().save();
+        }
+        if alarms {
+            self.alarms.borrow().save();
+        }
+        for id in timers {
+            self.refresh_card(id);
+        }
+        self.schedule();
+        self.show_timers();
+    }
+
+    /// A timer that moved was cancelled on the phone: press its Cancel here
+    /// too, quietly.
+    pub(super) fn cancelled_there(self: &Rc<Self>, id: String) {
+        info!(id, "a timer that moved was cancelled on the phone");
+        let ari = self.clone();
+        glib::spawn_future_local(async move {
+            if ari.press(&id, "cancel").await.is_none() {
+                ari.remove_card(&id);
+            }
+        });
     }
 
     pub fn delete_alarm(self: &Rc<Self>, id: u64) {
@@ -648,6 +785,36 @@ fn alarm_alert(alarm: &Alarm) -> AlertSpec {
             style: ButtonStyle::Primary,
         }],
     }
+}
+
+/// The card alarm `alarm`'s next ring is on the phone: its title and time,
+/// counting down to the ring, with the alert this computer rings for it.
+fn alarm_card(alarm: &Alarm) -> Value {
+    let id = alarm.ring_id();
+    let title = alarm_title(alarm);
+    let time = alarms::clock(alarm.hour, alarm.minute);
+    json!({
+        "id": id,
+        "title": title,
+        "subtitle": time,
+        "countdown_to_ts_ms": alarm.next_ms,
+        "actions": [{"id": "cancel", "label": gettext("Cancel"), "style": "destructive"}],
+        "on_complete": {
+            "alert": {
+                "id": format!("alert_{id}"),
+                "title": title,
+                "body": time,
+                "urgency": "critical",
+                "sound": "system.alarm",
+                "auto_stop_ms": ALARM_RINGS_MS,
+                // The ringing time is the limit, not how often it plays.
+                "max_cycles": 100_000,
+                "full_takeover": true,
+                "actions": [{"id": "stop_alert", "label": gettext("Stop"), "style": "primary"}],
+            },
+            "dismiss_card": true,
+        },
+    })
 }
 
 fn alert_notification(id: &str) -> String {

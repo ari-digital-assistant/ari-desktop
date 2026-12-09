@@ -514,6 +514,30 @@ impl State {
     }
 }
 
+/// Whether this computer has a Bluetooth radio switched on, so whether not
+/// hearing the phone there means it's away. Read from sysfs: an adapter, and
+/// not every Bluetooth radio blocked by rfkill (Bluetooth off in Settings).
+pub fn on() -> bool {
+    let adapters = std::fs::read_dir("/sys/class/bluetooth")
+        .map(|dir| dir.flatten().count())
+        .unwrap_or(0);
+    if adapters == 0 {
+        return false;
+    }
+    let read = |path: std::path::PathBuf| std::fs::read_to_string(path).unwrap_or_default();
+    let radios: Vec<std::path::PathBuf> = std::fs::read_dir("/sys/class/rfkill")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|radio| read(radio.join("type")).trim() == "bluetooth")
+        .collect();
+    radios.is_empty()
+        || radios.iter().any(|radio| {
+            read(radio.join("soft")).trim() == "0" && read(radio.join("hard")).trim() == "0"
+        })
+}
+
 /// The adapter: the first BlueZ knows of.
 async fn adapter(connection: &Connection) -> zbus::Result<OwnedObjectPath> {
     let objects = ObjectManagerProxy::builder(connection)

@@ -14,6 +14,7 @@ crates/ari-gtk/src/recordings.rs
 crates/ari-gtk/src/remembered.rs
 crates/ari-gtk/src/shortcut.rs
 crates/ari-gtk/src/skills.rs
+crates/ari-gtk/src/sleep.rs
 crates/ari-gtk/src/speech_models.rs
 crates/ari-gtk/src/timers.rs
 crates/ari-gtk/src/tuning.rs

@@ -39,6 +39,7 @@ mod remembered;
 mod shortcut;
 mod skill_settings;
 mod skills;
+mod sleep;
 mod speech_models;
 mod speech_out;
 mod store;

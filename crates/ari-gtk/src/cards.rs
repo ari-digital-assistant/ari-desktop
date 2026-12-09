@@ -24,6 +24,9 @@ struct Kept {
     /// Its countdown has reached its deadline, which has been dealt with.
     #[serde(default)]
     done: bool,
+    /// The paired phone it moved to, which rings it now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    moved: Option<String>,
 }
 
 pub struct Cards {
@@ -61,6 +64,7 @@ impl Cards {
                 skill_id: skill_id.to_string(),
                 card: card.clone(),
                 done: false,
+                moved: None,
             };
             let Some(card) = read(&kept) else { continue };
             match self.cards.iter_mut().find(|(c, _)| c.id == card.id) {
@@ -81,6 +85,38 @@ impl Cards {
                 !kept.done && card.countdown_to_ts_ms.is_some() && card.on_complete.is_some()
             })
             .map(|(card, _)| card)
+    }
+
+    /// What this computer has to put on standby on its phone: each pending
+    /// card that hasn't moved to it, as its skill sent it.
+    pub fn standby(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.cards
+            .iter()
+            .filter(|(card, kept)| {
+                kept.moved.is_none()
+                    && !kept.done
+                    && card.countdown_to_ts_ms.is_some()
+                    && card.on_complete.is_some()
+            })
+            .map(|(_, kept)| (kept.skill_id.as_str(), &kept.card))
+    }
+
+    /// Card `id` moved to the paired phone named `to`. False when there's no
+    /// such card.
+    pub fn moved(&mut self, id: &str, to: &str) -> bool {
+        let Some((_, kept)) = self.cards.iter_mut().find(|(c, _)| c.id == id) else {
+            return false;
+        };
+        kept.moved = Some(to.to_string());
+        true
+    }
+
+    /// The phone card `id` moved to, if it did.
+    pub fn moved_to(&self, id: &str) -> Option<&str> {
+        self.cards
+            .iter()
+            .find(|(c, _)| c.id == id)
+            .and_then(|(_, kept)| kept.moved.as_deref())
     }
 
     /// Card `id`'s deadline has been dealt with.
@@ -455,6 +491,39 @@ mod tests {
             "dev.heyari.timer",
         );
         assert_eq!(pending(&cards), ["t1"]);
+    }
+
+    #[test]
+    fn a_card_that_moved_to_the_phone_is_no_longer_on_standby_but_stays_listed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cards.json");
+        let mut cards = Cards::open(path.clone());
+        let envelope = json!({"v": 1, "cards": [
+            timer("t1", "Pasta"),
+            timer("t2", "Eggs"),
+            {"id": "plain", "title": "No countdown"},
+        ]});
+        cards.put(&envelope, "dev.heyari.timer");
+        let standby = |cards: &Cards| {
+            cards
+                .standby()
+                .map(|(skill, card)| format!("{skill} {}", card["id"].as_str().unwrap()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            standby(&cards),
+            ["dev.heyari.timer t1", "dev.heyari.timer t2"]
+        );
+
+        assert!(cards.moved("t1", "Pixel"));
+        assert!(!cards.moved("gone", "Pixel"));
+        cards.done("t2");
+        cards.save();
+        let cards = Cards::open(path);
+        assert!(standby(&cards).is_empty());
+        assert_eq!(cards.moved_to("t1"), Some("Pixel"));
+        assert_eq!(cards.moved_to("t2"), None);
+        assert_eq!(cards.all().count(), 3);
     }
 
     #[test]
