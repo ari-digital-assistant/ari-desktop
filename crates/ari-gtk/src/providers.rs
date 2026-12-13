@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn a_time_s_components_count_monday_as_0() {
-        let london = glib::TimeZone::new(Some("Europe/London"));
+        let london = glib::TimeZone::from_identifier(Some("Europe/London")).unwrap();
         let monday = glib::DateTime::new(&london, 2026, 11, 23, 9, 30, 15.0).unwrap();
         assert_eq!(
             components(&monday),

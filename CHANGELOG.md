@@ -110,3 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   within Bluetooth range, and on the phone otherwise. A timer that moved stays on the
   Timers and Alarms page, marked with the phone's name; cancelling it here or on the phone
   cancels it on both. One the phone rang while the computer slept isn't reported missed.
+- Calendar & Tasks in Preferences: connect a CalDAV server, such as Nextcloud, with an
+  app password, and skills add reminders, tasks and events to its calendars and task
+  lists. Ari knows the task lists by name, so you can say which one. The password is kept
+  in your keyring.

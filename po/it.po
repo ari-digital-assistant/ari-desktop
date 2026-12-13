@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-09 10:59+0000\n"
+"POT-Creation-Date: 2026-12-13 09:40+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -36,11 +36,11 @@ msgstr "Addestrata su {}"
 msgid "For personal and non-commercial use"
 msgstr "Per uso personale e non commerciale"
 
-#: crates/ari-gtk/src/ari.rs:270
+#: crates/ari-gtk/src/ari.rs:317
 msgid "Skill Updates"
 msgstr "Aggiornamenti delle skill"
 
-#: crates/ari-gtk/src/ari.rs:273
+#: crates/ari-gtk/src/ari.rs:320
 #, rust-format
 msgid "{} skill can be updated."
 msgid_plural "{} skills can be updated."
@@ -160,17 +160,17 @@ msgid ""
 msgstr "Un paio di giorni fa si è reso meno sensibile. Vi sente ancora tutti?"
 
 #: crates/ari-gtk/src/ari/false_wake.rs:263
-#: crates/ari-gtk/src/preferences.rs:303
+#: crates/ari-gtk/src/preferences.rs:306
 msgid "High"
 msgstr "Alta"
 
 #: crates/ari-gtk/src/ari/false_wake.rs:264
-#: crates/ari-gtk/src/preferences.rs:98 crates/ari-gtk/src/preferences.rs:303
+#: crates/ari-gtk/src/preferences.rs:101 crates/ari-gtk/src/preferences.rs:306
 msgid "Medium"
 msgstr "Media"
 
 #: crates/ari-gtk/src/ari/false_wake.rs:265
-#: crates/ari-gtk/src/preferences.rs:303
+#: crates/ari-gtk/src/preferences.rs:306
 msgid "Low"
 msgstr "Bassa"
 
@@ -263,23 +263,24 @@ msgid "I couldn't set that alarm."
 msgstr "Non riesco a impostare la sveglia."
 
 #: crates/ari-gtk/src/ari/presentation.rs:456
-#: crates/ari-gtk/src/ari/presentation.rs:735
-#: crates/ari-gtk/src/ari/presentation.rs:758
-#: crates/ari-gtk/src/ari/presentation.rs:788
+#: crates/ari-gtk/src/ari/presentation.rs:760
+#: crates/ari-gtk/src/ari/presentation.rs:783
+#: crates/ari-gtk/src/ari/presentation.rs:813
 msgid "Stop"
 msgstr "Ferma"
 
-#: crates/ari-gtk/src/ari/presentation.rs:739 crates/ari-gtk/src/timers.rs:79
+#: crates/ari-gtk/src/ari/presentation.rs:764 crates/ari-gtk/src/timers.rs:79
 msgid "Alarm"
 msgstr "Sveglia"
 
-#: crates/ari-gtk/src/ari/presentation.rs:776 crates/ari-gtk/src/pairing.rs:166
+#: crates/ari-gtk/src/ari/presentation.rs:801
+#: crates/ari-gtk/src/calendar_page.rs:259 crates/ari-gtk/src/pairing.rs:166
 #: crates/ari-gtk/src/recordings.rs:147 crates/ari-gtk/src/skills.rs:353
 #: crates/ari-gtk/src/skills.rs:453 crates/ari-gtk/src/timers.rs:73
 msgid "Cancel"
 msgstr "Annulla"
 
-#: crates/ari-gtk/src/ari/presentation.rs:855
+#: crates/ari-gtk/src/ari/presentation.rs:880
 msgid "Missed while your computer was off or asleep."
 msgstr "Persa mentre il computer era spento o in sospensione."
 
@@ -344,6 +345,113 @@ msgstr "Ti ascolto. Oppure scrivi."
 msgid "Type to follow up."
 msgstr "Scrivi per continuare."
 
+#: crates/ari-gtk/src/calendar_page.rs:38
+msgid "Calendar & Tasks"
+msgstr "Calendario e attività"
+
+#: crates/ari-gtk/src/calendar_page.rs:42
+msgid "Calendar Account"
+msgstr "Account del calendario"
+
+#: crates/ari-gtk/src/calendar_page.rs:44
+msgid ""
+"Ari adds reminders and events to your calendars and task lists on a CalDAV "
+"server, such as Nextcloud. On Nextcloud, make an app password for Ari under "
+"Settings, Security."
+msgstr "Ari aggiunge promemoria ed eventi ai tuoi calendari e alle tue liste di attività su un server CalDAV, come Nextcloud. Su Nextcloud, crea una password per le app per Ari in Impostazioni, Sicurezza."
+
+#: crates/ari-gtk/src/calendar_page.rs:49
+msgid "Server Address"
+msgstr "Indirizzo del server"
+
+#: crates/ari-gtk/src/calendar_page.rs:53
+msgid "Username"
+msgstr "Nome utente"
+
+#: crates/ari-gtk/src/calendar_page.rs:57
+msgid "App Password"
+msgstr "Password per le app"
+
+#: crates/ari-gtk/src/calendar_page.rs:60
+msgid "On the Server"
+msgstr "Sul server"
+
+#: crates/ari-gtk/src/calendar_page.rs:77
+#: crates/ari-gtk/src/calendar_page.rs:203
+msgid "Connect"
+msgstr "Connetti"
+
+#: crates/ari-gtk/src/calendar_page.rs:87
+msgid "Remove Account"
+msgstr "Rimuovi account"
+
+#: crates/ari-gtk/src/calendar_page.rs:196
+msgid "Fill in the server address, username and app password."
+msgstr "Inserisci l'indirizzo del server, il nome utente e la password per le app."
+
+#: crates/ari-gtk/src/calendar_page.rs:201
+msgid "Connecting…"
+msgstr "Connessione in corso…"
+
+#: crates/ari-gtk/src/calendar_page.rs:251
+msgid "Remove the calendar account?"
+msgstr "Rimuovere l'account del calendario?"
+
+#: crates/ari-gtk/src/calendar_page.rs:253
+msgid ""
+"Ari stops adding to its calendars and task lists. What's already on the "
+"server stays there."
+msgstr "Ari smette di aggiungere ai suoi calendari e alle sue liste di attività. Ciò che è già sul server resta lì."
+
+#: crates/ari-gtk/src/calendar_page.rs:260 crates/ari-gtk/src/pairing.rs:134
+#: crates/ari-gtk/src/pairing.rs:167 crates/ari-gtk/src/preferences.rs:892
+#: crates/ari-gtk/src/preferences.rs:976 crates/ari-gtk/src/skills.rs:454
+#: crates/ari-gtk/src/skills.rs:599
+msgid "Remove"
+msgstr "Rimuovi"
+
+#: crates/ari-gtk/src/calendar_page.rs:307
+msgid "No calendars or task lists Ari can add to"
+msgstr "Nessun calendario o lista di attività a cui Ari possa aggiungere"
+
+#: crates/ari-gtk/src/calendar_page.rs:315
+msgid "Calendar and task list"
+msgstr "Calendario e lista di attività"
+
+#: crates/ari-gtk/src/calendar_page.rs:316
+msgid "Calendar"
+msgstr "Calendario"
+
+#: crates/ari-gtk/src/calendar_page.rs:317
+msgid "Task list"
+msgstr "Lista di attività"
+
+#: crates/ari-gtk/src/calendar_page.rs:334
+msgid "That isn't a server address."
+msgstr "Questo non è l'indirizzo di un server."
+
+#: crates/ari-gtk/src/calendar_page.rs:336
+msgid "Couldn't reach the server. Check the address and your connection."
+msgstr "Impossibile raggiungere il server. Controlla l'indirizzo e la connessione."
+
+#: crates/ari-gtk/src/calendar_page.rs:338
+msgid "The server turned down that username and app password."
+msgstr "Il server ha rifiutato questo nome utente e questa password per le app."
+
+#: crates/ari-gtk/src/calendar_page.rs:340
+msgid ""
+"Couldn't find calendars at that address. Try the server's CalDAV address."
+msgstr "Nessun calendario trovato a questo indirizzo. Prova l'indirizzo CalDAV del server."
+
+#: crates/ari-gtk/src/calendar_page.rs:343
+#, rust-format
+msgid "The server answered with error {}."
+msgstr "Il server ha risposto con l'errore {}."
+
+#: crates/ari-gtk/src/calendar_page.rs:345
+msgid "Couldn't read the server's answer."
+msgstr "Impossibile leggere la risposta del server."
+
 #. Translators: above a conversation handed to this computer
 #. by another of the user's devices; {} is that device's name.
 #: crates/ari-gtk/src/chat.rs:248
@@ -384,15 +492,23 @@ msgstr "Smetti di ascoltare"
 msgid "Talk to Ari"
 msgstr "Parla con Ari"
 
-#: crates/ari-gtk/src/engine.rs:626
+#: crates/ari-gtk/src/engine.rs:646
 msgid "One moment…"
 msgstr "Un momento…"
 
-#: crates/ari-gtk/src/engine.rs:627
+#: crates/ari-gtk/src/engine.rs:647
 msgid "Sorry, what was that?"
 msgstr "Scusa, cosa hai detto?"
 
-#: crates/ari-gtk/src/fields.rs:126
+#: crates/ari-gtk/src/fields.rs:133
+msgid "Set up a calendar account in Preferences, under Calendar & Tasks."
+msgstr "Configura un account del calendario nelle Preferenze, sotto Calendario e attività."
+
+#: crates/ari-gtk/src/fields.rs:135
+msgid "None found on the calendar account."
+msgstr "Nessuno trovato sull'account del calendario."
+
+#: crates/ari-gtk/src/fields.rs:169
 msgid "Ari for Linux can't set this up yet."
 msgstr "Ari per Linux non può ancora impostarlo."
 
@@ -449,12 +565,6 @@ msgstr "Telefono"
 #: crates/ari-gtk/src/pairing.rs:125
 msgid "Computer"
 msgstr "Computer"
-
-#: crates/ari-gtk/src/pairing.rs:134 crates/ari-gtk/src/pairing.rs:167
-#: crates/ari-gtk/src/preferences.rs:889 crates/ari-gtk/src/preferences.rs:973
-#: crates/ari-gtk/src/skills.rs:454 crates/ari-gtk/src/skills.rs:599
-msgid "Remove"
-msgstr "Rimuovi"
 
 #: crates/ari-gtk/src/pairing.rs:158 crates/ari-gtk/src/skills.rs:447
 #, rust-format
@@ -525,38 +635,38 @@ msgstr ""
 "L'associazione non è riuscita. Controlla il codice, e che entrambi i "
 "dispositivi siano sulla stessa rete."
 
-#: crates/ari-gtk/src/preferences.rs:26
+#: crates/ari-gtk/src/preferences.rs:28
 msgid "Start at Login"
 msgstr "Avvia all'accesso"
 
-#: crates/ari-gtk/src/preferences.rs:28
+#: crates/ari-gtk/src/preferences.rs:30
 msgid "Ari always runs in the background. This also starts it when you log in."
 msgstr ""
 "Ari è sempre attivo in background. Con questa opzione si avvia anche quando "
 "accedi."
 
-#: crates/ari-gtk/src/preferences.rs:34
+#: crates/ari-gtk/src/preferences.rs:36
 msgid "Startup"
 msgstr "Avvio"
 
-#: crates/ari-gtk/src/preferences.rs:42
+#: crates/ari-gtk/src/preferences.rs:44
 msgid "General"
 msgstr "Generali"
 
-#: crates/ari-gtk/src/preferences.rs:63
+#: crates/ari-gtk/src/preferences.rs:66
 #: packaging/gsettings/dev.heyari.Ari.gschema.xml:11
 msgid "Language"
 msgstr "Lingua"
 
-#: crates/ari-gtk/src/preferences.rs:64
+#: crates/ari-gtk/src/preferences.rs:67
 msgid "The language Ari understands and answers in."
 msgstr "La lingua in cui Ari capisce e risponde."
 
-#: crates/ari-gtk/src/preferences.rs:89
+#: crates/ari-gtk/src/preferences.rs:92
 msgid "Remember Conversations"
 msgstr "Ricorda le conversazioni"
 
-#: crates/ari-gtk/src/preferences.rs:91
+#: crates/ari-gtk/src/preferences.rs:94
 msgid ""
 "Ari keeps the last few things said, so it can answer follow-up questions in "
 "context."
@@ -564,71 +674,71 @@ msgstr ""
 "Ari tiene a mente le ultime cose dette, così può rispondere alle domande "
 "successive nel contesto."
 
-#: crates/ari-gtk/src/preferences.rs:98
+#: crates/ari-gtk/src/preferences.rs:101
 msgid "Short"
 msgstr "Breve"
 
-#: crates/ari-gtk/src/preferences.rs:98
+#: crates/ari-gtk/src/preferences.rs:101
 msgid "Long"
 msgstr "Lunga"
 
-#: crates/ari-gtk/src/preferences.rs:101
+#: crates/ari-gtk/src/preferences.rs:104
 msgid "How Long Ari Remembers"
 msgstr "Quanto ricorda Ari"
 
-#: crates/ari-gtk/src/preferences.rs:123 crates/ari-gtk/src/window.rs:47
+#: crates/ari-gtk/src/preferences.rs:126 crates/ari-gtk/src/window.rs:47
 msgid "Conversation"
 msgstr "Conversazione"
 
-#: crates/ari-gtk/src/preferences.rs:132
+#: crates/ari-gtk/src/preferences.rs:135
 msgid "Ten exchanges, forgotten after 5 minutes of quiet."
 msgstr "Dieci scambi, dimenticati dopo 5 minuti di silenzio."
 
-#: crates/ari-gtk/src/preferences.rs:133
+#: crates/ari-gtk/src/preferences.rs:136
 msgid "Twenty exchanges, forgotten after 15 minutes of quiet."
 msgstr "Venti scambi, dimenticati dopo 15 minuti di silenzio."
 
-#: crates/ari-gtk/src/preferences.rs:134
+#: crates/ari-gtk/src/preferences.rs:137
 msgid "Five exchanges, forgotten after 90 seconds of quiet."
 msgstr "Cinque scambi, dimenticati dopo 90 secondi di silenzio."
 
-#: crates/ari-gtk/src/preferences.rs:142
+#: crates/ari-gtk/src/preferences.rs:145
 msgid "Searches and Directions"
 msgstr "Ricerche e indicazioni"
 
-#: crates/ari-gtk/src/preferences.rs:147
+#: crates/ari-gtk/src/preferences.rs:150
 msgid "Search With"
 msgstr "Cerca con"
 
-#: crates/ari-gtk/src/preferences.rs:153
+#: crates/ari-gtk/src/preferences.rs:156
 msgid "Directions From"
 msgstr "Indicazioni da"
 
-#: crates/ari-gtk/src/preferences.rs:199
+#: crates/ari-gtk/src/preferences.rs:202
 msgid "Speech"
 msgstr "Voce"
 
-#: crates/ari-gtk/src/preferences.rs:206
+#: crates/ari-gtk/src/preferences.rs:209
 msgid "On This Computer"
 msgstr "Su questo computer"
 
-#: crates/ari-gtk/src/preferences.rs:207 crates/ari-gtk/src/preferences.rs:223
+#: crates/ari-gtk/src/preferences.rs:210 crates/ari-gtk/src/preferences.rs:226
 msgid "OpenAI"
 msgstr "OpenAI"
 
-#: crates/ari-gtk/src/preferences.rs:208 crates/ari-gtk/src/preferences.rs:230
+#: crates/ari-gtk/src/preferences.rs:211 crates/ari-gtk/src/preferences.rs:233
 msgid "Your Own Server"
 msgstr "Il tuo server"
 
-#: crates/ari-gtk/src/preferences.rs:212
+#: crates/ari-gtk/src/preferences.rs:215
 msgid "Recognise Speech"
 msgstr "Riconoscimento vocale"
 
-#: crates/ari-gtk/src/preferences.rs:225
+#: crates/ari-gtk/src/preferences.rs:228
 msgid "Paste your OpenAI API key. Nothing else to set up."
 msgstr "Incolla la tua chiave API di OpenAI. Non serve altro."
 
-#: crates/ari-gtk/src/preferences.rs:232
+#: crates/ari-gtk/src/preferences.rs:235
 msgid ""
 "Any OpenAI-compatible transcription endpoint: whisper.cpp, faster-whisper, "
 "or Home Assistant's Whisper add-on."
@@ -636,31 +746,31 @@ msgstr ""
 "Qualsiasi endpoint di trascrizione compatibile con OpenAI: whisper.cpp, "
 "faster-whisper o il componente aggiuntivo Whisper di Home Assistant."
 
-#: crates/ari-gtk/src/preferences.rs:236
+#: crates/ari-gtk/src/preferences.rs:239
 msgid "Address"
 msgstr "Indirizzo"
 
-#: crates/ari-gtk/src/preferences.rs:237
+#: crates/ari-gtk/src/preferences.rs:240
 msgid "Model"
 msgstr "Modello"
 
-#: crates/ari-gtk/src/preferences.rs:263
+#: crates/ari-gtk/src/preferences.rs:266
 msgid "Most accurate. Needs an API key and a connection."
 msgstr "Il più preciso. Richiede una chiave API e una connessione."
 
-#: crates/ari-gtk/src/preferences.rs:264
+#: crates/ari-gtk/src/preferences.rs:267
 msgid "Accurate, and your audio stays on your network."
 msgstr "Preciso, e il tuo audio resta sulla tua rete."
 
-#: crates/ari-gtk/src/preferences.rs:265
+#: crates/ari-gtk/src/preferences.rs:268
 msgid "Transcribes on your computer. Works offline."
 msgstr "Trascrive sul tuo computer. Funziona offline."
 
-#: crates/ari-gtk/src/preferences.rs:296
+#: crates/ari-gtk/src/preferences.rs:299
 msgid "Listen for “Hey Ari”"
 msgstr "Ascolta “Hey Ari”"
 
-#: crates/ari-gtk/src/preferences.rs:298
+#: crates/ari-gtk/src/preferences.rs:301
 msgid ""
 "The microphone stays on while Ari listens for its name, which it does on "
 "this computer."
@@ -668,27 +778,27 @@ msgstr ""
 "Il microfono resta acceso mentre Ari ascolta il suo nome, cosa che fa su "
 "questo computer."
 
-#: crates/ari-gtk/src/preferences.rs:306
+#: crates/ari-gtk/src/preferences.rs:309
 msgid "Sensitivity"
 msgstr "Sensibilità"
 
-#: crates/ari-gtk/src/preferences.rs:312
+#: crates/ari-gtk/src/preferences.rs:315
 msgid "Wakes much more readily. Use it if Ari misses someone."
 msgstr "Si attiva molto più facilmente. Usala se Ari non sente qualcuno."
 
-#: crates/ari-gtk/src/preferences.rs:313
+#: crates/ari-gtk/src/preferences.rs:316
 msgid "Strictest. Use it if Ari wakes when it shouldn't."
 msgstr "La più restrittiva. Usala se Ari si attiva quando non dovrebbe."
 
-#: crates/ari-gtk/src/preferences.rs:314
+#: crates/ari-gtk/src/preferences.rs:317
 msgid "Recommended. Suits most voices and most rooms."
 msgstr "Consigliata. Adatta alla maggior parte delle voci e degli ambienti."
 
-#: crates/ari-gtk/src/preferences.rs:353
+#: crates/ari-gtk/src/preferences.rs:356
 msgid "Tune to Your Voices"
 msgstr "Regola sulle vostre voci"
 
-#: crates/ari-gtk/src/preferences.rs:355
+#: crates/ari-gtk/src/preferences.rs:358
 msgid ""
 "Say a few things for Ari, so it knows how readily to wake for the people who "
 "use this computer."
@@ -696,11 +806,11 @@ msgstr ""
 "Di' alcune frasi ad Ari, così sa quanto facilmente attivarsi per chi usa "
 "questo computer."
 
-#: crates/ari-gtk/src/preferences.rs:371
+#: crates/ari-gtk/src/preferences.rs:374
 msgid "Tune During Normal Use"
 msgstr "Regola durante l'uso normale"
 
-#: crates/ari-gtk/src/preferences.rs:373
+#: crates/ari-gtk/src/preferences.rs:376
 msgid ""
 "When Ari keeps waking up with nobody talking to it, it offers to make itself "
 "less sensitive. It only counts those times: nothing is recorded."
@@ -708,27 +818,27 @@ msgstr ""
 "Quando Ari continua ad attivarsi senza che nessuno gli parli, si offre di "
 "rendersi meno sensibile. Conta soltanto quelle volte: non registra nulla."
 
-#: crates/ari-gtk/src/preferences.rs:381
+#: crates/ari-gtk/src/preferences.rs:384
 msgid "Wake Word"
 msgstr "Parola di attivazione"
 
-#: crates/ari-gtk/src/preferences.rs:394
+#: crates/ari-gtk/src/preferences.rs:397
 msgid "Speech Model"
 msgstr "Modello vocale"
 
-#: crates/ari-gtk/src/preferences.rs:396
+#: crates/ari-gtk/src/preferences.rs:399
 msgid ""
 "Speech models for Ari's language. Each downloads once, then works offline."
 msgstr ""
 "I modelli vocali per la lingua di Ari. Ognuno si scarica una volta, poi "
 "funziona offline."
 
-#: crates/ari-gtk/src/preferences.rs:430
+#: crates/ari-gtk/src/preferences.rs:433
 #: packaging/gsettings/dev.heyari.Ari.gschema.xml:78
 msgid "Voice"
 msgstr "La voce di Ari"
 
-#: crates/ari-gtk/src/preferences.rs:432
+#: crates/ari-gtk/src/preferences.rs:435
 msgid ""
 "How Ari sounds when it answers what you said. Each voice downloads once, "
 "then works offline."
@@ -736,121 +846,121 @@ msgstr ""
 "Come suona Ari quando risponde a ciò che hai detto. Ogni voce si scarica una "
 "volta, poi funziona offline."
 
-#: crates/ari-gtk/src/preferences.rs:450
+#: crates/ari-gtk/src/preferences.rs:453
 msgid "Listen"
 msgstr "Ascolta"
 
-#: crates/ari-gtk/src/preferences.rs:470
+#: crates/ari-gtk/src/preferences.rs:473
 msgid "There's no voice for Ari's language yet, so it answers in writing."
 msgstr ""
 "Non c'è ancora una voce per la lingua di Ari, quindi risponde per iscritto."
 
-#: crates/ari-gtk/src/preferences.rs:479
+#: crates/ari-gtk/src/preferences.rs:482
 #, rust-format
 msgid "{} (recommended)"
 msgstr "{} (consigliato)"
 
-#: crates/ari-gtk/src/preferences.rs:530
+#: crates/ari-gtk/src/preferences.rs:533
 msgid "Download"
 msgstr "Scarica"
 
-#: crates/ari-gtk/src/preferences.rs:535
+#: crates/ari-gtk/src/preferences.rs:538
 msgid "Downloaded"
 msgstr "Scaricato"
 
-#: crates/ari-gtk/src/preferences.rs:539
+#: crates/ari-gtk/src/preferences.rs:542
 msgid "Try Again"
 msgstr "Riprova"
 
-#: crates/ari-gtk/src/preferences.rs:613
+#: crates/ari-gtk/src/preferences.rs:616
 msgid "API Key"
 msgstr "Chiave API"
 
-#: crates/ari-gtk/src/preferences.rs:664
+#: crates/ari-gtk/src/preferences.rs:667
 #: packaging/gsettings/dev.heyari.Ari.gschema.xml:153
 msgid "Assistant"
 msgstr "Assistente"
 
-#: crates/ari-gtk/src/preferences.rs:668
+#: crates/ari-gtk/src/preferences.rs:671
 msgid "When No Skill Matches"
 msgstr "Quando nessuna skill corrisponde"
 
-#: crates/ari-gtk/src/preferences.rs:688
+#: crates/ari-gtk/src/preferences.rs:691
 msgid ""
 "Install an assistant such as ChatGPT from the Skills page to have it answer."
 msgstr ""
 "Installa un assistente come ChatGPT dalla pagina Skill perché risponda lui."
 
-#: crates/ari-gtk/src/preferences.rs:694
+#: crates/ari-gtk/src/preferences.rs:697
 msgid "None"
 msgstr "Nessuno"
 
-#: crates/ari-gtk/src/preferences.rs:695
+#: crates/ari-gtk/src/preferences.rs:698
 msgid "Ari answers only what a skill does."
 msgstr "Ari risponde solo a ciò che gestisce una skill."
 
-#: crates/ari-gtk/src/preferences.rs:702
+#: crates/ari-gtk/src/preferences.rs:705
 #, rust-format
 msgid "Your questions are sent to {}."
 msgstr "Le tue domande vengono inviate a {}."
 
-#: crates/ari-gtk/src/preferences.rs:804
+#: crates/ari-gtk/src/preferences.rs:807
 msgid "Start with Hyprland"
 msgstr "Avvia con Hyprland"
 
-#: crates/ari-gtk/src/preferences.rs:862
+#: crates/ari-gtk/src/preferences.rs:865
 #, rust-format
 msgid "Couldn't change your Hyprland config: {}"
 msgstr "Impossibile modificare la configurazione di Hyprland: {}"
 
-#: crates/ari-gtk/src/preferences.rs:874
+#: crates/ari-gtk/src/preferences.rs:877
 msgid "Hyprland doesn't start apps at login by itself."
 msgstr "Hyprland non avvia da solo le app all'accesso."
 
-#: crates/ari-gtk/src/preferences.rs:878
+#: crates/ari-gtk/src/preferences.rs:881
 msgid "Ari couldn't find your Hyprland config to add itself to."
 msgstr ""
 "Ari non ha trovato la tua configurazione di Hyprland a cui aggiungersi."
 
-#: crates/ari-gtk/src/preferences.rs:887
+#: crates/ari-gtk/src/preferences.rs:890
 msgid "Ari is in your Hyprland config, so it starts with Hyprland."
 msgstr ""
 "Ari è nella tua configurazione di Hyprland, quindi si avvia con Hyprland."
 
-#: crates/ari-gtk/src/preferences.rs:894
+#: crates/ari-gtk/src/preferences.rs:897
 msgid "Ari can add itself to your Hyprland config."
 msgstr "Ari può aggiungersi alla tua configurazione di Hyprland."
 
-#: crates/ari-gtk/src/preferences.rs:896 crates/ari-gtk/src/preferences.rs:979
+#: crates/ari-gtk/src/preferences.rs:899 crates/ari-gtk/src/preferences.rs:982
 msgid "Add"
 msgstr "Aggiungi"
 
-#: crates/ari-gtk/src/preferences.rs:901 crates/ari-gtk/src/preferences.rs:984
+#: crates/ari-gtk/src/preferences.rs:904 crates/ari-gtk/src/preferences.rs:987
 #, rust-format
 msgid "Couldn't read your Hyprland config: {}"
 msgstr "Impossibile leggere la configurazione di Hyprland: {}"
 
-#: crates/ari-gtk/src/preferences.rs:914
+#: crates/ari-gtk/src/preferences.rs:917
 msgid "Command Bar"
 msgstr "Barra dei comandi"
 
-#: crates/ari-gtk/src/preferences.rs:916
+#: crates/ari-gtk/src/preferences.rs:919
 msgid "A bar that listens, wherever you are, and answers there."
 msgstr "Una barra che ti ascolta ovunque tu sia, e risponde lì."
 
-#: crates/ari-gtk/src/preferences.rs:921
+#: crates/ari-gtk/src/preferences.rs:924
 msgid "Keyboard Shortcut"
 msgstr "Scorciatoia da tastiera"
 
-#: crates/ari-gtk/src/preferences.rs:939
+#: crates/ari-gtk/src/preferences.rs:942
 msgid "Not set yet."
 msgstr "Non ancora impostata."
 
-#: crates/ari-gtk/src/preferences.rs:943
+#: crates/ari-gtk/src/preferences.rs:946
 msgid "Change"
 msgstr "Cambia"
 
-#: crates/ari-gtk/src/preferences.rs:953
+#: crates/ari-gtk/src/preferences.rs:956
 msgid ""
 "Your desktop can't give Ari a shortcut. Bind “ari-gtk --listen” to a key in "
 "its keyboard settings."
@@ -858,7 +968,7 @@ msgstr ""
 "Il tuo desktop non può dare una scorciatoia ad Ari. Associa “ari-gtk --"
 "listen” a un tasto nelle sue impostazioni della tastiera."
 
-#: crates/ari-gtk/src/preferences.rs:964
+#: crates/ari-gtk/src/preferences.rs:967
 msgid ""
 "Ari couldn't find your Hyprland config. Bind “ari-gtk --listen” to a key in "
 "it."
@@ -866,11 +976,11 @@ msgstr ""
 "Ari non ha trovato la tua configurazione di Hyprland. Associa lì “ari-gtk --"
 "listen” a un tasto."
 
-#: crates/ari-gtk/src/preferences.rs:972
+#: crates/ari-gtk/src/preferences.rs:975
 msgid "Super+A, in your Hyprland config."
 msgstr "Super+A, nella tua configurazione di Hyprland."
 
-#: crates/ari-gtk/src/preferences.rs:977
+#: crates/ari-gtk/src/preferences.rs:980
 msgid "Hyprland binds keys in its config. Ari can add Super+A there."
 msgstr ""
 "Hyprland associa i tasti nella sua configurazione. Ari può aggiungervi "
@@ -1807,3 +1917,22 @@ msgid ""
 msgstr ""
 "L'id dell'assistente che risponde quando nessuna skill lo fa. Vuoto per "
 "nessuno."
+
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:158
+msgid "Calendar server"
+msgstr "Server del calendario"
+
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:159
+msgid ""
+"The address of the CalDAV server, such as your Nextcloud, whose calendars "
+"and task lists Ari adds to. Empty for none. The password is kept in your "
+"keyring."
+msgstr "L'indirizzo del server CalDAV, come il tuo Nextcloud, ai cui calendari e liste di attività Ari aggiunge. Vuoto per nessuno. La password è conservata nel tuo portachiavi."
+
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:163
+msgid "Calendar username"
+msgstr "Nome utente del calendario"
+
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:164
+msgid "Your username on the calendar server."
+msgstr "Il tuo nome utente sul server del calendario."

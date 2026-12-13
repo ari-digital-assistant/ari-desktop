@@ -30,6 +30,8 @@ use tracing::{info, warn};
 use crate::alarms::Alarms;
 use crate::alerts::{Player, Sounding};
 use crate::bar::CommandBar;
+use crate::caldav::Account;
+use crate::calendar;
 use crate::cards::Cards;
 use crate::conversation::{Attachment, Log};
 use crate::devices::{Devices, Told};
@@ -120,6 +122,30 @@ pub struct Ari {
 }
 
 impl Ari {
+    /// Use the calendar account Preferences keep, and find its calendars,
+    /// again every ten minutes: the task lists' names are what Ari hears.
+    fn follow_calendar(&self) {
+        let server = self.settings.string("caldav-server").to_string();
+        let username = self.settings.string("caldav-username").to_string();
+        let (skill, key) = calendar::PASSWORD_KEY;
+        let password = self.engine.settings.get(skill, key).unwrap_or_default();
+        let dav = self.engine.calendar.clone();
+        if server.is_empty() || username.is_empty() || password.is_empty() {
+            dav.set_account(None, Vec::new());
+        } else {
+            dav.set_account_unfetched(Account {
+                server,
+                username,
+                password,
+            });
+            dav.refresh_later();
+        }
+        glib::timeout_add_seconds_local(10 * 60, move || {
+            dav.refresh_later();
+            glib::ControlFlow::Continue
+        });
+    }
+
     /// Start the engine as `settings` say. `tokio` runs the keyring's calls.
     pub fn start(settings: &gio::Settings, tokio: Handle) -> Result<Rc<Self>, SkillRegistryError> {
         let dir = store::dir();
@@ -203,6 +229,8 @@ impl Ari {
                 ari.engine.settings.load_secrets().await;
                 // With the cloud transcription key, now it's in.
                 ari.follow_speech();
+                // With the calendar account's password likewise.
+                ari.follow_calendar();
                 if ari.engine.reload_skills().await.is_err() {
                     warn!("loading the installed skills panicked");
                 }

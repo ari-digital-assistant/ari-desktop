@@ -74,6 +74,11 @@ wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 # builds with.
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }
 sha2 = "0.10.9"
+# Calendars and task lists on a CalDAV server: its answers are XML.
+quick-xml = "0.41.0"
+# GTK's own GLib, with the call that says when a timezone a calendar names
+# isn't known (2.68; GNOME 50 has 2.86).
+glib = { version = "0.22", features = ["v2_68"] }
 
 [build-dependencies]
 # Builds the icons Ari ships into the binary.

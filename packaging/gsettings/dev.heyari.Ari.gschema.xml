@@ -153,5 +153,15 @@
       <summary>Assistant</summary>
       <description>The id of the assistant that answers when no skill does. Empty for none.</description>
     </key>
+    <key name="caldav-server" type="s">
+      <default>''</default>
+      <summary>Calendar server</summary>
+      <description>The address of the CalDAV server, such as your Nextcloud, whose calendars and task lists Ari adds to. Empty for none. The password is kept in your keyring.</description>
+    </key>
+    <key name="caldav-username" type="s">
+      <default>''</default>
+      <summary>Calendar username</summary>
+      <description>Your username on the calendar server.</description>
+    </key>
   </schema>
 </schemalist>

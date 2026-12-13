@@ -103,17 +103,17 @@ Every task here changes ari-android too, with its own CHANGELOG entry.
 
 - [x] Choose the link between devices: both. One QR code pairs them, and messages go over Bluetooth or the local network, whichever is up; Bluetooth range decides where an alarm rings, and a computer without Bluetooth falls back to whether it can be reached.
 - [x] **(engine)** Pairing and the messages between devices: pair once by QR code, each pair of members talking over its own encrypted session. A new device pairs with any device already in the group. Design: `ari-engine/docs/superpowers/specs/2026-12-02-paired-devices-design.md`.
-- [/] Pairing screens: any device shows a QR code and the phone scans it, the device already in a group bringing the other in; a computer can also show an 8-digit code for another computer to type. Each device has a name the user can change.
+- [x] Pairing screens: any device shows a QR code and the phone scans it, the device already in a group bringing the other in; a computer can also show an 8-digit code for another computer to type. Each device has a name the user can change.
 - [x] **(engine)** Wake vote: every device that hears the wake word shares how well it heard it and waits a fraction of a second, and the best one answers. Losing a vote isn't a false wake. If the vote can't happen, they all answer.
 - [x] **(engine)** Handoff: "continue this on <device>" sends the conversation to that device, which opens the chat with it.
 - [x] **(engine)** Alarms and timers set on the desktop are copied to the paired phone, which keeps them on standby. When one is due, the desktop rings it if the phone is in Bluetooth range or someone is using the desktop (recent typing or pointer movement, screen unlocked). The phone rings it if the desktop is out of Bluetooth range or asleep, through Ari's own alert so either side can cancel it, tells the user it moved, and tells the desktop it has it when they can still talk. The phone checks when it loses contact and again shortly before each one is due.
-- [ ] Once an alarm or timer has moved it stays on the phone, and the desktop drops its copy when they next meet, so it never rings twice.
+- [x] Once an alarm or timer has moved it stays on the phone, and the desktop drops its copy when they next meet, so it never rings twice.
 
 ## Stage 8: The user's own data
 
 Keith's check: "remind me to call the dentist tomorrow at 10" lands in his CalDAV calendar, and "what's the weather" uses where he is.
 
-- [ ] Calendar and tasks over CalDAV, with the account set up in Preferences. Task lists pushed in as the `tasks.lists` vocabulary.
+- [x] Calendar and tasks over CalDAV, with the account set up in Preferences. Task lists pushed in as the `tasks.lists` vocabulary.
 - [ ] Location through the Location portal.
 - [ ] Directions on OpenStreetMap search near where the user is: without a location, "the airport" found one in Finland.
 - [ ] Skill sign-in (`ari::authorize`): open the browser and take the redirect back.

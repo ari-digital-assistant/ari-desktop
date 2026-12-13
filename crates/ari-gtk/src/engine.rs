@@ -34,6 +34,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 use tracing::{debug, info, warn};
 
+use crate::calendar::Dav;
 use crate::mic::Mic;
 use crate::presence::Presence;
 use crate::providers::{Clock, Locale, SkillLog};
@@ -53,6 +54,8 @@ fn host_capabilities() -> HostCapabilities {
         .with(Capability::Navigation)
         .with(Capability::MediaControl)
         .with(Capability::Tts)
+        .with(Capability::Calendar)
+        .with(Capability::Tasks)
 }
 
 /// Where the main loop sends the answer to a call the session waits on.
@@ -168,6 +171,8 @@ pub struct Engine {
     pub skills: Arc<SkillRegistry>,
     pub assistants: Arc<AssistantRegistry>,
     pub settings: Arc<SkillSettings>,
+    /// The calendars and task lists on the CalDAV account, for skills.
+    pub calendar: Arc<Dav>,
     locale: Arc<Locale>,
     skill_dir: PathBuf,
     options: LoadOptions,
@@ -190,14 +195,28 @@ impl Engine {
             setup.tokio.clone(),
         );
         let locale = Arc::new(Locale::new(setup.language));
+        let calendar = Dav::new();
         let runtime = Arc::new(Runtime::new(Providers {
             log_sink: Arc::new(SkillLog),
             local_clock: Arc::new(Clock),
             locale: locale.clone(),
             config_store: store.clone(),
             setting_writer: settings.clone(),
+            tasks: calendar.clone(),
+            calendar: calendar.clone(),
             ..Providers::default()
         }));
+        // On a thread of its own: the lists are read again while a skill
+        // runs, and the skill holds the engine until it's done.
+        let weak = Arc::downgrade(&runtime);
+        calendar.on_lists_changed(move |names| {
+            let weak = weak.clone();
+            std::thread::spawn(move || {
+                if let Some(runtime) = weak.upgrade() {
+                    runtime.engine().set_vocabulary("tasks.lists".into(), names);
+                }
+            });
+        });
         let skills = Arc::new(SkillRegistry::open(
             skill_dir.clone(),
             options.clone(),
@@ -264,6 +283,7 @@ impl Engine {
             skills,
             assistants,
             settings,
+            calendar,
             locale,
             skill_dir,
             options,

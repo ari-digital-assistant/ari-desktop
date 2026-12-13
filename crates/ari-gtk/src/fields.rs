@@ -1,6 +1,6 @@
 //! A skill's settings as rows to edit, for the skill's page and the
-//! assistant's. Text, secrets and choices so far; the field types that need
-//! sign-in or the user's calendar come with stage 8 of dev.md.
+//! assistant's: text, secrets, choices, and a calendar or task list on the
+//! calendar account. Those needing sign-in come later in stage 8 of dev.md.
 
 use std::rc::Rc;
 
@@ -114,6 +114,49 @@ fn row(ari: &Rc<Ari>, skill: &str, field: &SettingField, changed: Rc<Changed>) -
             }
             combo.set_selected(chosen.map_or(gtk4::INVALID_LIST_POSITION, |i| i as u32));
             let values: Vec<String> = field.options.iter().map(|o| o.value.clone()).collect();
+            combo.connect_selected_notify(move |combo| {
+                if let Some(value) = values.get(combo.selected() as usize) {
+                    keep(value.clone());
+                }
+            });
+            combo.upcast()
+        }
+        kind @ ("device_calendar" | "device_task_list") => {
+            let dav = &ari.engine.calendar;
+            let lists = if kind == "device_calendar" {
+                dav.calendars()
+            } else {
+                dav.task_lists()
+            };
+            if lists.is_empty() {
+                let why = if dav.account().is_none() {
+                    gettext("Set up a calendar account in Preferences, under Calendar & Tasks.")
+                } else {
+                    gettext("None found on the calendar account.")
+                };
+                return adw::ActionRow::builder()
+                    .title(&field.label)
+                    .subtitle(why)
+                    .build()
+                    .upcast();
+            }
+            let labels: Vec<&str> = lists.iter().map(|(_, name)| name.as_str()).collect();
+            let combo = adw::ComboRow::builder()
+                .title(&field.label)
+                .model(&gtk4::StringList::new(&labels))
+                .build();
+            if let Some(subtitle) = &field.help_text {
+                combo.set_subtitle(subtitle);
+            }
+            // With none chosen, or the chosen one gone, the skill takes the
+            // first.
+            let values: Vec<String> = lists.iter().map(|(id, _)| id.to_string()).collect();
+            let chosen = field
+                .current_value
+                .as_ref()
+                .and_then(|value| values.iter().position(|v| v == value))
+                .unwrap_or(0);
+            combo.set_selected(chosen as u32);
             combo.connect_selected_notify(move |combo| {
                 if let Some(value) = values.get(combo.selected() as usize) {
                     keep(value.clone());
