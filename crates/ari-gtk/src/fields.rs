@@ -131,7 +131,7 @@ fn row(ari: &Rc<Ari>, skill: &str, field: &SettingField, changed: Rc<Changed>) -
             };
             if lists.is_empty() {
                 let why = if dav.account().is_none() {
-                    gettext("Set up a calendar account in Preferences, under Calendar & Tasks.")
+                    gettext("Set up the calendar account below, under On This Computer.")
                 } else {
                     gettext("None found on the calendar account.")
                 };

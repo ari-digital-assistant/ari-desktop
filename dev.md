@@ -116,8 +116,8 @@ Keith's check: "remind me to call the dentist tomorrow at 10" lands in his CalDA
 - [x] Calendar and tasks over CalDAV, with the account set up in Preferences. Task lists pushed in as the `tasks.lists` vocabulary.
 - [x] Location through the Location portal.
 - [x] Directions on OpenStreetMap search near where the user is: without a location, "the airport" found one in Finland. Navigation style honoured too: turn-by-turn opens the route planner, the default maps app gets a `geo:` link, with the website when nothing opens those.
-- [ ] Settings Ari supplies in place of the OS go on the pages of the skills that declare the capability: the map choice on Navigation's (out of Preferences), a row showing and opening the CalDAV account on Reminder's.
-- [ ] An installed skill's page opens on its settings, with the description and screenshots below in a collapsed section. Android too.
+- [x] Settings Ari supplies in place of the OS go on the pages of the skills that declare the capability: the map choice on Navigation's (out of Preferences), a row showing and opening the CalDAV account on Reminder's.
+- [x] An installed skill's page opens on its settings, with the description and screenshots below in a collapsed section. Android too.
 - [ ] Skill sign-in (`ari::authorize`): open the browser and take the redirect back.
 - [ ] Media services from the MPRIS players on the system.
 - [ ] Grant `calendar`, `tasks`, `location`, `authorize` and `media_services` as each lands, and draw the settings fields they bring: action, dynamic_select, validate, device_calendar and device_task_list.

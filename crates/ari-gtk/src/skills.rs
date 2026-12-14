@@ -15,8 +15,9 @@ use tracing::warn;
 
 use crate::ari::Ari;
 use crate::fields::{self, Changed};
-use crate::markdown;
+use crate::links::MAPS;
 use crate::providers::language_name;
+use crate::{calendar_page, markdown, preferences};
 
 /// One row of either list.
 #[derive(Debug, Clone)]
@@ -40,6 +41,8 @@ struct Skill {
     license: Option<String>,
     /// The SKILL.md body, for an installed skill.
     body: Option<String>,
+    /// What an installed skill asks of the computer, by capability name.
+    capabilities: Vec<String>,
 }
 
 /// What to do once a change to the installed skills has worked.
@@ -481,64 +484,16 @@ impl SkillsPage {
         confirm.present(Some(dialog));
     }
 
-    /// The skill's own dialog: what it is, its settings when it's installed,
-    /// and the buttons to install, update or remove it.
+    /// The skill's own dialog. An installed one opens on its settings, then
+    /// what this computer supplies for it, with what it is folded away below;
+    /// one in the registry shows what it is. Then the buttons to install,
+    /// update or remove it.
     fn open(self: &Rc<Self>, skill: &Skill) {
         let dialog = adw::PreferencesDialog::builder()
             .title(&skill.name)
             .content_width(560)
             .build();
         let page = adw::PreferencesPage::new();
-
-        let about = adw::PreferencesGroup::builder()
-            .description(&skill.description)
-            .build();
-        if let Some(body) = skill.body.as_deref().filter(|b| !b.trim().is_empty()) {
-            about.add(&markdown::widget(body, 60));
-        }
-        page.add(&about);
-
-        let info = adw::PreferencesGroup::new();
-        let facts = [
-            (gettext("Version"), Some(skill.version.clone())),
-            (gettext("Author"), skill.author.clone()),
-            (gettext("Licence"), skill.license.clone()),
-        ];
-        for (title, value) in facts {
-            if let Some(value) = value {
-                info.add(
-                    &adw::ActionRow::builder()
-                        .title(title)
-                        .subtitle(value)
-                        .subtitle_selectable(true)
-                        .css_classes(["property"])
-                        .build(),
-                );
-            }
-        }
-        if let Some(homepage) = &skill.homepage {
-            let row = adw::ActionRow::builder()
-                .title(gettext("Website"))
-                .subtitle(homepage)
-                .activatable(true)
-                .css_classes(["property"])
-                .build();
-            row.add_suffix(&gtk4::Image::from_icon_name("adw-external-link-symbolic"));
-            let homepage = homepage.clone();
-            row.connect_activated(move |row| {
-                gtk4::UriLauncher::new(&homepage).launch(
-                    row.root().and_downcast_ref::<gtk4::Window>(),
-                    gio::Cancellable::NONE,
-                    |result| {
-                        if let Err(error) = result {
-                            warn!(%error, "couldn't open the skill's website");
-                        }
-                    },
-                );
-            });
-            info.add(&row);
-        }
-        page.add(&info);
 
         if skill.installed {
             let settings = gtk4::ListBox::builder()
@@ -551,7 +506,43 @@ impl SkillsPage {
                 .build();
             group.add(&settings);
             page.add(&group);
-            self.fill_settings(&group, &settings, &skill.id, &dialog);
+            // Shown once its settings are in: the dialog takes its height from
+            // what's in it when it opens.
+            let present: Box<dyn FnOnce()> = Box::new(glib::clone!(
+                #[weak(rename_to = page)]
+                self,
+                #[strong]
+                dialog,
+                move || dialog.present(page.root.root().as_ref())
+            ));
+            self.fill_settings(&group, &settings, &skill.id, &dialog, Some(present));
+            if let Some(computer) = self.computer_group(skill, &dialog, &group, &settings) {
+                page.add(&computer);
+            }
+
+            let about = adw::ExpanderRow::builder()
+                .title(gettext("About This Skill"))
+                .build();
+            about.add_row(&description_row(skill));
+            for row in fact_rows(skill) {
+                about.add_row(&row);
+            }
+            let group = adw::PreferencesGroup::new();
+            group.add(&about);
+            page.add(&group);
+        } else {
+            let about = adw::PreferencesGroup::builder()
+                .description(&skill.description)
+                .build();
+            if let Some(body) = skill.body.as_deref().filter(|b| !b.trim().is_empty()) {
+                about.add(&markdown::widget(body, 60));
+            }
+            page.add(&about);
+            let info = adw::PreferencesGroup::new();
+            for row in fact_rows(skill) {
+                info.add(&row);
+            }
+            page.add(&info);
         }
 
         let actions = adw::PreferencesGroup::new();
@@ -613,17 +604,112 @@ impl SkillsPage {
         page.add(&actions);
 
         dialog.add(&page);
-        dialog.present(self.root.root().as_ref());
+        if !skill.installed {
+            dialog.present(self.root.root().as_ref());
+        }
+    }
+
+    /// What this computer supplies for the skill, where Android has a setting
+    /// of its own: the calendar account for a skill that keeps calendars or
+    /// tasks, the map for one that navigates. None when it needs neither.
+    /// `settings` and `list` are the skill's own, drawn again when the
+    /// account changes, since its calendars and task lists come from it.
+    fn computer_group(
+        self: &Rc<Self>,
+        skill: &Skill,
+        dialog: &adw::PreferencesDialog,
+        settings: &adw::PreferencesGroup,
+        list: &gtk4::ListBox,
+    ) -> Option<adw::PreferencesGroup> {
+        let uses = |name: &str| skill.capabilities.iter().any(|c| c == name);
+        let group = adw::PreferencesGroup::builder()
+            .title(gettext("On This Computer"))
+            .build();
+        let mut any = false;
+        if uses("calendar") || uses("tasks") {
+            group.add(&self.account_row(&skill.id, dialog, settings, list));
+            any = true;
+        }
+        if uses("navigation") {
+            let map = preferences::choice_combo(&self.ari.settings, "maps", &gettext("Map"), &MAPS);
+            map.set_subtitle(&gettext(
+                "Routes open on this map, and so do places when no app on this computer shows them.",
+            ));
+            group.add(&map);
+            any = true;
+        }
+        any.then_some(group)
+    }
+
+    /// The calendar account, opening Preferences' page for it in place.
+    fn account_row(
+        self: &Rc<Self>,
+        id: &str,
+        dialog: &adw::PreferencesDialog,
+        settings: &adw::PreferencesGroup,
+        list: &gtk4::ListBox,
+    ) -> adw::ActionRow {
+        let row = adw::ActionRow::builder()
+            .title(gettext("Calendar Account"))
+            .activatable(true)
+            .build();
+        row.add_suffix(&gtk4::Image::from_icon_name("go-next-symbolic"));
+        show_account(&row, &self.ari);
+        let title = gettext("Calendar & Tasks");
+        let id = id.to_string();
+        row.connect_activated(glib::clone!(
+            #[weak(rename_to = page)]
+            self,
+            #[weak]
+            dialog,
+            #[weak]
+            settings,
+            #[weak]
+            list,
+            #[strong]
+            id,
+            move |row| {
+                let view = adw::ToolbarView::new();
+                view.add_top_bar(&adw::HeaderBar::new());
+                view.set_content(Some(&calendar_page::page(&page.ari, &dialog)));
+                let account = adw::NavigationPage::builder()
+                    .title(&title)
+                    .child(&view)
+                    .build();
+                account.connect_hidden(glib::clone!(
+                    #[weak]
+                    page,
+                    #[weak]
+                    row,
+                    #[weak]
+                    dialog,
+                    #[weak]
+                    settings,
+                    #[weak]
+                    list,
+                    #[strong]
+                    id,
+                    move |_| {
+                        show_account(&row, &page.ari);
+                        page.fill_settings(&settings, &list, &id, &dialog, None);
+                    }
+                ));
+                dialog.push_subpage(&account);
+            }
+        ));
+        row
     }
 
     /// The installed skill's settings in `list`, drawn again after each
-    /// change. `group` shows only when there are some.
+    /// change. `group` shows only when there are some. `then` runs once
+    /// they're in, or once they can't be.
     fn fill_settings(
         self: &Rc<Self>,
         group: &adw::PreferencesGroup,
         list: &gtk4::ListBox,
         id: &str,
         dialog: &adw::PreferencesDialog,
+        then: Option<Box<dyn FnOnce()>>,
     ) {
         let registry = self.ari.engine.skills.clone();
         let (id, locale) = (id.to_string(), self.ari.engine.language());
@@ -645,9 +731,17 @@ impl SkillsPage {
                     Ok(Ok(fields)) => fields,
                     Ok(Err(error)) => {
                         dialog.add_toast(adw::Toast::new(&describe(&error)));
+                        if let Some(then) = then {
+                            then();
+                        }
                         return;
                     }
-                    Err(_) => return,
+                    Err(_) => {
+                        if let Some(then) = then {
+                            then();
+                        }
+                        return;
+                    }
                 };
                 group.set_visible(!fields.is_empty());
                 list.remove_all();
@@ -670,15 +764,107 @@ impl SkillsPage {
                         dialog,
                         #[strong]
                         id,
-                        move || page.fill_settings(&group, &list, &id, &dialog)
+                        move || page.fill_settings(&group, &list, &id, &dialog, None)
                     )),
                 });
                 for row in fields::rows(&page.ari, &id, &fields, changed) {
                     list.append(&row);
                 }
+                if let Some(then) = then {
+                    then();
+                }
             }
         ));
     }
+}
+
+/// Who the calendar account is, or that there isn't one.
+fn show_account(row: &adw::ActionRow, ari: &Ari) {
+    let subtitle = match ari.engine.calendar.account() {
+        Some((server, username)) => {
+            let host = glib::Uri::parse(&server, glib::UriFlags::NONE)
+                .ok()
+                .and_then(|uri| uri.host())
+                .map_or(server, |host| host.to_string());
+            gettext("{username} on {server}")
+                .replace("{username}", &username)
+                .replace("{server}", &host)
+        }
+        None => gettext("Not set up"),
+    };
+    row.set_subtitle(&subtitle);
+}
+
+/// What the skill says it is, and its SKILL.md, for the folded About.
+fn description_row(skill: &Skill) -> gtk4::ListBoxRow {
+    let column = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(12)
+        .margin_top(12)
+        .margin_bottom(12)
+        .margin_start(12)
+        .margin_end(12)
+        .build();
+    column.append(
+        &gtk4::Label::builder()
+            .label(&skill.description)
+            .wrap(true)
+            .xalign(0.0)
+            .build(),
+    );
+    if let Some(body) = skill.body.as_deref().filter(|b| !b.trim().is_empty()) {
+        column.append(&markdown::widget(body, 60));
+    }
+    gtk4::ListBoxRow::builder()
+        .activatable(false)
+        .selectable(false)
+        .child(&column)
+        .build()
+}
+
+/// The skill's version, author, licence and website, those it has.
+fn fact_rows(skill: &Skill) -> Vec<adw::ActionRow> {
+    let facts = [
+        (gettext("Version"), Some(skill.version.clone())),
+        (gettext("Author"), skill.author.clone()),
+        (gettext("Licence"), skill.license.clone()),
+    ];
+    let mut rows: Vec<adw::ActionRow> = facts
+        .into_iter()
+        .filter_map(|(title, value)| {
+            Some(
+                adw::ActionRow::builder()
+                    .title(title)
+                    .subtitle(value?)
+                    .subtitle_selectable(true)
+                    .css_classes(["property"])
+                    .build(),
+            )
+        })
+        .collect();
+    if let Some(homepage) = &skill.homepage {
+        let row = adw::ActionRow::builder()
+            .title(gettext("Website"))
+            .subtitle(homepage)
+            .activatable(true)
+            .css_classes(["property"])
+            .build();
+        row.add_suffix(&gtk4::Image::from_icon_name("adw-external-link-symbolic"));
+        let homepage = homepage.clone();
+        row.connect_activated(move |row| {
+            gtk4::UriLauncher::new(&homepage).launch(
+                row.root().and_downcast_ref::<gtk4::Window>(),
+                gio::Cancellable::NONE,
+                |result| {
+                    if let Err(error) = result {
+                        warn!(%error, "couldn't open the skill's website");
+                    }
+                },
+            );
+        });
+        rows.push(row);
+    }
+    rows
 }
 
 pub fn saving_failed(error: &str) -> String {
@@ -730,6 +916,10 @@ fn installed(
                 author: manifest.as_ref().and_then(|m| m.author.clone()),
                 homepage: manifest.as_ref().and_then(|m| m.homepage.clone()),
                 license: manifest.as_ref().and_then(|m| m.license.clone()),
+                capabilities: manifest
+                    .as_ref()
+                    .map(|m| m.capabilities.clone())
+                    .unwrap_or_default(),
                 body: manifest.map(|m: SkillManifest| m.body),
                 id: installed.id,
             }
@@ -753,6 +943,7 @@ fn browse(registry: &SkillRegistry) -> Result<(Vec<Skill>, Option<String>), Skil
             homepage: entry.homepage,
             license: entry.license,
             body: None,
+            capabilities: Vec::new(),
             name: entry.name,
             description: entry.description,
             id: entry.id,

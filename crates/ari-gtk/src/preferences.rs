@@ -13,7 +13,7 @@ use tracing::warn;
 use crate::ari::{Ari, Download, SPEECH_KEY};
 use crate::fields::{self, Changed};
 use crate::hyprland::Block;
-use crate::links::{MAPS, SEARCH_ENGINES};
+use crate::links::SEARCH_ENGINES;
 use crate::providers::{self, LANGUAGES, language_name};
 use crate::shortcut;
 use crate::skills::saving_failed;
@@ -139,10 +139,11 @@ fn describe_length(row: &adw::ComboRow) {
     row.set_subtitle(&blurb);
 }
 
-/// Where a search and directions Ari opens go.
+/// Where a search Ari opens goes. The map is on the Navigation skill's
+/// page, beside its other settings.
 fn web_group(settings: &gio::Settings) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
-        .title(gettext("Searches and Directions"))
+        .title(gettext("Web Search"))
         .build();
     group.add(&choice_combo(
         settings,
@@ -150,18 +151,12 @@ fn web_group(settings: &gio::Settings) -> adw::PreferencesGroup {
         &gettext("Search With"),
         &SEARCH_ENGINES,
     ));
-    group.add(&choice_combo(
-        settings,
-        "maps",
-        &gettext("Directions From"),
-        &MAPS,
-    ));
     group
 }
 
 /// A row choosing setting `key` from `choices`: each its value, its name and
 /// its address.
-fn choice_combo(
+pub fn choice_combo(
     settings: &gio::Settings,
     key: &'static str,
     title: &str,

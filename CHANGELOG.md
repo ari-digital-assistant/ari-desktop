@@ -24,7 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each can be deleted.
 - The Skills page: browse the skill registry, then install, update and remove skills, each
   with its own settings. Skills that need something Ari for Linux can't do yet are shown
-  with what they need, and can't be installed.
+  with what they need, and can't be installed. An installed skill's page opens on its
+  settings, then what this computer supplies for it, as Android's own settings do: the map
+  for Navigation, the calendar account for Reminder. Its description is folded away below.
 - Assistants: choose ChatGPT, Claude or Gemini in Preferences to answer what no skill does,
   or say yes when Ari offers one you've just installed. API keys are kept in your keyring.
   Assistants' answers show their formatting, tables included.
@@ -40,7 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Timers and Alarms page lists what's counting down and the alarms, each with a way
   to cancel it.
 - Web searches, links and directions open in your browser. Preferences picks the search
-  engine (DuckDuckGo by default) and the map (OpenStreetMap by default).
+  engine (DuckDuckGo by default), and the Navigation skill's page the map (OpenStreetMap by
+  default).
 - Skills can copy to the clipboard.
 - Skills' notifications, and a daily check for skill updates that says when there are
   some.
@@ -110,15 +113,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   within Bluetooth range, and on the phone otherwise. A timer that moved stays on the
   Timers and Alarms page, marked with the phone's name; cancelling it here or on the phone
   cancels it on both. One the phone rang while the computer slept isn't reported missed.
-- Calendar & Tasks in Preferences: connect a CalDAV server, such as Nextcloud, with an
-  app password, and skills add reminders, tasks and events to its calendars and task
-  lists. Ari knows the task lists by name, so you can say which one. The password is kept
-  in your keyring.
+- Calendar & Tasks in Preferences, and on the page of each skill that uses it: connect a
+  CalDAV server, such as Nextcloud, with an app password, and skills add reminders, tasks
+  and events to its calendars and task lists. Ari knows the task lists by name, so you
+  can say which one. The password is kept in your keyring.
 - Skills can ask where this computer is, through the Location portal, to the nearest
   neighbourhood: "what's the weather" answers for where you are. Location services must be
   on (on GNOME, Settings, Privacy, Location).
 - Directions follow the Navigation skill's Navigation style. Turn-by-turn opens the
-  route planner of the map chosen in Preferences; on OpenStreetMap it starts from where
+  route planner of the map chosen on the Navigation skill's page; on OpenStreetMap it starts from where
   you are and looks for the destination near you first, so "directions to the airport"
   routes you to your nearest one. Ari tells OpenStreetMap your position to about 100
   metres, and without location services the planner opens with only the destination.
