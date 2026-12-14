@@ -1,15 +1,15 @@
 //! The cards skills put in the conversation, kept on disk so a timer's card
 //! and its deadline outlast a restart, and drawn as widgets.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
 use ari_core::envelope::{
     Accent, ButtonStyle, Card, CardAction, IconText, ListCard, PresentationEnvelope, Stat,
 };
-use gtk4::glib;
 use gtk4::prelude::*;
+use gtk4::{gdk, glib};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tracing::warn;
@@ -171,6 +171,22 @@ pub fn widget(card: &Card, look: &Look, press: impl Fn(&str) + 'static) -> gtk4:
         Accent::Critical => column.add_css_class("accent-critical"),
     }
 
+    // A stat card's picture fills the card, with all but its buttons over it,
+    // as on the phone.
+    let picture = card
+        .stat
+        .as_ref()
+        .and_then(|stat| stat.background.as_deref())
+        .and_then(|reference| (look.asset)(reference))
+        .and_then(|path| texture(&path));
+    let content = match picture {
+        Some(_) => gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .spacing(10)
+            .build(),
+        None => column.clone(),
+    };
+
     let header = gtk4::Box::builder().spacing(12).build();
     if let Some(image) = card.icon.as_deref().and_then(|icon| image(look, icon, 32)) {
         header.append(&image);
@@ -181,25 +197,29 @@ pub fn widget(card: &Card, look: &Look, press: impl Fn(&str) + 'static) -> gtk4:
         titles.append(&text(subtitle, &["dim-label", "caption"]));
     }
     header.append(&titles);
-    column.append(&header);
+    content.append(&header);
 
     if let Some(body) = &card.body {
-        column.append(&text(body, &[]));
+        content.append(&text(body, &[]));
     }
     if let Some(deadline) = card.countdown_to_ts_ms {
-        column.append(&countdown(deadline, card.started_at_ts_ms));
+        content.append(&countdown(deadline, card.started_at_ts_ms));
     } else if let Some(progress) = card.progress {
-        column.append(
+        content.append(
             &gtk4::ProgressBar::builder()
                 .fraction(f64::from(progress).clamp(0.0, 1.0))
                 .build(),
         );
     }
     if let Some(stat) = &card.stat {
-        column.append(&stat_widget(stat, look));
+        content.append(&stat_widget(stat, look, picture.is_some()));
     }
     if let Some(list) = &card.list {
-        column.append(&list_widget(list, look));
+        content.append(&list_widget(list, look));
+    }
+    if let Some(picture) = &picture {
+        column.add_css_class("picture-card");
+        column.append(&over_picture(&content, picture));
     }
 
     let press = Rc::new(press);
@@ -217,6 +237,7 @@ pub fn widget(card: &Card, look: &Look, press: impl Fn(&str) + 'static) -> gtk4:
         let row = gtk4::Box::builder()
             .spacing(8)
             .halign(gtk4::Align::End)
+            .css_classes(["card-buttons"])
             .build();
         for action in buttons {
             let button = gtk4::Button::builder()
@@ -247,9 +268,19 @@ fn text(label: &str, classes: &[&str]) -> gtk4::Label {
         .build()
 }
 
+/// The picture in the file at `path`. On GTK 4.24, `Image::from_file` turns
+/// a skill's WebP into an empty SVG that draws nothing; as a texture it loads.
+fn texture(path: &Path) -> Option<gdk::Texture> {
+    gdk::Texture::from_filename(path)
+        .inspect_err(
+            |error| warn!(%error, path = %path.display(), "couldn't load a card's picture"),
+        )
+        .ok()
+}
+
 fn image(look: &Look, reference: &str, size: i32) -> Option<gtk4::Image> {
-    let path = (look.asset)(reference)?;
-    let image = gtk4::Image::from_file(path);
+    let texture = texture(&(look.asset)(reference)?)?;
+    let image = gtk4::Image::from_paintable(Some(&texture));
     image.set_pixel_size(size);
     image.set_valign(gtk4::Align::Center);
     Some(image)
@@ -315,10 +346,13 @@ pub fn now_ms() -> i64 {
     glib::real_time() / 1000
 }
 
-fn stat_widget(stat: &Stat, look: &Look) -> gtk4::Widget {
+/// A stat's figures. Over a picture, the metrics and footer sit at the
+/// bottom, as on the phone.
+fn stat_widget(stat: &Stat, look: &Look, over_picture: bool) -> gtk4::Widget {
     let column = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Vertical)
         .spacing(6)
+        .vexpand(over_picture)
         .build();
     column.append(&text(&stat.headline, &["title-1"]));
     if let Some(caption) = &stat.caption {
@@ -330,6 +364,16 @@ fn stat_widget(stat: &Stat, look: &Look) -> gtk4::Widget {
         pill.set_halign(gtk4::Align::Start);
         column.append(&pill);
     }
+    let bottom = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(6)
+        .vexpand(over_picture)
+        .valign(if over_picture {
+            gtk4::Align::End
+        } else {
+            gtk4::Align::Fill
+        })
+        .build();
     if !stat.metrics.is_empty() {
         let metrics = gtk4::FlowBox::builder()
             .selection_mode(gtk4::SelectionMode::None)
@@ -340,29 +384,39 @@ fn stat_widget(stat: &Stat, look: &Look) -> gtk4::Widget {
         for metric in &stat.metrics {
             metrics.insert(&icon_text(metric, look, &[]), -1);
         }
-        column.append(&metrics);
+        bottom.append(&metrics);
     }
     if let Some(footer) = &stat.footer {
-        column.append(&icon_text(footer, look, &["dim-label", "caption"]));
+        bottom.append(&icon_text(footer, look, &["dim-label", "caption"]));
     }
-    let background = stat
-        .background
-        .as_deref()
-        .and_then(|reference| (look.asset)(reference));
-    let Some(background) = background else {
-        return column.upcast();
-    };
-    // The picture behind the figures, as on the phone.
-    column.add_css_class("stat-over-picture");
+    if bottom.first_child().is_some() {
+        column.append(&bottom);
+    }
+    column.upcast()
+}
+
+/// `content` over `picture`, which fills the card.
+fn over_picture(content: &gtk4::Box, picture: &gdk::Texture) -> gtk4::Widget {
+    content.add_css_class("over-picture");
     let picture = gtk4::Picture::builder()
+        .paintable(picture)
         .content_fit(gtk4::ContentFit::Cover)
         .can_shrink(true)
-        .css_classes(["stat-picture"])
         .build();
-    picture.set_filename(Some(background.as_path()));
-    let overlay = gtk4::Overlay::builder().child(&picture).build();
-    overlay.add_overlay(&column);
-    overlay.set_measure_overlay(&column, true);
+    let overlay = gtk4::Overlay::builder()
+        .child(&picture)
+        .overflow(gtk4::Overflow::Hidden)
+        .css_classes(["card-picture"])
+        .build();
+    overlay.add_overlay(content);
+    overlay.set_measure_overlay(content, true);
+    // The content covers the picture exactly. Left to the overlay, it gets the
+    // height it needs at its narrowest, every line wrapped, and spills over
+    // whatever follows the card.
+    overlay.connect_get_child_position(|overlay, _| {
+        let picture = overlay.child()?;
+        Some(gdk::Rectangle::new(0, 0, picture.width(), picture.height()))
+    });
     overlay.upcast()
 }
 

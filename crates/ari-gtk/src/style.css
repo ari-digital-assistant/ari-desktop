@@ -60,15 +60,36 @@
   background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-.stat-picture {
-  border-radius: 8px;
+/* A stat card with a picture: the picture fills the card, at least about
+   square at the card's narrowest, as on the phone. */
+.skill-card.picture-card {
+  padding: 0;
 }
 
-/* Figures over a stat card's picture stay readable on any picture. */
-.stat-over-picture {
-  padding: 12px;
-  color: white;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+.card-picture {
+  min-height: 300px;
+  border-radius: 12px;
+}
+
+.picture-card > .card-buttons {
+  margin: 0 16px 14px;
+}
+
+/* What's over a card's picture. Skills' pictures are light, night skies too,
+   so it's dark on a light wash in light and dark mode alike, as on the phone;
+   the icons darken to match. */
+.over-picture {
+  padding: 14px 16px;
+  color: rgb(0 0 0 / 87%);
+  background-image: linear-gradient(rgb(255 255 255 / 40%), rgb(255 255 255 / 25%));
+}
+
+.over-picture .stat-pill {
+  background-color: rgb(255 255 255 / 55%);
+}
+
+.over-picture image {
+  -gtk-icon-filter: brightness(0.4);
 }
 
 /* The command bar: a panel with room round it for its shadow, the window
