@@ -120,7 +120,7 @@ Keith's check: "remind me to call the dentist tomorrow at 10" lands in his CalDA
 - [x] An installed skill's page opens on its settings, with the description and screenshots below in a collapsed section. Android too.
 - [x] Skill sign-in (`ari::authorize`): open the browser and take the redirect back. heyari.dev's callback page hands a computer's sign-in to the `dev.heyari.ari` link type Ari claims. Settings `action` fields (Sign in buttons) drawn too.
 - [ ] Media services from the MPRIS players on the system.
-- [ ] Grant `calendar`, `tasks`, `location`, `authorize` and `media_services` as each lands, and draw the settings fields they bring: action, dynamic_select, validate, device_calendar and device_task_list.
+- [/] Grant `calendar`, `tasks`, `location`, `authorize` and `media_services` as each lands, and draw the settings fields they bring: action, dynamic_select, validate, device_calendar and device_task_list.
 
 ## Stage 9: On-device assistant
 

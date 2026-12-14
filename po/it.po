@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-14 12:11+0000\n"
+"POT-Creation-Date: 2026-12-14 12:45+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -504,29 +504,46 @@ msgstr "Smetti di ascoltare"
 msgid "Talk to Ari"
 msgstr "Parla con Ari"
 
-#: crates/ari-gtk/src/engine.rs:674
+#: crates/ari-gtk/src/engine.rs:687
 msgid "One moment…"
 msgstr "Un momento…"
 
-#: crates/ari-gtk/src/engine.rs:675
+#: crates/ari-gtk/src/engine.rs:688
 msgid "Sorry, what was that?"
 msgstr "Scusa, cosa hai detto?"
 
-#: crates/ari-gtk/src/fields.rs:151
+#: crates/ari-gtk/src/fields.rs:182 crates/ari-gtk/src/fields.rs:333
+#: crates/ari-gtk/src/fields.rs:368
 msgid "That didn't work. Try again."
 msgstr "Non ha funzionato. Riprova."
 
-#: crates/ari-gtk/src/fields.rs:193
+#: crates/ari-gtk/src/fields.rs:224
+msgid "Enter the fields above first."
+msgstr "Compila prima i campi qui sopra."
+
+#: crates/ari-gtk/src/fields.rs:239
 msgid "Set up the calendar account below, under On This Computer."
 msgstr "Configura l'account del calendario qui sotto, in Su questo computer."
 
-#: crates/ari-gtk/src/fields.rs:195
+#: crates/ari-gtk/src/fields.rs:241
 msgid "None found on the calendar account."
 msgstr "Nessuno trovato sull'account del calendario."
 
-#: crates/ari-gtk/src/fields.rs:230
+#: crates/ari-gtk/src/fields.rs:276
 msgid "Ari for Linux can't set this up yet."
 msgstr "Ari per Linux non può ancora impostarlo."
+
+#: crates/ari-gtk/src/fields.rs:295 crates/ari-gtk/src/fields.rs:355
+msgid "Checking…"
+msgstr "Verifica in corso…"
+
+#: crates/ari-gtk/src/fields.rs:312
+msgid "No options found."
+msgstr "Nessuna opzione trovata."
+
+#: crates/ari-gtk/src/fields.rs:338
+msgid "Retry"
+msgstr "Riprova"
 
 #: crates/ari-gtk/src/pairing.rs:24
 msgid "This Computer's Name"

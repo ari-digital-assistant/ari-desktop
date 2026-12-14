@@ -1,6 +1,7 @@
 //! A skill's settings as rows to edit, for the skill's page and the
-//! assistant's: text, secrets, choices, and a calendar or task list on the
-//! calendar account. Those needing sign-in come later in stage 8 of dev.md.
+//! assistant's: text, secrets, choices, choices the skill fetches, buttons
+//! that run the skill's actions, and a calendar or task list on the calendar
+//! account. A field the skill can check gets a row saying whether it works.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -34,7 +35,17 @@ pub fn rows(
     fields
         .iter()
         .filter(|field| shown(field, fields))
-        .map(|field| row(ari, skill, field, fields, changed.clone()))
+        .flat_map(|field| {
+            let mut rows = vec![row(ari, skill, field, fields, changed.clone())];
+            // A dropdown the skill fills already shows how its query went.
+            if field.validate
+                && field.field_type != "dynamic_select"
+                && let Some(values) = dependencies(field, fields)
+            {
+                rows.push(verdict(ari, skill, field, values));
+            }
+            rows
+        })
         .collect()
 }
 
@@ -42,11 +53,31 @@ fn shown(field: &SettingField, fields: &[SettingField]) -> bool {
     let Some(key) = &field.show_when_key else {
         return true;
     };
-    let value = fields
+    value(key, fields).is_some_and(|v| field.show_when_equals.contains(&v))
+}
+
+/// The setting `key`'s saved value, or its default.
+fn value(key: &str, fields: &[SettingField]) -> Option<String> {
+    fields
         .iter()
-        .find(|f| &f.key == key)
-        .and_then(|f| f.current_value.clone().or_else(|| f.default_value.clone()));
-    value.is_some_and(|v| field.show_when_equals.contains(&v))
+        .find(|f| f.key == key)
+        .and_then(|f| f.current_value.clone().or_else(|| f.default_value.clone()))
+}
+
+/// The values of the settings `field`'s query depends on, or `None` until
+/// every one of them is filled in.
+fn dependencies(field: &SettingField, fields: &[SettingField]) -> Option<HashMap<String, String>> {
+    if field.depends_on.is_empty() {
+        return None;
+    }
+    field
+        .depends_on
+        .iter()
+        .map(|key| {
+            let value = value(key, fields).filter(|v| !v.trim().is_empty())?;
+            Some((key.clone(), value))
+        })
+        .collect()
 }
 
 fn row(
@@ -134,6 +165,8 @@ fn row(
         }
         "action" => {
             let button = adw::ButtonRow::builder().title(&field.label).build();
+            // Added to the row's own classes: setting them would drop those.
+            button.add_css_class("suggested-action");
             // The skill reads its other settings during the action, such as
             // the server address it signs in to. Saved secrets arrive as
             // bullets, which the engine swaps for the real ones.
@@ -180,6 +213,21 @@ fn row(
                 });
             });
             with_help(button.upcast(), field)
+        }
+        "dynamic_select" => {
+            let combo = adw::ComboRow::builder()
+                .title(&field.label)
+                .use_markup(false)
+                .build();
+            whole_labels(&combo);
+            match dependencies(field, fields) {
+                Some(values) => choices(ari, skill, field, values, &combo, keep, changed),
+                None => {
+                    combo.set_subtitle(&gettext("Enter the fields above first."));
+                    combo.set_sensitive(false);
+                }
+            }
+            combo.upcast()
         }
         kind @ ("device_calendar" | "device_task_list") => {
             let dav = &ari.engine.calendar;
@@ -231,6 +279,113 @@ fn row(
             .build()
             .upcast(),
     }
+}
+
+/// Ask the skill for `field`'s choices and put them in `combo`, saying it's
+/// asking meanwhile.
+fn choices(
+    ari: &Rc<Ari>,
+    skill: &str,
+    field: &SettingField,
+    values: HashMap<String, String>,
+    combo: &adw::ComboRow,
+    keep: impl Fn(String) + 'static,
+    changed: Rc<Changed>,
+) {
+    let spinner = adw::Spinner::new();
+    combo.add_suffix(&spinner);
+    combo.set_subtitle(&gettext("Checking…"));
+    combo.set_sensitive(false);
+    let (ari, skill, key) = (ari.clone(), skill.to_string(), field.key.clone());
+    let (current, help) = (field.current_value.clone(), field.help_text.clone());
+    let combo = combo.downgrade();
+    glib::spawn_future_local(async move {
+        let result = ari.engine.settings_query(&skill, &key, values).await;
+        let Some(combo) = combo.upgrade() else {
+            return;
+        };
+        combo.remove(&spinner);
+        let options = match result {
+            Ok(result) if result.ok => result.options,
+            Ok(result) => return cannot_choose(&combo, result.error, changed),
+            Err(_) => return cannot_choose(&combo, None, changed),
+        };
+        if options.is_empty() {
+            combo.set_subtitle(&gettext("No options found."));
+            return;
+        }
+        let labels: Vec<&str> = options.iter().map(|o| o.label.as_str()).collect();
+        combo.set_model(Some(&gtk4::StringList::new(&labels)));
+        combo.set_subtitle(help.as_deref().unwrap_or_default());
+        let chosen = current.and_then(|value| options.iter().position(|o| o.value == value));
+        combo.set_selected(chosen.map_or(gtk4::INVALID_LIST_POSITION, |i| i as u32));
+        combo.set_sensitive(true);
+        let values: Vec<String> = options.into_iter().map(|o| o.value).collect();
+        combo.connect_selected_notify(move |combo| {
+            if let Some(value) = values.get(combo.selected() as usize) {
+                keep(value.clone());
+            }
+        });
+    });
+}
+
+/// Why the skill gave no choices, with a button that redraws the settings,
+/// which asks again. The row has nothing to open, so only the button works.
+fn cannot_choose(combo: &adw::ComboRow, error: Option<String>, changed: Rc<Changed>) {
+    combo.set_subtitle(&error.unwrap_or_else(|| gettext("That didn't work. Try again.")));
+    combo.set_activatable(false);
+    combo.set_sensitive(true);
+    let retry = gtk4::Button::builder()
+        .icon_name("view-refresh-symbolic")
+        .tooltip_text(gettext("Retry"))
+        .valign(gtk4::Align::Center)
+        .css_classes(["flat"])
+        .build();
+    retry.connect_clicked(move |_| (changed.saved)());
+    combo.add_suffix(&retry);
+}
+
+/// A row saying whether `field`'s value works, as its skill sees it, such as
+/// a token the server accepts.
+fn verdict(
+    ari: &Rc<Ari>,
+    skill: &str,
+    field: &SettingField,
+    values: HashMap<String, String>,
+) -> gtk4::Widget {
+    let row = adw::ActionRow::builder()
+        .title(gettext("Checking…"))
+        .use_markup(false)
+        .build();
+    let spinner = adw::Spinner::new();
+    row.add_prefix(&spinner);
+    let (ari, skill, key) = (ari.clone(), skill.to_string(), field.key.clone());
+    let weak = row.downgrade();
+    glib::spawn_future_local(async move {
+        let result = ari.engine.settings_query(&skill, &key, values).await;
+        let Some(row) = weak.upgrade() else {
+            return;
+        };
+        row.remove(&spinner);
+        let failed = gettext("That didn't work. Try again.");
+        let (icon, style, text) = match result {
+            Ok(result) if result.ok => match result.message {
+                Some(message) => ("emblem-ok-symbolic", "success", message),
+                None => return row.set_visible(false),
+            },
+            Ok(result) => (
+                "dialog-warning-symbolic",
+                "error",
+                result.error.unwrap_or(failed),
+            ),
+            Err(_) => ("dialog-warning-symbolic", "error", failed),
+        };
+        let image = gtk4::Image::from_icon_name(icon);
+        image.add_css_class(style);
+        row.add_prefix(&image);
+        row.set_title(&text);
+    });
+    row.upcast()
 }
 
 /// The most of a chosen choice the closed row shows before an ellipsis.
@@ -390,5 +545,49 @@ mod tests {
             &[field("mode", None, Some("both")), gate.clone()]
         ));
         assert!(!shown(&gate, &[field("mode", None, None), gate.clone()]));
+    }
+
+    fn depending(on: &[&str]) -> SettingField {
+        SettingField {
+            depends_on: on.iter().map(|k| k.to_string()).collect(),
+            ..field("agent", None, None)
+        }
+    }
+
+    #[test]
+    fn a_query_gets_the_saved_values_or_defaults_it_depends_on() {
+        let agent = depending(&["url", "token"]);
+        let fields = [
+            field("url", None, Some("http://ha.local:8123")),
+            field("token", Some("••••••••"), None),
+            field("room", Some("kitchen"), None),
+            agent.clone(),
+        ];
+        let values = dependencies(&agent, &fields).expect("both are filled in");
+        assert_eq!(
+            values,
+            HashMap::from([
+                ("url".to_string(), "http://ha.local:8123".to_string()),
+                ("token".to_string(), "••••••••".to_string()),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_query_waits_until_everything_it_depends_on_is_filled_in() {
+        let agent = depending(&["url", "token"]);
+        let blank = [
+            field("url", Some("  "), None),
+            field("token", Some("t"), None),
+        ];
+        assert_eq!(dependencies(&agent, &blank), None);
+        let missing = [field("url", Some("http://ha.local"), None)];
+        assert_eq!(dependencies(&agent, &missing), None);
+    }
+
+    #[test]
+    fn a_field_that_depends_on_nothing_is_never_queried() {
+        let alone = depending(&[]);
+        assert_eq!(dependencies(&alone, std::slice::from_ref(&alone)), None);
     }
 }

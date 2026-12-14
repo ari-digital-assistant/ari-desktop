@@ -131,3 +131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Assistant's Sign in: Ari opens the service's sign-in page, says it's waiting, with
   Cancel, and takes the sign-in back when heyari.dev's callback page hands it to Ari's
   `dev.heyari.ari` link type, which Ari's launcher entry claims.
+- Skill settings the skill fills or checks itself: dropdowns whose choices come from the
+  skill, such as Home Assistant's conversation agents, with Retry when it can't get them,
+  and a row under a field the skill can check, such as Home Assistant's token, saying
+  whether it works.

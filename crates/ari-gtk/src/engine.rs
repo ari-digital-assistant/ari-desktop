@@ -330,6 +330,19 @@ impl Engine {
         self.off_main(move |runtime| runtime.settings_action(&skill_id, &action, values))
     }
 
+    /// Ask `skill_id` about its setting `field`, given the values it depends
+    /// on: the choices of a dropdown the skill fills, or whether the value
+    /// works. Either can wait on a server.
+    pub fn settings_query(
+        &self,
+        skill_id: &str,
+        field: &str,
+        values: HashMap<String, String>,
+    ) -> gio::JoinHandle<SettingsQueryResult> {
+        let (skill_id, field) = (skill_id.to_string(), field.to_string());
+        self.off_main(move |runtime| runtime.query_skill_setting(&skill_id, &field, values))
+    }
+
     /// Load the installed skills and assistants into the engine again, after
     /// an install, update or removal, and at start.
     pub fn reload_skills(&self) -> gio::JoinHandle<()> {
