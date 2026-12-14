@@ -10,7 +10,9 @@ use ari_core::envelope::{
 };
 use ari_devices::standby::{Due, Item, ItemKind};
 use ari_runtime::{Reply, standby};
+use ari_skill_loader::platform_capabilities::{LocationProvider, LocationStatus};
 use ari_voice::session::{AlertTarget, CardButton, CardTarget, InterceptTargets};
+use ashpd::desktop::open_uri::{OpenURIProxy, SchemeSupportedOptions};
 use gettextrs::gettext;
 use gtk4::prelude::*;
 use gtk4::{gdk, gio, glib};
@@ -22,7 +24,7 @@ use crate::alarms::{self, Alarm};
 use crate::alerts::{self, Sounding};
 use crate::cards::{self, Look, now_ms};
 use crate::conversation::Attachment;
-use crate::links::{MAPS, SEARCH_ENGINES, link};
+use crate::links::{SEARCH_ENGINES, directions, geo, link, place, wants_position};
 use crate::mpris::{self, Command, Outcome};
 
 /// How late a deadline can be noticed and still ring. Later than this, the
@@ -113,10 +115,23 @@ impl Ari {
         }
         if let Some(navigate) = &envelope.navigate {
             let maps = self.settings.string("maps");
-            self.open(
-                link(&MAPS, &maps, &navigate.destination),
-                gettext("I couldn't open the map."),
-            );
+            // Turn-by-turn is a route, which a `geo:` link can't ask for.
+            if navigate.mode.as_deref() == Some("turn_by_turn") {
+                let here = if wants_position(&maps) {
+                    self.here().await
+                } else {
+                    None
+                };
+                self.open(
+                    directions(&maps, &navigate.destination, here),
+                    gettext("I couldn't open the map."),
+                );
+            } else {
+                glib::spawn_future_local(
+                    self.clone()
+                        .show_place(maps.to_string(), navigate.destination.clone()),
+                );
+            }
         }
         if envelope.message.is_some() || envelope.reply.is_some() {
             warn!(skill_id, "Ari for Linux can't send messages");
@@ -167,6 +182,42 @@ impl Ari {
                 }
             ),
         );
+    }
+
+    /// Show `destination` in the maps app the computer opens `geo:` links
+    /// with, or on the map named `maps` in the browser when there isn't one.
+    async fn show_place(self: Rc<Self>, maps: String, destination: String) {
+        if opens_geo_links().await {
+            let parent = self.window().map(|window| window.gtk().clone());
+            match gtk4::UriLauncher::new(&geo(&destination))
+                .launch_future(parent.as_ref())
+                .await
+            {
+                Ok(()) => return,
+                Err(error) if error.matches(gtk4::DialogError::Dismissed) => return,
+                Err(error) => warn!(%error, "the maps app didn't open the geo: link"),
+            }
+        }
+        let here = if wants_position(&maps) {
+            self.here().await
+        } else {
+            None
+        };
+        self.open(
+            place(&maps, &destination, here),
+            gettext("I couldn't open the map."),
+        );
+    }
+
+    /// Where the user is, as latitude and longitude, if the portal says
+    /// within a few seconds. A fix up to ten minutes old will do: a computer
+    /// rarely moves far while it's being asked for directions.
+    async fn here(&self) -> Option<(f64, f64)> {
+        let location = self.engine.location.clone();
+        let fix = gio::spawn_blocking(move || location.current(600_000, 5_000))
+            .await
+            .ok()?;
+        (fix.status == LocationStatus::Ok).then_some((fix.lat, fix.lon))
     }
 
     async fn media(&self, media: &MediaAction) -> String {
@@ -880,4 +931,21 @@ fn missed(title: &str) {
         "Missed while your computer was off or asleep.",
     )));
     app.send_notification(None, &notification);
+}
+
+/// Whether an app on the computer opens `geo:` links. The portal knows, even
+/// from inside Flatpak. Opening one blind won't do: GTK opens links through
+/// the portal, which answers a link nothing opens with an empty "Open With"
+/// dialog rather than an error. A portal too old to say counts as no.
+async fn opens_geo_links() -> bool {
+    async fn ask() -> ashpd::Result<bool> {
+        OpenURIProxy::new()
+            .await?
+            .scheme_supported("geo", SchemeSupportedOptions::default())
+            .await
+    }
+    ask().await.unwrap_or_else(|error| {
+        info!(%error, "the portal can't say whether an app opens geo: links");
+        false
+    })
 }

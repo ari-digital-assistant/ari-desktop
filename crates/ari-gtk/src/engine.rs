@@ -175,6 +175,8 @@ pub struct Engine {
     pub settings: Arc<SkillSettings>,
     /// The calendars and task lists on the CalDAV account, for skills.
     pub calendar: Arc<Dav>,
+    /// Where the user is, for skills and for searching a map near them.
+    pub location: Arc<Location>,
     locale: Arc<Locale>,
     skill_dir: PathBuf,
     options: LoadOptions,
@@ -198,6 +200,7 @@ impl Engine {
         );
         let locale = Arc::new(Locale::new(setup.language));
         let calendar = Dav::new();
+        let location = Arc::new(Location::new(setup.tokio.clone()));
         let runtime = Arc::new(Runtime::new(Providers {
             log_sink: Arc::new(SkillLog),
             local_clock: Arc::new(Clock),
@@ -206,7 +209,7 @@ impl Engine {
             setting_writer: settings.clone(),
             tasks: calendar.clone(),
             calendar: calendar.clone(),
-            location: Arc::new(Location::new(setup.tokio.clone())),
+            location: location.clone(),
             ..Providers::default()
         }));
         // On a thread of its own: the lists are read again while a skill
@@ -287,6 +290,7 @@ impl Engine {
             assistants,
             settings,
             calendar,
+            location,
             locale,
             skill_dir,
             options,

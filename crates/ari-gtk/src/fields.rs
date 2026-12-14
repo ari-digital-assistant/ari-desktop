@@ -112,6 +112,7 @@ fn row(ari: &Rc<Ari>, skill: &str, field: &SettingField, changed: Rc<Changed>) -
             if let Some(subtitle) = &field.help_text {
                 combo.set_subtitle(subtitle);
             }
+            whole_labels(&combo);
             combo.set_selected(chosen.map_or(gtk4::INVALID_LIST_POSITION, |i| i as u32));
             let values: Vec<String> = field.options.iter().map(|o| o.value.clone()).collect();
             combo.connect_selected_notify(move |combo| {
@@ -148,6 +149,7 @@ fn row(ari: &Rc<Ari>, skill: &str, field: &SettingField, changed: Rc<Changed>) -
             if let Some(subtitle) = &field.help_text {
                 combo.set_subtitle(subtitle);
             }
+            whole_labels(&combo);
             // With none chosen, or the chosen one gone, the skill takes the
             // first.
             let values: Vec<String> = lists.iter().map(|(id, _)| id.to_string()).collect();
@@ -169,6 +171,101 @@ fn row(ari: &Rc<Ari>, skill: &str, field: &SettingField, changed: Rc<Changed>) -
             .subtitle(gettext("Ari for Linux can't set this up yet."))
             .build()
             .upcast(),
+    }
+}
+
+/// The most of a chosen choice the closed row shows before an ellipsis.
+const SHOWN_CHARS: usize = 30;
+
+/// Skills' choices run past the 20 characters libadwaita's combo row shows
+/// before cutting them off. The row shows the chosen one on one line up to
+/// [`SHOWN_CHARS`]; the list shows each in full, with a tick by the chosen
+/// one.
+fn whole_labels(combo: &adw::ComboRow) {
+    let shown = gtk4::SignalListItemFactory::new();
+    shown.connect_setup(|_, item| {
+        let label = gtk4::Label::builder()
+            .ellipsize(gtk4::pango::EllipsizeMode::End)
+            .xalign(1.0)
+            .build();
+        list_item(item).set_child(Some(&label));
+    });
+    shown.connect_bind(|_, item| {
+        let item = list_item(item);
+        if let Some(label) = item.child().and_downcast::<gtk4::Label>() {
+            let text = choice_text(item);
+            // An ellipsized label asks for no width of its own: this is it.
+            label.set_width_chars(text.chars().count().min(SHOWN_CHARS) as i32);
+            label.set_label(&text);
+        }
+    });
+    combo.set_factory(Some(&shown));
+
+    let listed = gtk4::SignalListItemFactory::new();
+    listed.connect_setup(glib::clone!(
+        #[weak]
+        combo,
+        move |_, item| {
+            let item = list_item(item);
+            let label = gtk4::Label::builder()
+                .wrap(true)
+                .wrap_mode(gtk4::pango::WrapMode::WordChar)
+                .max_width_chars(40)
+                .xalign(0.0)
+                .hexpand(true)
+                .build();
+            let tick = gtk4::Image::from_icon_name("object-select-symbolic");
+            let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+            row.append(&label);
+            row.append(&tick);
+            item.set_child(Some(&row));
+            let item = item.downgrade();
+            combo.connect_selected_notify(move |combo| {
+                if let Some(item) = item.upgrade() {
+                    show_tick(&item, combo.selected());
+                }
+            });
+        }
+    ));
+    listed.connect_bind(glib::clone!(
+        #[weak]
+        combo,
+        move |_, item| {
+            let item = list_item(item);
+            if let Some(label) = item
+                .child()
+                .and_then(|row| row.first_child())
+                .and_downcast::<gtk4::Label>()
+            {
+                label.set_label(&choice_text(item));
+            }
+            show_tick(item, combo.selected());
+        }
+    ));
+    combo.set_list_factory(Some(&listed));
+}
+
+fn list_item(object: &glib::Object) -> &gtk4::ListItem {
+    object
+        .downcast_ref::<gtk4::ListItem>()
+        .expect("a combo row's factory gets list items")
+}
+
+fn choice_text(item: &gtk4::ListItem) -> glib::GString {
+    item.item()
+        .and_downcast::<gtk4::StringObject>()
+        .map(|choice| choice.string())
+        .unwrap_or_default()
+}
+
+/// The tick keeps its space when hidden, so the list doesn't shift.
+fn show_tick(item: &gtk4::ListItem, selected: u32) {
+    if let Some(tick) = item.child().and_then(|row| row.last_child()) {
+        tick.set_opacity(if item.position() == selected {
+            1.0
+        } else {
+            0.0
+        });
     }
 }
 

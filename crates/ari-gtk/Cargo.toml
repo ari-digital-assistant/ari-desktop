@@ -17,7 +17,7 @@ gtk4 = { version = "0.11", features = ["v4_22"] }
 libadwaita = { version = "0.9", features = ["v1_9"] }
 # The Background portal, for starting at login inside Flatpak, and the
 # Location portal, for where this computer is.
-ashpd = { version = "0.14", default-features = false, features = ["tokio", "background", "global_shortcuts", "location"] }
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "background", "global_shortcuts", "location", "open_uri"] }
 # ashpd's D-Bus connection runs on Tokio; see `main`. Its channel carries the
 # engine's callbacks to the main loop.
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
