@@ -30,6 +30,7 @@ mod fields;
 mod hyprland;
 mod i18n;
 mod links;
+mod location;
 mod markdown;
 mod mic;
 mod mpris;

@@ -35,6 +35,7 @@ use tokio::sync::oneshot;
 use tracing::{debug, info, warn};
 
 use crate::calendar::Dav;
+use crate::location::Location;
 use crate::mic::Mic;
 use crate::presence::Presence;
 use crate::providers::{Clock, Locale, SkillLog};
@@ -56,6 +57,7 @@ fn host_capabilities() -> HostCapabilities {
         .with(Capability::Tts)
         .with(Capability::Calendar)
         .with(Capability::Tasks)
+        .with(Capability::Location)
 }
 
 /// Where the main loop sends the answer to a call the session waits on.
@@ -204,6 +206,7 @@ impl Engine {
             setting_writer: settings.clone(),
             tasks: calendar.clone(),
             calendar: calendar.clone(),
+            location: Arc::new(Location::new(setup.tokio.clone())),
             ..Providers::default()
         }));
         // On a thread of its own: the lists are read again while a skill

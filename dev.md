@@ -114,7 +114,7 @@ Every task here changes ari-android too, with its own CHANGELOG entry.
 Keith's check: "remind me to call the dentist tomorrow at 10" lands in his CalDAV calendar, and "what's the weather" uses where he is.
 
 - [x] Calendar and tasks over CalDAV, with the account set up in Preferences. Task lists pushed in as the `tasks.lists` vocabulary.
-- [ ] Location through the Location portal.
+- [x] Location through the Location portal.
 - [ ] Directions on OpenStreetMap search near where the user is: without a location, "the airport" found one in Finland.
 - [ ] Skill sign-in (`ari::authorize`): open the browser and take the redirect back.
 - [ ] Media services from the MPRIS players on the system.

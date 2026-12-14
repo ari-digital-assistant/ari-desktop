@@ -114,3 +114,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   app password, and skills add reminders, tasks and events to its calendars and task
   lists. Ari knows the task lists by name, so you can say which one. The password is kept
   in your keyring.
+- Skills can ask where this computer is, through the Location portal, to the nearest
+  neighbourhood: "what's the weather" answers for where you are. Location services must be
+  on (on GNOME, Settings, Privacy, Location).
