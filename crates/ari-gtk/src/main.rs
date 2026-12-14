@@ -41,6 +41,7 @@ mod providers;
 mod recordings;
 mod remembered;
 mod shortcut;
+mod signin;
 mod skill_settings;
 mod skills;
 mod sleep;
@@ -80,6 +81,10 @@ struct Args {
     /// key on a desktop whose shortcut settings Ari can't reach.
     #[arg(long, conflicts_with = "background")]
     listen: bool,
+    /// A skill's sign-in coming back from the browser, which launches Ari
+    /// with it.
+    #[arg(value_name = "URI")]
+    uri: Option<String>,
 }
 
 fn main() -> glib::ExitCode {
@@ -153,22 +158,33 @@ fn main() -> glib::ExitCode {
         }
     ));
 
-    app.connect_command_line(|app, command_line| {
-        let args = match Args::try_parse_from(command_line.arguments()) {
-            Ok(args) => args,
-            // The launching process already reported this on its terminal.
-            Err(error) => {
-                warn!(%error, "ignoring a launch whose arguments don't parse");
-                return glib::ExitCode::FAILURE;
+    app.connect_command_line(glib::clone!(
+        #[strong]
+        ari,
+        move |app, command_line| {
+            let args = match Args::try_parse_from(command_line.arguments()) {
+                Ok(args) => args,
+                // The launching process already reported this on its terminal.
+                Err(error) => {
+                    warn!(%error, "ignoring a launch whose arguments don't parse");
+                    return glib::ExitCode::FAILURE;
+                }
+            };
+            if let Some(uri) = &args.uri {
+                let known = ari.get().is_some_and(|ari| ari.engine.sign_in.deliver(uri));
+                if !known {
+                    warn!("ignoring a launch with a link that isn't a sign-in");
+                }
+                return glib::ExitCode::SUCCESS;
             }
-        };
-        if args.listen {
-            app.activate_action("listen", None);
-        } else if !args.background {
-            app.activate();
+            if args.listen {
+                app.activate_action("listen", None);
+            } else if !args.background {
+                app.activate();
+            }
+            glib::ExitCode::SUCCESS
         }
-        glib::ExitCode::SUCCESS
-    });
+    ));
 
     app.connect_activate(move |app| {
         if let Some(ari) = ari.get() {

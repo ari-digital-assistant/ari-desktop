@@ -753,6 +753,11 @@ impl SkillsPage {
                             dialog.add_toast(adw::Toast::new(&saving_failed(&error)));
                         }
                     )),
+                    said: Box::new(glib::clone!(
+                        #[weak]
+                        dialog,
+                        move |message| dialog.add_toast(adw::Toast::new(&message))
+                    )),
                     saved: Box::new(glib::clone!(
                         #[weak]
                         page,

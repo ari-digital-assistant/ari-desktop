@@ -121,9 +121,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   neighbourhood: "what's the weather" answers for where you are. Location services must be
   on (on GNOME, Settings, Privacy, Location).
 - Directions follow the Navigation skill's Navigation style. Turn-by-turn opens the
-  route planner of the map chosen on the Navigation skill's page; on OpenStreetMap it starts from where
-  you are and looks for the destination near you first, so "directions to the airport"
-  routes you to your nearest one. Ari tells OpenStreetMap your position to about 100
+  route planner of the map chosen on the Navigation skill's page; on OpenStreetMap it
+  starts from where you are and looks for the destination near you first, so "directions
+  to the airport" routes you to your nearest one. Ari tells OpenStreetMap your position to about 100
   metres, and without location services the planner opens with only the destination.
   "Open in my default maps app" shows the place in the app that opens `geo:` links (on
   KDE, Default Applications, Map), or on the chosen map in the browser if there's none.
+- Skills sign in through the browser (`ari::authorize`), from buttons such as Home
+  Assistant's Sign in: Ari opens the service's sign-in page, says it's waiting, with
+  Cancel, and takes the sign-in back when heyari.dev's callback page hands it to Ari's
+  `dev.heyari.ari` link type, which Ari's launcher entry claims.

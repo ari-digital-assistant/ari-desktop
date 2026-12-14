@@ -2,9 +2,10 @@
 Type=Application
 Name=Ari
 Comment=Open-source digital assistant
-Exec=ari-gtk
+Exec=ari-gtk %u
 Icon=dev.heyari.Ari
 Terminal=false
 Categories=Utility;
 Keywords=assistant;voice;timer;alarm;
 StartupNotify=true
+MimeType=x-scheme-handler/dev.heyari.ari;

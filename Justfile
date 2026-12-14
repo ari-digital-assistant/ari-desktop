@@ -29,6 +29,8 @@ install-dev: build locales voice
     glib-compile-schemas "$data/glib-2.0/schemas"
     mkdir -p "$data/applications"
     sed "s|^Exec=ari-gtk|Exec=\"$PWD/target/debug/ari-gtk\"|" packaging/desktop/{{app_id}}.desktop > "$data/applications/{{app_id}}.desktop"
+    # So the browser can hand skills' sign-ins back to Ari.
+    if command -v update-desktop-database >/dev/null; then update-desktop-database "$data/applications"; fi
     echo "Installed. Ari opens from the launcher and runs target/debug/ari-gtk."
 
 # Take out what `just install-dev` installed, and the autostart entry Ari
@@ -45,6 +47,7 @@ uninstall-dev:
         "$config/autostart/{{app_id}}.desktop"
     just _icon-cache "$data/icons/hicolor"
     glib-compile-schemas "$data/glib-2.0/schemas"
+    if command -v update-desktop-database >/dev/null; then update-desktop-database "$data/applications"; fi
     echo "Uninstalled. Lines Ari added to a Hyprland config stay; they sit between '>>> Ari' and '<<< Ari'."
 
 # GTK trusts an icon cache over the files beside it, and adding an icon in a

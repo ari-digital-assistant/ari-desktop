@@ -2,6 +2,7 @@
 //! assistant's: text, secrets, choices, and a calendar or task list on the
 //! calendar account. Those needing sign-in come later in stage 8 of dev.md.
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use ari_runtime::settings::SettingField;
@@ -14,10 +15,12 @@ use libadwaita::prelude::*;
 use crate::ari::Ari;
 
 /// What a row does once its value is kept: show what went wrong, or redraw
-/// the fields, since a choice can show or hide another.
+/// the fields, since a choice can show or hide another. `said` shows what
+/// a skill's settings action answered.
 pub struct Changed {
     pub failed: Box<dyn Fn(String)>,
     pub saved: Box<dyn Fn()>,
+    pub said: Box<dyn Fn(String)>,
 }
 
 /// The rows for `fields` of skill `skill`, leaving out any whose `show_when`
@@ -31,7 +34,7 @@ pub fn rows(
     fields
         .iter()
         .filter(|field| shown(field, fields))
-        .map(|field| row(ari, skill, field, changed.clone()))
+        .map(|field| row(ari, skill, field, fields, changed.clone()))
         .collect()
 }
 
@@ -46,9 +49,16 @@ fn shown(field: &SettingField, fields: &[SettingField]) -> bool {
     value.is_some_and(|v| field.show_when_equals.contains(&v))
 }
 
-fn row(ari: &Rc<Ari>, skill: &str, field: &SettingField, changed: Rc<Changed>) -> gtk4::Widget {
+fn row(
+    ari: &Rc<Ari>,
+    skill: &str,
+    field: &SettingField,
+    fields: &[SettingField],
+    changed: Rc<Changed>,
+) -> gtk4::Widget {
     let keep = {
         let (ari, skill, key) = (ari.clone(), skill.to_string(), field.key.clone());
+        let changed = changed.clone();
         let secret = field.field_type == "secret";
         move |value: String| {
             let (ari, skill, key, changed) =
@@ -121,6 +131,55 @@ fn row(ari: &Rc<Ari>, skill: &str, field: &SettingField, changed: Rc<Changed>) -
                 }
             });
             combo.upcast()
+        }
+        "action" => {
+            let button = adw::ButtonRow::builder().title(&field.label).build();
+            // The skill reads its other settings during the action, such as
+            // the server address it signs in to. Saved secrets arrive as
+            // bullets, which the engine swaps for the real ones.
+            let values: HashMap<String, String> = fields
+                .iter()
+                .filter_map(|f| {
+                    let value = f
+                        .current_value
+                        .clone()
+                        .or_else(|| f.default_value.clone())?;
+                    Some((f.key.clone(), value))
+                })
+                .collect();
+            let (ari, skill, action) = (ari.clone(), skill.to_string(), field.key.clone());
+            let failed = gettext("That didn't work. Try again.");
+            button.connect_activated(move |button| {
+                button.set_sensitive(false);
+                let (ari, skill, action, values, changed, failed) = (
+                    ari.clone(),
+                    skill.clone(),
+                    action.clone(),
+                    values.clone(),
+                    changed.clone(),
+                    failed.clone(),
+                );
+                let button = button.downgrade();
+                glib::spawn_future_local(async move {
+                    let result = ari.engine.settings_action(&skill, &action, values).await;
+                    if let Some(button) = button.upgrade() {
+                        button.set_sensitive(true);
+                    }
+                    match result {
+                        Ok(result) if result.ok => {
+                            if let Some(message) = result.message {
+                                (changed.said)(message);
+                            }
+                            if result.refresh {
+                                (changed.saved)();
+                            }
+                        }
+                        Ok(result) => (changed.said)(result.error.unwrap_or(failed)),
+                        Err(_) => (changed.said)(failed),
+                    }
+                });
+            });
+            with_help(button.upcast(), field)
         }
         kind @ ("device_calendar" | "device_task_list") => {
             let dav = &ari.engine.calendar;

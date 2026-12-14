@@ -4,10 +4,12 @@
 //! each call to the main loop as an [`Event`], and waits for the answer to
 //! those that return one.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 
+use ari_core::SettingsQueryResult;
 use ari_devices::Network;
 use ari_engine::ConversationLength;
 use ari_runtime::assistants::AssistantRegistry;
@@ -39,6 +41,7 @@ use crate::location::Location;
 use crate::mic::Mic;
 use crate::presence::Presence;
 use crate::providers::{Clock, Locale, SkillLog};
+use crate::signin::SignIn;
 use crate::skill_settings::SkillSettings;
 use crate::speech_models;
 
@@ -57,6 +60,7 @@ fn host_capabilities() -> HostCapabilities {
         .with(Capability::Tts)
         .with(Capability::Calendar)
         .with(Capability::Tasks)
+        .with(Capability::Authorize)
         .with(Capability::Location)
 }
 
@@ -177,6 +181,8 @@ pub struct Engine {
     pub calendar: Arc<Dav>,
     /// Where the user is, for skills and for searching a map near them.
     pub location: Arc<Location>,
+    /// Skills' sign-in, which a launch of Ari with the redirect finishes.
+    pub sign_in: Arc<SignIn>,
     locale: Arc<Locale>,
     skill_dir: PathBuf,
     options: LoadOptions,
@@ -201,6 +207,7 @@ impl Engine {
         let locale = Arc::new(Locale::new(setup.language));
         let calendar = Dav::new();
         let location = Arc::new(Location::new(setup.tokio.clone()));
+        let sign_in = SignIn::new();
         let runtime = Arc::new(Runtime::new(Providers {
             log_sink: Arc::new(SkillLog),
             local_clock: Arc::new(Clock),
@@ -210,6 +217,7 @@ impl Engine {
             tasks: calendar.clone(),
             calendar: calendar.clone(),
             location: location.clone(),
+            authorize: sign_in.clone(),
             ..Providers::default()
         }));
         // On a thread of its own: the lists are read again while a skill
@@ -291,6 +299,7 @@ impl Engine {
             settings,
             calendar,
             location,
+            sign_in,
             locale,
             skill_dir,
             options,
@@ -307,6 +316,18 @@ impl Engine {
     ) -> gio::JoinHandle<T> {
         let runtime = self.runtime.clone();
         gio::spawn_blocking(move || call(&runtime))
+    }
+
+    /// Run `skill_id`'s settings action `action`, such as signing in, with
+    /// the values of its other settings. It can wait on the user for minutes.
+    pub fn settings_action(
+        &self,
+        skill_id: &str,
+        action: &str,
+        values: HashMap<String, String>,
+    ) -> gio::JoinHandle<SettingsQueryResult> {
+        let (skill_id, action) = (skill_id.to_string(), action.to_string());
+        self.off_main(move |runtime| runtime.settings_action(&skill_id, &action, values))
     }
 
     /// Load the installed skills and assistants into the engine again, after
