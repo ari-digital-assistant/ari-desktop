@@ -39,6 +39,7 @@ use tracing::{debug, info, warn};
 use crate::calendar::Dav;
 use crate::location::Location;
 use crate::mic::Mic;
+use crate::music::MusicApps;
 use crate::presence::Presence;
 use crate::providers::{Clock, Locale, SkillLog};
 use crate::signin::SignIn;
@@ -62,6 +63,7 @@ fn host_capabilities() -> HostCapabilities {
         .with(Capability::Tasks)
         .with(Capability::Authorize)
         .with(Capability::Location)
+        .with(Capability::MediaServices)
 }
 
 /// Where the main loop sends the answer to a call the session waits on.
@@ -218,6 +220,7 @@ impl Engine {
             calendar: calendar.clone(),
             location: location.clone(),
             authorize: sign_in.clone(),
+            media_services: Arc::new(MusicApps::new(setup.tokio.clone())),
             ..Providers::default()
         }));
         // On a thread of its own: the lists are read again while a skill

@@ -135,3 +135,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   skill, such as Home Assistant's conversation agents, with Retry when it can't get them,
   and a row under a field the skill can check, such as Home Assistant's token, saying
   whether it works.
+- The Music skill can be installed. Ari looks for Spotify's app, however it was installed,
+  and "play … on Spotify" plays the song there once the skill has your Spotify Client ID
+  and you've signed in, in its settings. The other services it knows have no Linux app.

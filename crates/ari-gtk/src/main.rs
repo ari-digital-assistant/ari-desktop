@@ -34,6 +34,7 @@ mod location;
 mod markdown;
 mod mic;
 mod mpris;
+mod music;
 mod pairing;
 mod preferences;
 mod presence;
