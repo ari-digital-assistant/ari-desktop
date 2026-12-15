@@ -21,6 +21,7 @@ mod calendar;
 mod calendar_page;
 mod cards;
 mod chat;
+mod cider;
 mod conversation;
 mod devices;
 mod downloads;

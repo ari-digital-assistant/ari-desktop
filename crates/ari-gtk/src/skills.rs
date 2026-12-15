@@ -14,10 +14,11 @@ use libadwaita::prelude::*;
 use tracing::warn;
 
 use crate::ari::Ari;
+use crate::cider::{self, Cider};
 use crate::fields::{self, Changed};
 use crate::links::MAPS;
 use crate::providers::language_name;
-use crate::{calendar_page, markdown, preferences};
+use crate::{calendar_page, markdown, music, preferences};
 
 /// One row of either list.
 #[derive(Debug, Clone)]
@@ -638,6 +639,30 @@ impl SkillsPage {
             group.add(&map);
             any = true;
         }
+        if uses("media_services") {
+            // Shown once the portal says Cider is installed.
+            let key = cider_key_row(&self.ari, dialog);
+            key.set_visible(false);
+            group.add(&key);
+            group.set_visible(any);
+            let about = gettext(
+                "Apple Music plays through Cider. In Cider, make an access key under Settings, Connectivity, Manage External Application Access to Cider, and paste it here.",
+            );
+            glib::spawn_future_local(glib::clone!(
+                #[weak]
+                group,
+                #[weak]
+                key,
+                async move {
+                    if music::has_cider().await {
+                        group.set_description(Some(&about));
+                        group.set_visible(true);
+                        key.set_visible(true);
+                    }
+                }
+            ));
+            any = true;
+        }
         any.then_some(group)
     }
 
@@ -870,6 +895,60 @@ fn fact_rows(skill: &Skill) -> Vec<adw::ActionRow> {
         rows.push(row);
     }
     rows
+}
+
+/// Cider's access key, for Apple Music. Checked with Cider when it's
+/// applied, and kept in the keyring.
+fn cider_key_row(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PasswordEntryRow {
+    let row = adw::PasswordEntryRow::builder()
+        .title(gettext("Cider Access Key"))
+        .show_apply_button(true)
+        .build();
+    let (skill, key) = cider::KEY;
+    let saved = ari.engine.settings.get(skill, key);
+    calendar_page::show_saved(&row, saved.is_some_and(|key| !key.is_empty()));
+    row.connect_apply(glib::clone!(
+        #[weak]
+        ari,
+        #[weak]
+        dialog,
+        move |row| apply_cider_key(&ari, &dialog, row)
+    ));
+    row
+}
+
+/// Keep the key typed in `row`, then say whether Cider takes it.
+fn apply_cider_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog, row: &adw::PasswordEntryRow) {
+    let typed = row.text().trim().to_string();
+    if typed == calendar_page::SAVED {
+        return;
+    }
+    let (ari, dialog) = (ari.clone(), dialog.clone());
+    glib::spawn_future_local(async move {
+        let (skill, key) = cider::KEY;
+        if let Err(error) = ari.engine.settings.set(skill, key, &typed, true).await {
+            dialog.add_toast(adw::Toast::new(&saving_failed(&error)));
+            return;
+        }
+        if typed.is_empty() {
+            return;
+        }
+        let checked = gio::spawn_blocking(move || Cider::new(Some(typed))?.check())
+            .await
+            .unwrap_or_else(|_| Err(cider::Error::Failed("the check panicked".to_string())));
+        let said = match checked {
+            Ok(()) => gettext("Cider took the key."),
+            Err(cider::Error::Refused) => gettext("Cider turned that key down."),
+            Err(cider::Error::NotRunning) => {
+                gettext("Key saved. Open Cider to check that it works.")
+            }
+            Err(error) => {
+                warn!(?error, "Cider didn't answer the key's check as expected");
+                gettext("Key saved, but Cider didn't answer as expected.")
+            }
+        };
+        dialog.add_toast(adw::Toast::new(&said));
+    });
 }
 
 pub fn saving_failed(error: &str) -> String {

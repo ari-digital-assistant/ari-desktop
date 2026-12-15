@@ -137,4 +137,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whether it works.
 - The Music skill can be installed. Ari looks for Spotify's app, however it was installed,
   and "play … on Spotify" plays the song there once the skill has your Spotify Client ID
-  and you've signed in, in its settings. The other services it knows have no Linux app.
+  and you've signed in, in its settings.
+- Apple Music plays through Cider, the Apple Music app for Linux. With Cider installed, the
+  Music skill's page takes Cider's access key, and "play … on Apple Music" asks Cider to find
+  the song and play it, starting Cider first if it isn't running. Apple makes no Linux app,
+  and Tidal, Deezer and Amazon Music don't either.

@@ -19,7 +19,7 @@ use crate::calendar::PASSWORD_KEY;
 use crate::skills::saving_failed;
 
 /// Shown in place of a saved password, which is never handed out.
-const SAVED: &str = "••••••••";
+pub const SAVED: &str = "••••••••";
 
 /// The page's rows that change, and the rows of what's on the server, to
 /// take out when it's shown again.
@@ -62,17 +62,7 @@ pub fn page(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesP
         removal: adw::PreferencesGroup::new(),
         shown: Rc::default(),
     };
-    if saved_password(ari).is_some() {
-        form.password.set_text(SAVED);
-    }
-    // Typing or pasting into the dots replaces them.
-    form.password.connect_changed(|entry| {
-        let text = entry.text();
-        if text != SAVED && text.contains(SAVED) {
-            entry.set_text(&text.replace(SAVED, ""));
-            entry.set_position(-1);
-        }
-    });
+    show_saved(&form.password, saved_password(ari).is_some());
     let connect = adw::ButtonRow::builder().title(gettext("Connect")).build();
     // Added to the row's own classes: setting them would drop those.
     connect.add_css_class("suggested-action");
@@ -161,6 +151,21 @@ pub fn page(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesP
         }
     ));
     page
+}
+
+/// Show the dots in `row` when there's a `saved` secret behind it. Typing
+/// or pasting into the dots replaces them.
+pub fn show_saved(row: &adw::PasswordEntryRow, saved: bool) {
+    if saved {
+        row.set_text(SAVED);
+    }
+    row.connect_changed(|entry| {
+        let text = entry.text();
+        if text != SAVED && text.contains(SAVED) {
+            entry.set_text(&text.replace(SAVED, ""));
+            entry.set_position(-1);
+        }
+    });
 }
 
 fn saved_password(ari: &Ari) -> Option<String> {

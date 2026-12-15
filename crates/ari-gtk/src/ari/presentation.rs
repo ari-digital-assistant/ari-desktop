@@ -2,6 +2,7 @@
 //! notifications, Ari's own alarms, and what a card's buttons do.
 
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use ari_core::envelope::{
@@ -23,6 +24,7 @@ use super::Ari;
 use crate::alarms::{self, Alarm};
 use crate::alerts::{self, Sounding};
 use crate::cards::{self, Look, now_ms};
+use crate::cider::{self, Cider};
 use crate::conversation::Attachment;
 use crate::links::{SEARCH_ENGINES, directions, geo, link, place, wants_position};
 use crate::mpris::{self, Command, Outcome};
@@ -36,6 +38,9 @@ const ALARM_RINGS_MS: i64 = 5 * 60_000;
 
 /// The skill that sets alarms, whose they are on the phone.
 const ALARM_SKILL: &str = "dev.heyari.alarm";
+
+/// How long Cider gets to start and sign in before a song is asked of it.
+const CIDER_STARTS: Duration = Duration::from_secs(30);
 
 /// What running an envelope came to.
 pub(super) struct Ran {
@@ -222,8 +227,11 @@ impl Ari {
 
     async fn media(&self, media: &MediaAction) -> String {
         if media.action == "play" {
-            return match media.query {
+            return match &media.query {
                 None => gettext("What would you like me to play?"),
+                Some(query) if media.service.as_deref() == Some("apple_music") => {
+                    self.play_on_apple_music(query.clone()).await
+                }
                 Some(_) => gettext("I can't play music by name on this computer."),
             };
         }
@@ -247,6 +255,63 @@ impl Ari {
             Outcome::Failed(error) => {
                 warn!(error, "the media player didn't answer");
                 gettext("The media player didn't answer.")
+            }
+        }
+    }
+
+    /// Find `query` on Apple Music and play it in Cider, starting Cider
+    /// first when it isn't running. What to say.
+    async fn play_on_apple_music(&self, query: String) -> String {
+        let (skill, key) = cider::KEY;
+        let key = self
+            .engine
+            .settings
+            .get(skill, key)
+            .filter(|key| !key.is_empty());
+        let has_key = key.is_some();
+        let cider = match Cider::new(key) {
+            Ok(cider) => Arc::new(cider),
+            Err(error) => {
+                warn!(?error, "couldn't make a client for Cider");
+                return gettext("Cider couldn't play that.");
+            }
+        };
+        let checking = cider.clone();
+        let running = gio::spawn_blocking(move || checking.check()).await;
+        let wait = if let Ok(Err(cider::Error::NotRunning)) = running {
+            let parent = self.window().map(|window| window.gtk().clone());
+            if let Err(error) = gtk4::UriLauncher::new("cider://")
+                .launch_future(parent.as_ref())
+                .await
+            {
+                warn!(%error, "couldn't start Cider");
+                return gettext("I couldn't start Cider.");
+            }
+            CIDER_STARTS
+        } else {
+            Duration::ZERO
+        };
+        let played = gio::spawn_blocking(move || cider.play(&query, wait))
+            .await
+            .unwrap_or_else(|_| Err(cider::Error::Failed("the search panicked".to_string())));
+        match played {
+            // Translators: a song now playing, by name and singer.
+            Ok(song) => gettext("Playing {title} by {artist} on Apple Music.")
+                .replace("{title}", &song.title)
+                .replace("{artist}", &song.artist),
+            Err(cider::Error::NotRunning) => {
+                gettext("Cider didn't answer. Check that its API is on in Cider's settings.")
+            }
+            Err(cider::Error::Refused) if has_key => gettext(
+                "Cider turned down Ari's access key. Make a new one in Cider and add it on the Music skill's page.",
+            ),
+            Err(cider::Error::Refused) => gettext(
+                "Cider wants an access key. Make one in Cider and add it on the Music skill's page.",
+            ),
+            Err(cider::Error::NotFound) => gettext("I couldn't find that on Apple Music."),
+            Err(cider::Error::Failed(error)) => {
+                warn!(error, "Cider couldn't play a song");
+                gettext("Cider couldn't play that.")
             }
         }
     }
