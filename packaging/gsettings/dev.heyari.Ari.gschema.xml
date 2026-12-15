@@ -163,5 +163,10 @@
       <summary>Calendar username</summary>
       <description>Your username on the calendar server.</description>
     </key>
+    <key name="music-services" type="a{sb}">
+      <default>{}</default>
+      <summary>Music services</summary>
+      <description>The music services switched on or off on the Music skill's page, by id. One not here is on when its app is installed. One switched on without an app opens in the browser.</description>
+    </key>
   </schema>
 </schemalist>

@@ -159,6 +159,7 @@ impl Ari {
             language: providers::language(&settings.string("language")),
             conversation_memory: settings.boolean("conversation-memory"),
             conversation_length: conversation_length(&settings.string("conversation-length")),
+            music_services: settings.get("music-services"),
             tokio,
         })?;
         engine

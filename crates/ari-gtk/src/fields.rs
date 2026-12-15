@@ -32,6 +32,20 @@ pub fn rows(
     fields: &[SettingField],
     changed: Rc<Changed>,
 ) -> Vec<gtk4::Widget> {
+    placed_rows(ari, skill, fields, changed)
+        .into_iter()
+        .map(|(_, row)| row)
+        .collect()
+}
+
+/// [`rows`], each with the music service its field belongs to, if any, for
+/// a page that shows those with the service.
+pub fn placed_rows(
+    ari: &Rc<Ari>,
+    skill: &str,
+    fields: &[SettingField],
+    changed: Rc<Changed>,
+) -> Vec<(Option<String>, gtk4::Widget)> {
     fields
         .iter()
         .filter(|field| shown(field, fields))
@@ -44,7 +58,8 @@ pub fn rows(
             {
                 rows.push(verdict(ari, skill, field, values));
             }
-            rows
+            rows.into_iter()
+                .map(|row| (field.media_service.clone(), row))
         })
         .collect()
 }
@@ -220,7 +235,13 @@ fn row(
                 .use_markup(false)
                 .build();
             whole_labels(&combo);
-            match dependencies(field, fields) {
+            // One that depends on nothing is asked for at once.
+            let values = if field.depends_on.is_empty() {
+                Some(HashMap::new())
+            } else {
+                dependencies(field, fields)
+            };
+            match values {
                 Some(values) => choices(ari, skill, field, values, &combo, keep, changed),
                 None => {
                     combo.set_subtitle(&gettext("Enter the fields above first."));
@@ -506,6 +527,7 @@ mod tests {
             options: Vec::new(),
             show_when_key: None,
             show_when_equals: Vec::new(),
+            media_service: None,
             depends_on: Vec::new(),
             validate: false,
             help_text: None,

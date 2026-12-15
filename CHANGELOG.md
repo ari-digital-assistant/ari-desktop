@@ -142,3 +142,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Music skill's page takes Cider's access key, and "play … on Apple Music" asks Cider to find
   the song and play it, starting Cider first if it isn't running. Apple makes no Linux app,
   and Tidal, Deezer and Amazon Music don't either.
+- A switch for each music service on the Music skill's page. Those with an app here start
+  switched on. One switched on without an app, such as Tidal, opens in the browser, and the
+  default service list says which play in an app and which on the web. Spotify's settings
+  and Cider's key show while their service is on.

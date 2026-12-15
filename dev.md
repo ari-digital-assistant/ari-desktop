@@ -121,6 +121,7 @@ Keith's check: "remind me to call the dentist tomorrow at 10" lands in his CalDA
 - [x] Skill sign-in (`ari::authorize`): open the browser and take the redirect back. heyari.dev's callback page hands a computer's sign-in to the `dev.heyari.ari` link type Ari claims. Settings `action` fields (Sign in buttons) drawn too.
 - [x] Media services from the installed apps, not MPRIS, which lists only players that are running. Of the Music skill's services only Spotify has a Linux app; the OpenURI portal says whether something claims its `spotify:` links, however it was installed.
 - [x] Apple Music through Cider (`cider.rs`): Apple makes no Linux app, so the frontend plays it itself. The portal says whether Cider claims `cider:` links; Cider's local API (port 10767, `apptoken` header) searches the account's storefront and plays the top song. The access key sits on the Music skill's page, kept in the keyring.
+- [/] Music services switched on and off on the Music skill's page (GSettings `music-services`). Those switched on without an app are reported as `web_services`; the skill (0.3.0) fills the default service list from `media_service_details` and opens web ones in the browser.
 - [x] Grant `calendar`, `tasks`, `location`, `authorize` and `media_services` as each lands, and draw the settings fields they bring: action, dynamic_select, validate, device_calendar and device_task_list.
 
 ## Stage 9: On-device assistant

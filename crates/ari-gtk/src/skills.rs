@@ -62,6 +62,9 @@ pub struct SkillsPage {
     generation: RefCell<u64>,
     /// The skill to open once the registry's list is in.
     opening: RefCell<Option<String>>,
+    /// Where the open skill's music services are switched, whose own
+    /// settings show under their switch.
+    music: RefCell<Option<MusicSlots>>,
 }
 
 impl SkillsPage {
@@ -131,6 +134,7 @@ impl SkillsPage {
             toasts: toasts.clone(),
             generation: RefCell::new(0),
             opening: RefCell::default(),
+            music: RefCell::default(),
         });
         toggles.connect_active_name_notify(glib::clone!(
             #[weak]
@@ -640,30 +644,170 @@ impl SkillsPage {
             any = true;
         }
         if uses("media_services") {
-            // Shown once the portal says Cider is installed.
-            let key = cider_key_row(&self.ari, dialog);
-            key.set_visible(false);
-            group.add(&key);
-            group.set_visible(any);
-            let about = gettext(
-                "Apple Music plays through Cider. In Cider, make an access key under Settings, Connectivity, Manage External Application Access to Cider, and paste it here.",
-            );
-            glib::spawn_future_local(glib::clone!(
-                #[weak]
-                group,
-                #[weak]
-                key,
-                async move {
-                    if music::has_cider().await {
-                        group.set_description(Some(&about));
-                        group.set_visible(true);
-                        key.set_visible(true);
-                    }
-                }
-            ));
+            self.music_rows(&group, &skill.id, dialog, settings, list);
             any = true;
         }
         any.then_some(group)
+    }
+
+    /// A switch for each music service in `group`, with Cider's access key
+    /// under Apple Music's while Cider is installed and Apple Music is on.
+    /// Turning one on or off draws the skill's settings again: the services
+    /// the default can be, and Spotify's fields, follow the switches.
+    fn music_rows(
+        self: &Rc<Self>,
+        group: &adw::PreferencesGroup,
+        id: &str,
+        dialog: &adw::PreferencesDialog,
+        settings: &adw::PreferencesGroup,
+        list: &gtk4::ListBox,
+    ) {
+        let about = gettext(
+            "Switch on the music services you use. One without an app on this computer opens in your browser.",
+        );
+        let with_cider = gettext(
+            "Switch on the music services you use. One without an app on this computer opens in your browser. Apple Music plays through Cider: in Cider, make an access key under Settings, Connectivity, Manage External Application Access to Cider, and paste it below.",
+        );
+        group.set_description(Some(&about));
+        // A list of its own, so a service's settings can go under its switch.
+        let services = gtk4::ListBox::builder()
+            .selection_mode(gtk4::SelectionMode::None)
+            .css_classes(["boxed-list"])
+            .build();
+        group.add(&services);
+        let key = cider_key_row(&self.ari, dialog);
+        key.set_visible(false);
+        let rows: Vec<(&'static str, adw::SwitchRow)> = music::SERVICES
+            .iter()
+            .map(|service| {
+                let row = adw::SwitchRow::builder()
+                    .title(service.name)
+                    // Until the portal says which apps are here.
+                    .sensitive(false)
+                    .build();
+                (service.id, row)
+            })
+            .collect();
+        for (service, row) in &rows {
+            services.append(row);
+            if *service == "apple_music" {
+                services.append(&key);
+            }
+        }
+        self.music.replace(Some(MusicSlots {
+            skill: id.to_string(),
+            list: services.downgrade(),
+            switches: rows
+                .iter()
+                .map(|(service, row)| (service.to_string(), row.downgrade()))
+                .collect(),
+            placed: Vec::new(),
+        }));
+        let place = MusicPlace {
+            id: id.to_string(),
+            dialog: dialog.downgrade(),
+            settings: settings.downgrade(),
+            list: list.downgrade(),
+            key: key.downgrade(),
+        };
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = page)]
+            self,
+            #[weak]
+            group,
+            async move {
+                let apps = music::apps_here().await;
+                let has_cider = apps.contains("apple_music");
+                if has_cider {
+                    group.set_description(Some(&with_cider));
+                }
+                for (service, row) in rows {
+                    let on = page.ari.engine.music.is_on(service, apps.contains(service));
+                    row.set_active(on);
+                    row.set_sensitive(true);
+                    page.connect_music_switch(service, &row, has_cider, place.clone());
+                }
+            }
+        ));
+    }
+
+    fn connect_music_switch(
+        self: &Rc<Self>,
+        service: &'static str,
+        row: &adw::SwitchRow,
+        has_cider: bool,
+        place: MusicPlace,
+    ) {
+        place.show_key(has_cider, service, row.is_active());
+        row.connect_active_notify(glib::clone!(
+            #[weak(rename_to = page)]
+            self,
+            move |row| {
+                page.choose_music(service, row.is_active());
+                place.show_key(has_cider, service, row.is_active());
+                place.redraw(&page);
+            }
+        ));
+    }
+
+    /// Take out the music services' settings placed under their switches,
+    /// before they're drawn again.
+    fn unplace_music(&self, skill: &str) {
+        let mut music = self.music.borrow_mut();
+        let Some(slots) = music.as_mut().filter(|slots| slots.skill == skill) else {
+            return;
+        };
+        let placed = std::mem::take(&mut slots.placed);
+        if let Some(list) = slots.list.upgrade() {
+            for (_, row) in placed {
+                list.remove(&row);
+            }
+        }
+    }
+
+    /// Put `row`, a setting of `service`, under that service's switch. The
+    /// row back when it has no place there.
+    fn place_music(
+        &self,
+        skill: &str,
+        service: Option<&str>,
+        row: gtk4::Widget,
+    ) -> Option<gtk4::Widget> {
+        let mut music = self.music.borrow_mut();
+        let Some(slots) = music.as_mut().filter(|slots| slots.skill == skill) else {
+            return Some(row);
+        };
+        let Some(service) = service else {
+            return Some(row);
+        };
+        let switch = slots
+            .switches
+            .get(service)
+            .and_then(|switch| switch.upgrade());
+        let (Some(list), Some(switch)) = (slots.list.upgrade(), switch) else {
+            return Some(row);
+        };
+        // After the switch and whatever of its own is under it already.
+        let after = slots
+            .placed
+            .iter()
+            .filter(|(of, _)| of == service)
+            .filter_map(|(_, placed)| placed.downcast_ref::<gtk4::ListBoxRow>())
+            .map(|placed| placed.index())
+            .fold(switch.index(), i32::max);
+        list.insert(&row, after + 1);
+        slots.placed.push((service.to_string(), row));
+        None
+    }
+
+    /// Keep `service` switched on or off, for this run and the next.
+    fn choose_music(&self, service: &str, on: bool) {
+        let mut chosen: HashMap<String, bool> = self.ari.settings.get("music-services");
+        chosen.insert(service.to_string(), on);
+        if let Err(error) = self.ari.settings.set("music-services", chosen.to_variant()) {
+            warn!(%error, service, "couldn't keep a music service switched");
+        }
+        self.ari.engine.music.choose(service, on);
     }
 
     /// The calendar account, opening Preferences' page for it in place.
@@ -768,7 +912,6 @@ impl SkillsPage {
                         return;
                     }
                 };
-                group.set_visible(!fields.is_empty());
                 list.remove_all();
                 let changed = Rc::new(Changed {
                     failed: Box::new(glib::clone!(
@@ -797,9 +940,15 @@ impl SkillsPage {
                         move || page.fill_settings(&group, &list, &id, &dialog, None)
                     )),
                 });
-                for row in fields::rows(&page.ari, &id, &fields, changed) {
-                    list.append(&row);
+                page.unplace_music(&id);
+                let mut shown = 0;
+                for (service, row) in fields::placed_rows(&page.ari, &id, &fields, changed) {
+                    if let Some(row) = page.place_music(&id, service.as_deref(), row) {
+                        list.append(&row);
+                        shown += 1;
+                    }
                 }
+                group.set_visible(shown > 0);
                 if let Some(then) = then {
                     then();
                 }
@@ -895,6 +1044,49 @@ fn fact_rows(skill: &Skill) -> Vec<adw::ActionRow> {
         rows.push(row);
     }
     rows
+}
+
+/// The music services' switches on the open skill's page, and the settings
+/// of theirs placed under them.
+struct MusicSlots {
+    skill: String,
+    list: glib::WeakRef<gtk4::ListBox>,
+    switches: HashMap<String, glib::WeakRef<adw::SwitchRow>>,
+    /// Each placed row, by the service it's under.
+    placed: Vec<(String, gtk4::Widget)>,
+}
+
+/// Where a music switch's change shows: the skill's settings, drawn again,
+/// and Cider's access key. Weak, as the switches live in the same dialog.
+#[derive(Clone)]
+struct MusicPlace {
+    id: String,
+    dialog: glib::WeakRef<adw::PreferencesDialog>,
+    settings: glib::WeakRef<adw::PreferencesGroup>,
+    list: glib::WeakRef<gtk4::ListBox>,
+    key: glib::WeakRef<adw::PasswordEntryRow>,
+}
+
+impl MusicPlace {
+    /// Show Cider's key while Apple Music, `service`, is on and Cider is
+    /// installed.
+    fn show_key(&self, has_cider: bool, service: &str, on: bool) {
+        if service == "apple_music"
+            && let Some(key) = self.key.upgrade()
+        {
+            key.set_visible(has_cider && on);
+        }
+    }
+
+    fn redraw(&self, page: &Rc<SkillsPage>) {
+        if let (Some(dialog), Some(settings), Some(list)) = (
+            self.dialog.upgrade(),
+            self.settings.upgrade(),
+            self.list.upgrade(),
+        ) {
+            page.fill_settings(&settings, &list, &self.id, &dialog, None);
+        }
+    }
 }
 
 /// Cider's access key, for Apple Music. Checked with Cider when it's

@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-15 10:38+0000\n"
+"POT-Creation-Date: 2026-12-15 11:27+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -36,11 +36,11 @@ msgstr "Addestrata su {}"
 msgid "For personal and non-commercial use"
 msgstr "Per uso personale e non commerciale"
 
-#: crates/ari-gtk/src/ari.rs:317
+#: crates/ari-gtk/src/ari.rs:318
 msgid "Skill Updates"
 msgstr "Aggiornamenti delle skill"
 
-#: crates/ari-gtk/src/ari.rs:320
+#: crates/ari-gtk/src/ari.rs:321
 #, rust-format
 msgid "{} skill can be updated."
 msgid_plural "{} skills can be updated."
@@ -274,19 +274,25 @@ msgstr "Riproduco {title} di {artist} su Apple Music."
 
 #: crates/ari-gtk/src/ari/presentation.rs:303
 msgid "Cider didn't answer. Check that its API is on in Cider's settings."
-msgstr "Cider non ha risposto. Controlla che la sua API sia attiva nelle impostazioni di Cider."
+msgstr ""
+"Cider non ha risposto. Controlla che la sua API sia attiva nelle "
+"impostazioni di Cider."
 
 #: crates/ari-gtk/src/ari/presentation.rs:306
 msgid ""
 "Cider turned down Ari's access key. Make a new one in Cider and add it on "
 "the Music skill's page."
-msgstr "Cider ha rifiutato la chiave di accesso di Ari. Creane una nuova in Cider e aggiungila nella pagina della skill Musica."
+msgstr ""
+"Cider ha rifiutato la chiave di accesso di Ari. Creane una nuova in Cider e "
+"aggiungila nella pagina della skill Musica."
 
 #: crates/ari-gtk/src/ari/presentation.rs:309
 msgid ""
 "Cider wants an access key. Make one in Cider and add it on the Music skill's "
 "page."
-msgstr "Cider chiede una chiave di accesso. Creane una in Cider e aggiungila nella pagina della skill Musica."
+msgstr ""
+"Cider chiede una chiave di accesso. Creane una in Cider e aggiungila nella "
+"pagina della skill Musica."
 
 #: crates/ari-gtk/src/ari/presentation.rs:311
 msgid "I couldn't find that on Apple Music."
@@ -382,11 +388,11 @@ msgstr "Ti ascolto. Oppure scrivi."
 msgid "Type to follow up."
 msgstr "Scrivi per continuare."
 
-#: crates/ari-gtk/src/calendar_page.rs:38 crates/ari-gtk/src/skills.rs:683
+#: crates/ari-gtk/src/calendar_page.rs:38 crates/ari-gtk/src/skills.rs:758
 msgid "Calendar & Tasks"
 msgstr "Calendario e attività"
 
-#: crates/ari-gtk/src/calendar_page.rs:42 crates/ari-gtk/src/skills.rs:678
+#: crates/ari-gtk/src/calendar_page.rs:42 crates/ari-gtk/src/skills.rs:753
 msgid "Calendar Account"
 msgstr "Account del calendario"
 
@@ -539,44 +545,44 @@ msgstr "Smetti di ascoltare"
 msgid "Talk to Ari"
 msgstr "Parla con Ari"
 
-#: crates/ari-gtk/src/engine.rs:690
+#: crates/ari-gtk/src/engine.rs:696
 msgid "One moment…"
 msgstr "Un momento…"
 
-#: crates/ari-gtk/src/engine.rs:691
+#: crates/ari-gtk/src/engine.rs:697
 msgid "Sorry, what was that?"
 msgstr "Scusa, cosa hai detto?"
 
-#: crates/ari-gtk/src/fields.rs:184 crates/ari-gtk/src/fields.rs:335
-#: crates/ari-gtk/src/fields.rs:370
+#: crates/ari-gtk/src/fields.rs:184 crates/ari-gtk/src/fields.rs:341
+#: crates/ari-gtk/src/fields.rs:376
 msgid "That didn't work. Try again."
 msgstr "Non ha funzionato. Riprova."
 
-#: crates/ari-gtk/src/fields.rs:226
+#: crates/ari-gtk/src/fields.rs:232
 msgid "Enter the fields above first."
 msgstr "Compila prima i campi qui sopra."
 
-#: crates/ari-gtk/src/fields.rs:241
+#: crates/ari-gtk/src/fields.rs:247
 msgid "Set up the calendar account below, under On This Computer."
 msgstr "Configura l'account del calendario qui sotto, in Su questo computer."
 
-#: crates/ari-gtk/src/fields.rs:243
+#: crates/ari-gtk/src/fields.rs:249
 msgid "None found on the calendar account."
 msgstr "Nessuno trovato sull'account del calendario."
 
-#: crates/ari-gtk/src/fields.rs:278
+#: crates/ari-gtk/src/fields.rs:284
 msgid "Ari for Linux can't set this up yet."
 msgstr "Ari per Linux non può ancora impostarlo."
 
-#: crates/ari-gtk/src/fields.rs:297 crates/ari-gtk/src/fields.rs:357
+#: crates/ari-gtk/src/fields.rs:303 crates/ari-gtk/src/fields.rs:363
 msgid "Checking…"
 msgstr "Verifica in corso…"
 
-#: crates/ari-gtk/src/fields.rs:314
+#: crates/ari-gtk/src/fields.rs:320
 msgid "No options found."
 msgstr "Nessuna opzione trovata."
 
-#: crates/ari-gtk/src/fields.rs:340
+#: crates/ari-gtk/src/fields.rs:346
 msgid "Retry"
 msgstr "Riprova"
 
@@ -1258,186 +1264,193 @@ msgstr ""
 "I percorsi si aprono su questa mappa, e così i luoghi quando nessuna app su "
 "questo computer li mostra."
 
-#: crates/ari-gtk/src/skills.rs:649
+#: crates/ari-gtk/src/skills.rs:662
 msgid ""
-"Apple Music plays through Cider. In Cider, make an access key under "
-"Settings, Connectivity, Manage External Application Access to Cider, and "
-"paste it here."
-msgstr "Apple Music si ascolta tramite Cider. In Cider, crea una chiave di accesso in Impostazioni, Connettività, Manage External Application Access to Cider, e incollala qui."
+"Switch on the music services you use. One without an app on this computer "
+"opens in your browser."
+msgstr "Attiva i servizi musicali che usi. Quelli senza un'app su questo computer si aprono nel browser."
 
-#: crates/ari-gtk/src/skills.rs:819
+#: crates/ari-gtk/src/skills.rs:665
+msgid ""
+"Switch on the music services you use. One without an app on this computer "
+"opens in your browser. Apple Music plays through Cider: in Cider, make an "
+"access key under Settings, Connectivity, Manage External Application Access "
+"to Cider, and paste it below."
+msgstr "Attiva i servizi musicali che usi. Quelli senza un'app su questo computer si aprono nel browser. Apple Music si ascolta tramite Cider: in Cider, crea una chiave di accesso in Impostazioni, Connettività, Manage External Application Access to Cider, e incollala qui sotto."
+
+#: crates/ari-gtk/src/skills.rs:894
 #, rust-format
 msgid "{username} on {server}"
 msgstr "{username} su {server}"
 
-#: crates/ari-gtk/src/skills.rs:823
+#: crates/ari-gtk/src/skills.rs:898
 msgid "Not set up"
 msgstr "Non configurato"
 
-#: crates/ari-gtk/src/skills.rs:858
+#: crates/ari-gtk/src/skills.rs:933
 msgid "Version"
 msgstr "Versione"
 
-#: crates/ari-gtk/src/skills.rs:859
+#: crates/ari-gtk/src/skills.rs:934
 msgid "Author"
 msgstr "Autore"
 
-#: crates/ari-gtk/src/skills.rs:860
+#: crates/ari-gtk/src/skills.rs:935
 msgid "Licence"
 msgstr "Licenza"
 
-#: crates/ari-gtk/src/skills.rs:877
+#: crates/ari-gtk/src/skills.rs:952
 msgid "Website"
 msgstr "Sito web"
 
-#: crates/ari-gtk/src/skills.rs:904
+#: crates/ari-gtk/src/skills.rs:1012
 msgid "Cider Access Key"
 msgstr "Chiave di accesso di Cider"
 
-#: crates/ari-gtk/src/skills.rs:940
+#: crates/ari-gtk/src/skills.rs:1048
 msgid "Cider took the key."
 msgstr "Cider ha accettato la chiave."
 
-#: crates/ari-gtk/src/skills.rs:941
+#: crates/ari-gtk/src/skills.rs:1049
 msgid "Cider turned that key down."
 msgstr "Cider ha rifiutato la chiave."
 
-#: crates/ari-gtk/src/skills.rs:943
+#: crates/ari-gtk/src/skills.rs:1051
 msgid "Key saved. Open Cider to check that it works."
 msgstr "Chiave salvata. Apri Cider per controllare che funzioni."
 
-#: crates/ari-gtk/src/skills.rs:947
+#: crates/ari-gtk/src/skills.rs:1055
 msgid "Key saved, but Cider didn't answer as expected."
 msgstr "Chiave salvata, ma Cider non ha risposto come previsto."
 
-#: crates/ari-gtk/src/skills.rs:955
+#: crates/ari-gtk/src/skills.rs:1063
 #, rust-format
 msgid "Couldn't save this: {}"
 msgstr "Impossibile salvare: {}"
 
-#: crates/ari-gtk/src/skills.rs:974
+#: crates/ari-gtk/src/skills.rs:1082
 #, rust-format
 msgid "Couldn't check for updates: {}"
 msgstr "Impossibile cercare aggiornamenti: {}"
 
-#: crates/ari-gtk/src/skills.rs:1049
+#: crates/ari-gtk/src/skills.rs:1157
 msgid "Couldn't reach the skill registry. Check your connection."
 msgstr ""
 "Impossibile raggiungere il registro delle skill. Controlla la connessione."
 
-#: crates/ari-gtk/src/skills.rs:1052
+#: crates/ari-gtk/src/skills.rs:1160
 msgid "The skill registry isn't available right now. Try again later."
 msgstr ""
 "Il registro delle skill non è disponibile al momento. Riprova più tardi."
 
-#: crates/ari-gtk/src/skills.rs:1054
+#: crates/ari-gtk/src/skills.rs:1162
 msgid "This skill is too large to install."
 msgstr "Questa skill è troppo grande per essere installata."
 
-#: crates/ari-gtk/src/skills.rs:1056
+#: crates/ari-gtk/src/skills.rs:1164
 msgid "This skill couldn't be verified, so it wasn't installed."
 msgstr ""
 "Non è stato possibile verificare questa skill, quindi non è stata installata."
 
-#: crates/ari-gtk/src/skills.rs:1059
+#: crates/ari-gtk/src/skills.rs:1167
 msgid "Couldn't read the skill registry. Try again."
 msgstr "Impossibile leggere il registro delle skill. Riprova."
 
-#: crates/ari-gtk/src/skills.rs:1061
+#: crates/ari-gtk/src/skills.rs:1169
 msgid "The registry no longer has that skill."
 msgstr "Il registro non ha più quella skill."
 
-#: crates/ari-gtk/src/skills.rs:1062
+#: crates/ari-gtk/src/skills.rs:1170
 msgid "That skill isn't installed."
 msgstr "Quella skill non è installata."
 
-#: crates/ari-gtk/src/skills.rs:1064
+#: crates/ari-gtk/src/skills.rs:1172
 msgid "Couldn't read the skill's description."
 msgstr "Impossibile leggere la descrizione della skill."
 
-#: crates/ari-gtk/src/skills.rs:1067
+#: crates/ari-gtk/src/skills.rs:1175
 msgid "Ari's signing key is damaged. Reinstall Ari."
 msgstr "La chiave di firma di Ari è danneggiata. Reinstalla Ari."
 
-#: crates/ari-gtk/src/skills.rs:1070
+#: crates/ari-gtk/src/skills.rs:1178
 #, rust-format
 msgid "Couldn't change the installed skills: {}"
 msgstr "Impossibile modificare le skill installate: {}"
 
-#: crates/ari-gtk/src/skills.rs:1078
+#: crates/ari-gtk/src/skills.rs:1186
 #, rust-format
 msgid "Not available in Ari for Linux. Needs {}."
 msgstr "Non disponibile in Ari per Linux. Richiede {}."
 
-#: crates/ari-gtk/src/skills.rs:1083
+#: crates/ari-gtk/src/skills.rs:1191
 msgid "the internet"
 msgstr "internet"
 
-#: crates/ari-gtk/src/skills.rs:1084
+#: crates/ari-gtk/src/skills.rs:1192
 msgid "your location"
 msgstr "la tua posizione"
 
-#: crates/ari-gtk/src/skills.rs:1085
+#: crates/ari-gtk/src/skills.rs:1193
 msgid "notifications"
 msgstr "le notifiche"
 
-#: crates/ari-gtk/src/skills.rs:1086
+#: crates/ari-gtk/src/skills.rs:1194
 msgid "opening apps"
 msgstr "l'apertura di app"
 
-#: crates/ari-gtk/src/skills.rs:1087
+#: crates/ari-gtk/src/skills.rs:1195
 msgid "the clipboard"
 msgstr "gli appunti"
 
-#: crates/ari-gtk/src/skills.rs:1088
+#: crates/ari-gtk/src/skills.rs:1196
 msgid "speaking aloud"
 msgstr "la lettura ad alta voce"
 
-#: crates/ari-gtk/src/skills.rs:1089
+#: crates/ari-gtk/src/skills.rs:1197
 msgid "storage"
 msgstr "lo spazio di archiviazione"
 
-#: crates/ari-gtk/src/skills.rs:1090
+#: crates/ari-gtk/src/skills.rs:1198
 msgid "your calendar"
 msgstr "il tuo calendario"
 
-#: crates/ari-gtk/src/skills.rs:1091
+#: crates/ari-gtk/src/skills.rs:1199
 msgid "your task lists"
 msgstr "i tuoi elenchi di attività"
 
-#: crates/ari-gtk/src/skills.rs:1092
+#: crates/ari-gtk/src/skills.rs:1200
 msgid "signing in to an account"
 msgstr "l'accesso a un account"
 
-#: crates/ari-gtk/src/skills.rs:1093
+#: crates/ari-gtk/src/skills.rs:1201
 msgid "media controls"
 msgstr "i controlli multimediali"
 
-#: crates/ari-gtk/src/skills.rs:1094
+#: crates/ari-gtk/src/skills.rs:1202
 msgid "music services"
 msgstr "i servizi musicali"
 
-#: crates/ari-gtk/src/skills.rs:1095
+#: crates/ari-gtk/src/skills.rs:1203
 msgid "alerts that ring"
 msgstr "gli avvisi sonori"
 
-#: crates/ari-gtk/src/skills.rs:1096
+#: crates/ari-gtk/src/skills.rs:1204
 msgid "alarms"
 msgstr "le sveglie"
 
-#: crates/ari-gtk/src/skills.rs:1097
+#: crates/ari-gtk/src/skills.rs:1205
 msgid "directions"
 msgstr "le indicazioni stradali"
 
-#: crates/ari-gtk/src/skills.rs:1098
+#: crates/ari-gtk/src/skills.rs:1206
 msgid "sending messages"
 msgstr "l'invio di messaggi"
 
-#: crates/ari-gtk/src/skills.rs:1099
+#: crates/ari-gtk/src/skills.rs:1207
 msgid "your contacts"
 msgstr "i tuoi contatti"
 
-#: crates/ari-gtk/src/skills.rs:1100
+#: crates/ari-gtk/src/skills.rs:1208
 msgid "replying to messages"
 msgstr "la risposta ai messaggi"
 
@@ -2064,3 +2077,14 @@ msgstr "Nome utente del calendario"
 #: packaging/gsettings/dev.heyari.Ari.gschema.xml:164
 msgid "Your username on the calendar server."
 msgstr "Il tuo nome utente sul server del calendario."
+
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:168
+msgid "Music services"
+msgstr "Servizi musicali"
+
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:169
+msgid ""
+"The music services switched on or off on the Music skill's page, by id. One "
+"not here is on when its app is installed. One switched on without an app "
+"opens in the browser."
+msgstr "I servizi musicali attivati o disattivati nella pagina della skill Musica, per id. Uno che non compare qui è attivo se la sua app è installata. Uno attivato senza app si apre nel browser."

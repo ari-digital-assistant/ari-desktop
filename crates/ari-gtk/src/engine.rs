@@ -168,6 +168,8 @@ pub struct Setup<'a> {
     pub language: String,
     pub conversation_memory: bool,
     pub conversation_length: ConversationLength,
+    /// The music services the user switched on or off.
+    pub music_services: HashMap<String, bool>,
     /// Runs the keyring's calls.
     pub tokio: Handle,
 }
@@ -185,6 +187,8 @@ pub struct Engine {
     pub location: Arc<Location>,
     /// Skills' sign-in, which a launch of Ari with the redirect finishes.
     pub sign_in: Arc<SignIn>,
+    /// The music services this computer plays, for skills.
+    pub music: Arc<MusicApps>,
     locale: Arc<Locale>,
     skill_dir: PathBuf,
     options: LoadOptions,
@@ -209,6 +213,7 @@ impl Engine {
         let locale = Arc::new(Locale::new(setup.language));
         let calendar = Dav::new();
         let location = Arc::new(Location::new(setup.tokio.clone()));
+        let music = Arc::new(MusicApps::new(setup.tokio.clone(), setup.music_services));
         let sign_in = SignIn::new();
         let runtime = Arc::new(Runtime::new(Providers {
             log_sink: Arc::new(SkillLog),
@@ -220,7 +225,7 @@ impl Engine {
             calendar: calendar.clone(),
             location: location.clone(),
             authorize: sign_in.clone(),
-            media_services: Arc::new(MusicApps::new(setup.tokio.clone())),
+            media_services: music.clone(),
             ..Providers::default()
         }));
         // On a thread of its own: the lists are read again while a skill
@@ -234,9 +239,14 @@ impl Engine {
                 }
             });
         });
+        // With the music services the engine has: a skill's settings leave
+        // out those for a service this computer can't play.
         let skills = Arc::new(SkillRegistry::open(
             skill_dir.clone(),
-            options.clone(),
+            LoadOptions {
+                media_services_provider: music.clone(),
+                ..options.clone()
+            },
             store.clone(),
         )?);
         let assistants = Arc::new(AssistantRegistry::new(
@@ -303,6 +313,7 @@ impl Engine {
             calendar,
             location,
             sign_in,
+            music,
             locale,
             skill_dir,
             options,
@@ -849,6 +860,7 @@ mod tests {
             language: "en".into(),
             conversation_memory: true,
             conversation_length: ConversationLength::Short,
+            music_services: HashMap::new(),
             tokio: tokio.handle().clone(),
         })
         .unwrap();
