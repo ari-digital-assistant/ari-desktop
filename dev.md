@@ -138,6 +138,14 @@ Keith's check: from a fresh install he reaches a spoken answer without opening P
 - [x] First-run pages: language, assistant, speech model download, microphone, shortcut, start at login, and the Hyprland offer.
 - [x] Empty states for each sidebar page.
 
+## Stage 10.1: Better suggestions and names
+
+Keith's check: an empty conversation suggests something worth asking from each skill, and the assistants show their proper names.
+
+- [ ] **(engine, skills)** A skill's manifest marks the example to suggest in an empty conversation, and the engine's `welcome` takes it over the first example without slots. Today the pick can be odd ("pause") or do something real ("run the good morning scene"), and with four chips at most, later skills such as Timer don't show.
+- [ ] Assistants show their proper names: ChatGPT is listed as "chatgpt" in Preferences and setup, the name in its manifest.
+- [ ] Desktop UI improvements (ask Keith).
+
 ## Stage 11: Packaging and release
 
 Keith's check: Ari installs from FriendlyHub and passes the checks of stages 1 to 10 inside the sandbox.
