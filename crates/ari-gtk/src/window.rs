@@ -95,6 +95,7 @@ impl Window {
                 move || ari.dictate()
             ),
             attachments,
+            ari.offers(),
         );
         let timers = TimersPage::new(ari);
         let remembered = RememberedPage::new(glib::clone!(
@@ -252,6 +253,18 @@ impl Window {
         self.skills.show_skill(id);
     }
 
+    /// Show the registry's skills on the Skills page.
+    pub fn browse_skills(&self) {
+        self.select(Page::Skills);
+        self.skills.browse();
+    }
+
+    /// Show the registry's assistants on the Skills page.
+    pub fn browse_assistants(&self) {
+        self.select(Page::Skills);
+        self.skills.browse_assistants();
+    }
+
     pub fn show_facts(&self, facts: &[String]) {
         self.remembered.show(facts);
         self.facts.set(facts.len());
@@ -277,6 +290,7 @@ impl Window {
 fn sidebar_header() -> adw::HeaderBar {
     let menu = gio::Menu::new();
     menu.append(Some(&gettext("_Preferences")), Some("app.preferences"));
+    menu.append(Some(&gettext("_Set Up Ari")), Some("app.setup"));
     menu.append(Some(&gettext("_About Ari")), Some("app.about"));
     let menu_button = gtk4::MenuButton::builder()
         .icon_name("open-menu-symbolic")

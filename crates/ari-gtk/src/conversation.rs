@@ -23,6 +23,17 @@ pub struct Message {
     /// it handed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub handed_from: Option<String>,
+    /// How the user said it. None for Ari's messages, handed ones, and those
+    /// from before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<Input>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Input {
+    Typed,
+    Spoken,
 }
 
 /// What shows under an answer besides its words.
@@ -73,8 +84,17 @@ impl Log {
             markdown,
             attachments: Vec::new(),
             handed_from: None,
+            input: None,
         });
         self.messages.last().expect("just pushed")
+    }
+
+    /// Add what the user typed or said.
+    pub fn add_said(&mut self, text: String, input: Input) -> &Message {
+        self.add(true, text, None);
+        let message = self.messages.last_mut().expect("just pushed");
+        message.input = Some(input);
+        message
     }
 
     /// The exchanges of a conversation device `from` handed this computer,

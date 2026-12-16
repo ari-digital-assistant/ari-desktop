@@ -229,7 +229,7 @@ pub fn page(ari: &Rc<Ari>, settings: &gio::Settings) -> adw::NavigationPage {
 impl Page {
     fn begin(self: &Rc<Self>) {
         self.problem.set_visible(false);
-        let Some(heard) = self.ari.hear_for_tuning() else {
+        let Some(heard) = self.ari.hear_microphone() else {
             self.show_problem(&gettext(
                 "Ari is busy listening. Try again when it has finished.",
             ));
@@ -362,7 +362,7 @@ impl Page {
 
     fn stop_hearing(&self) {
         if self.hearing.replace(false) {
-            self.ari.stop_hearing_for_tuning();
+            self.ari.stop_hearing_microphone();
         }
     }
 
@@ -508,7 +508,7 @@ fn record(
 }
 
 /// How loud `chunk` is, 0 for silence to 1 for full scale.
-fn level(chunk: &[i16]) -> f32 {
+pub fn level(chunk: &[i16]) -> f32 {
     if chunk.is_empty() {
         return 0.0;
     }

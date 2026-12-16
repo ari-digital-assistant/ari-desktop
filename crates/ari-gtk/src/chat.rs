@@ -9,12 +9,25 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 
+use ari_engine::welcome::{DayPart, Face, Suggestion, Welcome};
+use tokio::sync::watch;
+
 use crate::APP_ID;
-use crate::conversation::{Attachment, Message};
+use crate::ari::Download;
+use crate::conversation::{Attachment, Input, Message};
 use crate::markdown;
 
 /// A card drawn as it is now, by its id, or None once it has gone.
 pub type CardWidget = Box<dyn Fn(&str) -> Option<gtk4::Widget>>;
+
+/// Where the conversation sends the user besides Ari.
+pub struct Offers {
+    /// Ask for the empty conversation's welcome, which comes back through
+    /// [`ChatPage::show_welcome`].
+    pub welcome: Rc<dyn Fn()>,
+    pub browse_skills: Rc<dyn Fn()>,
+    pub browse_assistants: Rc<dyn Fn()>,
+}
 
 /// How the conversation draws what shows under an answer.
 pub struct Attachments {
@@ -25,6 +38,15 @@ pub struct Attachments {
 
 pub struct ChatPage {
     pub root: gtk4::Box,
+    /// What shows before anything is said: a greeting and things to ask.
+    empty: gtk4::Box,
+    send: Rc<dyn Fn(String)>,
+    offers: Offers,
+    /// The reminder to install the cloud assistant picked in first run.
+    cloud: gtk4::Box,
+    /// The downloads under way, each with its bar.
+    downloads: gtk4::Box,
+    download_rows: gtk4::Box,
     messages: gtk4::Box,
     /// Each message's box, whose content is drawn again when it changes.
     contents: RefCell<HashMap<u64, gtk4::Box>>,
@@ -58,7 +80,20 @@ impl ChatPage {
         talk: impl Fn() + 'static,
         dictate: impl Fn() + 'static,
         attachments: Attachments,
+        offers: Offers,
     ) -> Rc<Self> {
+        let send: Rc<dyn Fn(String)> = Rc::new(send);
+        let empty = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .spacing(18)
+            .margin_top(64)
+            .build();
+        // On each showing, so it's up to date with the skills and the time.
+        empty.connect_map(glib::clone!(
+            #[strong(rename_to = welcome)]
+            offers.welcome,
+            move |_| welcome()
+        ));
         let messages = gtk4::Box::new(gtk4::Orientation::Vertical, 20);
         let thinking = gtk4::Box::builder().spacing(12).visible(false).build();
         thinking.append(&avatar());
@@ -77,6 +112,7 @@ impl ChatPage {
             .margin_start(24)
             .margin_end(24)
             .build();
+        column.append(&empty);
         column.append(&messages);
         column.append(&thinking);
         let scroller = gtk4::ScrolledWindow::builder()
@@ -130,7 +166,24 @@ impl ChatPage {
 
         let talking = Rc::new(Cell::new(false));
         let (composer, entry, button) = composer(talking.clone());
+        let cloud = cloud_reminder(offers.browse_assistants.clone());
+        let (downloads, download_rows) = downloads();
+        let notices = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .spacing(12)
+            .build();
+        notices.append(&cloud);
+        notices.append(&downloads);
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        root.append(
+            &adw::Clamp::builder()
+                .maximum_size(760)
+                .margin_top(12)
+                .margin_start(24)
+                .margin_end(24)
+                .child(&notices)
+                .build(),
+        );
         root.append(&scroller);
         root.append(
             &adw::Clamp::builder()
@@ -145,6 +198,12 @@ impl ChatPage {
 
         let page = Rc::new(Self {
             root,
+            empty,
+            send: send.clone(),
+            offers,
+            cloud,
+            downloads,
+            download_rows,
             messages,
             contents: RefCell::default(),
             drawer: Drawer::new(attachments),
@@ -233,6 +292,7 @@ impl ChatPage {
         for message in messages {
             self.add(message);
         }
+        self.show_empty();
     }
 
     pub fn add(&self, message: &Message) {
@@ -254,9 +314,16 @@ impl ChatPage {
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
         self.drawer.fill(&content, message);
         let row: gtk4::Widget = if message.from_user {
-            content.set_halign(gtk4::Align::End);
             content.add_css_class("user-message");
-            content.clone().upcast()
+            let row = gtk4::Box::builder()
+                .spacing(8)
+                .halign(gtk4::Align::End)
+                .build();
+            row.append(&content);
+            if let Some(input) = message.input {
+                row.append(&input_icon(input));
+            }
+            row.upcast()
         } else {
             let row = gtk4::Box::builder()
                 .spacing(12)
@@ -268,6 +335,7 @@ impl ChatPage {
         };
         self.messages.append(&row);
         self.contents.borrow_mut().insert(message.id, content);
+        self.show_empty();
     }
 
     pub fn replace(&self, message: &Message) {
@@ -339,7 +407,211 @@ impl ChatPage {
                 self.thinking.set_visible(self.waiting.get());
             }
         }
+        self.show_empty();
     }
+
+    fn show_empty(&self) {
+        self.empty
+            .set_visible(self.messages.first_child().is_none() && !self.thinking.is_visible());
+    }
+
+    /// Draw the empty conversation's `welcome`. Bare, it says so and offers
+    /// the skills; ready, it greets the user and offers things to ask.
+    pub fn show_welcome(&self, welcome: &Welcome) {
+        while let Some(child) = self.empty.first_child() {
+            self.empty.remove(&child);
+        }
+        self.empty.append(
+            &gtk4::Image::builder()
+                .icon_name(APP_ID)
+                .pixel_size(64)
+                .build(),
+        );
+        let (title, line) = match welcome.face {
+            // No emoji: many Linux systems have no font to draw one.
+            Face::Bare => (
+                gettext("Hi, I'm Ari"),
+                gettext(
+                    "I'm pretty bare-bones right now. Add a few skills and I'll actually be useful.",
+                ),
+            ),
+            Face::Ready => (greeting(welcome), gettext("Ask me anything, or try…")),
+        };
+        self.empty.append(&centred(&title, "title-1"));
+        self.empty.append(&centred(&line, "dim-label"));
+        match welcome.face {
+            Face::Bare => {
+                let browse = gtk4::Button::builder()
+                    .label(gettext("Browse Skills"))
+                    .halign(gtk4::Align::Center)
+                    .css_classes(["pill", "suggested-action"])
+                    .build();
+                let open = self.offers.browse_skills.clone();
+                browse.connect_clicked(move |_| open());
+                self.empty.append(&browse);
+                self.empty.append(&centred(
+                    &gettext("…or just type below. I can chat and answer questions right away."),
+                    "dim-label",
+                ));
+            }
+            Face::Ready => {
+                let chips = gtk4::FlowBox::builder()
+                    .selection_mode(gtk4::SelectionMode::None)
+                    .halign(gtk4::Align::Center)
+                    .column_spacing(10)
+                    .row_spacing(10)
+                    .build();
+                for suggestion in &welcome.suggestions {
+                    let text = match suggestion {
+                        Suggestion::RememberName => gettext("Remember my name"),
+                        Suggestion::Example(text) => text.clone(),
+                    };
+                    let chip = gtk4::Button::builder()
+                        .label(&text)
+                        .css_classes(["pill"])
+                        .build();
+                    let send = self.send.clone();
+                    chip.connect_clicked(move |_| send(text.clone()));
+                    chips.append(&chip);
+                }
+                self.empty.append(&chips);
+            }
+        }
+    }
+
+    /// Remind the user to install the cloud assistant they picked, or not.
+    pub fn show_cloud_reminder(&self, shown: bool) {
+        self.cloud.set_visible(shown);
+    }
+
+    /// Show the download `label` names until it ends.
+    pub fn follow_download(&self, label: &str, mut progress: watch::Receiver<Download>) {
+        let bar = gtk4::ProgressBar::new();
+        let row = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .spacing(6)
+            .build();
+        row.append(
+            &gtk4::Label::builder()
+                .label(label)
+                .xalign(0.0)
+                .wrap(true)
+                .build(),
+        );
+        row.append(&bar);
+        self.download_rows.append(&row);
+        self.downloads.set_visible(true);
+        let (downloads, rows) = (self.downloads.clone(), self.download_rows.clone());
+        glib::spawn_future_local(async move {
+            loop {
+                let state = progress.borrow_and_update().clone();
+                let Download::Running(done, total) = state else {
+                    break;
+                };
+                if total > 0 {
+                    bar.set_fraction((done as f64 / total as f64).clamp(0.0, 1.0));
+                }
+                if progress.changed().await.is_err() {
+                    break;
+                }
+            }
+            rows.remove(&row);
+            downloads.set_visible(rows.first_child().is_some());
+        });
+    }
+}
+
+/// The greeting: by name and part of the day once Ari knows the name.
+fn greeting(welcome: &Welcome) -> String {
+    let Some(name) = &welcome.name else {
+        return gettext("Hi, I'm Ari");
+    };
+    match welcome.day_part {
+        // Translators: {} is the user's name.
+        DayPart::Morning => gettext("Good morning, {}"),
+        // Translators: {} is the user's name.
+        DayPart::Afternoon => gettext("Good afternoon, {}"),
+        // Translators: {} is the user's name.
+        DayPart::Evening => gettext("Good evening, {}"),
+    }
+    .replace("{}", name)
+}
+
+fn centred(text: &str, class: &str) -> gtk4::Label {
+    gtk4::Label::builder()
+        .label(text)
+        .wrap(true)
+        .justify(gtk4::Justification::Center)
+        .css_classes([class])
+        .build()
+}
+
+/// A card above the conversation, with a heading.
+fn notice(title: &str) -> gtk4::Box {
+    let card = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(10)
+        .css_classes(["card", "notice"])
+        .visible(false)
+        .build();
+    card.append(
+        &gtk4::Label::builder()
+            .label(title)
+            .xalign(0.0)
+            .wrap(true)
+            .css_classes(["heading"])
+            .build(),
+    );
+    card
+}
+
+fn cloud_reminder(browse: Rc<dyn Fn()>) -> gtk4::Box {
+    let card = notice(&gettext("Choose a Cloud Assistant"));
+    card.append(
+        &gtk4::Label::builder()
+            .label(gettext(
+                "You picked a cloud assistant during setup but haven't installed one yet. Install ChatGPT, Claude or Gemini to start using it. Until then, Ari answers only what a skill does.",
+            ))
+            .xalign(0.0)
+            .wrap(true)
+            .build(),
+    );
+    let button = gtk4::Button::builder()
+        .label(gettext("Browse Assistants"))
+        .halign(gtk4::Align::Start)
+        .css_classes(["pill", "suggested-action"])
+        .build();
+    button.connect_clicked(move |_| browse());
+    card.append(&button);
+    card
+}
+
+/// The card listing the downloads under way, and where their rows go.
+fn downloads() -> (gtk4::Box, gtk4::Box) {
+    let card = notice(&gettext("Downloading in the Background"));
+    let rows = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(10)
+        .build();
+    card.append(&rows);
+    (card, rows)
+}
+
+/// Beside what the user sent: whether they typed it or said it.
+fn input_icon(input: Input) -> gtk4::Image {
+    let (icon, what) = match input {
+        Input::Typed => ("input-keyboard-symbolic", gettext("Typed message")),
+        Input::Spoken => ("audio-input-microphone-symbolic", gettext("Voice message")),
+    };
+    let image = gtk4::Image::builder()
+        .icon_name(icon)
+        .pixel_size(16)
+        .valign(gtk4::Align::End)
+        .tooltip_text(&what)
+        .css_classes(["dim-label"])
+        .build();
+    image.update_property(&[gtk4::accessible::Property::Label(&what)]);
+    image
 }
 
 /// A message's words, as markdown when the assistant wrote some.

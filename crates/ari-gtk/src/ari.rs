@@ -6,6 +6,7 @@ mod command_bar;
 mod false_wake;
 mod presentation;
 mod voice;
+mod welcome;
 
 pub use presentation::dismiss_notification;
 pub use voice::{Download, SPEECH_KEY};
@@ -34,7 +35,7 @@ use crate::bar::CommandBar;
 use crate::caldav::Account;
 use crate::calendar;
 use crate::cards::Cards;
-use crate::conversation::{Attachment, Log};
+use crate::conversation::{Attachment, Input, Log};
 use crate::devices::{Devices, Told};
 use crate::echo_cancel::EchoCanceller;
 use crate::engine::{Engine, Event, KeepAudio, Setup, conversation_length};
@@ -42,7 +43,7 @@ use crate::mic::Mic;
 use crate::shortcut::{self, Shortcuts};
 use crate::speech_out::SpeechOut;
 use crate::window::{Page, Window};
-use crate::{llm_models, providers, recordings, sleep, store};
+use crate::{first_run, llm_models, preferences, providers, recordings, sleep, store};
 use presentation::Pressed;
 
 pub struct Ari {
@@ -118,8 +119,8 @@ pub struct Ari {
     /// This computer among the user's paired devices, once its identity is
     /// read from the keyring.
     pub devices: OnceCell<Rc<Devices>>,
-    /// The speech model and voice downloads under way, by id.
-    downloads: RefCell<HashMap<&'static str, tokio::sync::watch::Receiver<Download>>>,
+    /// The downloads under way, by id, with what the conversation calls them.
+    downloads: RefCell<HashMap<&'static str, (String, tokio::sync::watch::Receiver<Download>)>>,
 }
 
 impl Ari {
@@ -361,7 +362,11 @@ impl Ari {
                         }
                         "conversation-length" => engine
                             .set_conversation_length(conversation_length(&settings.string(key))),
-                        "assistant" | "assistant-model" => ari.follow_assistant(),
+                        "assistant" | "assistant-model" => {
+                            ari.follow_assistant();
+                            ari.show_cloud_reminder();
+                        }
+                        preferences::CLOUD_PENDING => ari.show_cloud_reminder(),
                         _ => {}
                     }
                 }
@@ -386,6 +391,7 @@ impl Ari {
     ) -> tokio::sync::watch::Receiver<Download> {
         self.download(
             model.id,
+            gettext("Assistant model"),
             model.total_bytes,
             move |progress| llm_models::download(&model, progress),
             Self::follow_assistant,
@@ -410,18 +416,42 @@ impl Ari {
             window.chat.show(self.log.borrow().messages());
             window.chat.set_thinking(!self.thinking.borrow().is_empty());
             window.show_facts(&self.facts.borrow());
+            for (label, progress) in self.downloads.borrow().values() {
+                window.chat.follow_download(label, progress.clone());
+            }
             *self.window.borrow_mut() = Some(window.clone());
+            self.show_cloud_reminder();
             self.show_timers();
             window
         });
         window.present();
+        first_run::present_if_due(window.gtk(), self);
         window
+    }
+
+    /// Something has been said to Ari, or it was asked to remember something.
+    pub fn has_history(&self) -> bool {
+        !self.log.borrow().messages().is_empty() || !self.facts.borrow().is_empty()
     }
 
     /// Show skill `id` from the store, as a suggestion's button does.
     pub fn show_skill(self: &Rc<Self>, id: &str) {
         if let Some(app) = app() {
             self.present(&app).show_skill(id);
+        }
+    }
+
+    /// Show the registry's skills on the Skills page.
+    pub fn browse_skills(self: &Rc<Self>) {
+        if let Some(app) = app() {
+            self.present(&app).browse_skills();
+        }
+    }
+
+    /// Show the registry's assistants on the Skills page.
+    pub fn browse_assistants(self: &Rc<Self>) {
+        if let Some(app) = app() {
+            self.present(&app).browse_assistants();
         }
     }
 
@@ -500,7 +530,11 @@ impl Ari {
     }
 
     pub fn submit(&self, text: String) {
-        let message = self.log.borrow_mut().add(true, text.clone(), None).clone();
+        let message = self
+            .log
+            .borrow_mut()
+            .add_said(text.clone(), Input::Typed)
+            .clone();
         self.log.borrow().save();
         if let Some(window) = self.window() {
             window.chat.add(&message);
@@ -577,7 +611,7 @@ impl Ari {
                 if turn.clear {
                     self.clear_log();
                 } else {
-                    self.add(true, turn.heard, None);
+                    self.add_said(turn.heard);
                 }
                 if let Some(reply) = turn.reply {
                     let id = self.add(false, reply.text, reply.markdown);
@@ -656,6 +690,15 @@ impl Ari {
         let any = !attachments.is_empty();
         *self.held.borrow_mut() = attachments;
         (cards, any)
+    }
+
+    /// Add what the user said aloud.
+    fn add_said(&self, heard: String) {
+        let message = self.log.borrow_mut().add_said(heard, Input::Spoken).clone();
+        if let Some(window) = self.window() {
+            window.chat.add(&message);
+        }
+        self.show_in_bar();
     }
 
     fn add(&self, from_user: bool, text: String, markdown: Option<String>) -> u64 {

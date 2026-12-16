@@ -1,7 +1,7 @@
 //! The Skills page: the installed skills and the registry's, and a dialog per
 //! skill to install, update or remove it and change its settings.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -54,6 +54,12 @@ pub struct SkillsPage {
     ari: Rc<Ari>,
     toggles: adw::ToggleGroup,
     list: gtk4::ListBox,
+    /// In place of an empty list: why, and what to do about it.
+    empty: adw::StatusPage,
+    /// Browse shows only assistants, as first run's Browse Assistants asks.
+    assistants_only: Cell<bool>,
+    /// Says Browse is showing only assistants, with a way to show all.
+    filter: adw::Banner,
     status: gtk4::Label,
     spinner: adw::Spinner,
     toasts: adw::ToastOverlay,
@@ -99,6 +105,15 @@ impl SkillsPage {
             .css_classes(["boxed-list"])
             .visible(false)
             .build();
+        let empty_button = gtk4::Button::builder()
+            .halign(gtk4::Align::Center)
+            .css_classes(["pill", "suggested-action"])
+            .build();
+        let empty = adw::StatusPage::builder()
+            .vexpand(true)
+            .visible(false)
+            .child(&empty_button)
+            .build();
         let column = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
             .spacing(18)
@@ -111,6 +126,7 @@ impl SkillsPage {
         column.append(&spinner);
         column.append(&status);
         column.append(&list);
+        column.append(&empty);
         let scroller = gtk4::ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Never)
             .vexpand(true)
@@ -121,7 +137,12 @@ impl SkillsPage {
                     .build(),
             )
             .build();
+        let filter = adw::Banner::builder()
+            .title(gettext("Showing assistants only"))
+            .button_label(gettext("Show All"))
+            .build();
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        root.append(&filter);
         root.append(&scroller);
 
         let page = Rc::new(Self {
@@ -129,6 +150,9 @@ impl SkillsPage {
             ari: ari.clone(),
             toggles: toggles.clone(),
             list,
+            empty,
+            assistants_only: Cell::new(false),
+            filter: filter.clone(),
             status,
             spinner,
             toasts: toasts.clone(),
@@ -141,12 +165,50 @@ impl SkillsPage {
             page,
             move |_| page.refresh()
         ));
+        filter.connect_button_clicked(glib::clone!(
+            #[weak]
+            page,
+            move |_| {
+                page.assistants_only.set(false);
+                page.refresh();
+            }
+        ));
+        empty_button.connect_clicked(glib::clone!(
+            #[weak]
+            page,
+            move |_| {
+                if page.browsing() {
+                    page.refresh();
+                } else {
+                    page.toggles.set_active_name(Some("browse"));
+                }
+            }
+        ));
         page
     }
 
     /// Show skill `id` from the registry, opened.
     pub fn show_skill(self: &Rc<Self>, id: &str) {
         *self.opening.borrow_mut() = Some(id.to_string());
+        if self.browsing() {
+            self.refresh();
+        } else {
+            self.toggles.set_active_name(Some("browse"));
+        }
+    }
+
+    /// Show the registry's skills.
+    pub fn browse(self: &Rc<Self>) {
+        if self.browsing() {
+            self.refresh();
+        } else {
+            self.toggles.set_active_name(Some("browse"));
+        }
+    }
+
+    /// Show only the registry's assistants, until Show All.
+    pub fn browse_assistants(self: &Rc<Self>) {
+        self.assistants_only.set(true);
         if self.browsing() {
             self.refresh();
         } else {
@@ -168,6 +230,7 @@ impl SkillsPage {
         };
         self.spinner.set_visible(true);
         self.status.set_visible(false);
+        self.empty.set_visible(false);
         let registry = self.ari.engine.skills.clone();
         let locale = self.ari.engine.language();
         let browsing = self.browsing();
@@ -198,14 +261,18 @@ impl SkillsPage {
                             page.open(skill);
                         }
                     }
-                    Ok(Err(error)) => {
-                        page.show(&[]);
-                        page.show_status(Some(describe(&error)));
-                    }
+                    Ok(Err(error)) => page.show_unavailable(&error),
                     Err(_) => warn!("fetching the skills panicked"),
                 }
             }
         ));
+    }
+
+    fn show_unavailable(self: &Rc<Self>, error: &SkillRegistryError) {
+        self.show(&[]);
+        self.empty.set_icon_name(Some("network-offline-symbolic"));
+        self.empty.set_title(&gettext("Registry Unavailable"));
+        self.empty.set_description(Some(&describe(error)));
     }
 
     fn show_status(&self, note: Option<String>) {
@@ -214,17 +281,33 @@ impl SkillsPage {
     }
 
     fn show(self: &Rc<Self>, skills: &[Skill]) {
+        let only = self.browsing() && self.assistants_only.get();
+        self.filter.set_revealed(only);
+        let skills: Vec<&Skill> = skills.iter().filter(|s| !only || s.assistant).collect();
         self.list.remove_all();
         self.list.set_visible(!skills.is_empty());
-        for skill in skills {
+        for skill in &skills {
             self.list.append(&self.row(skill));
         }
-        if skills.is_empty() && self.status.label().is_empty() {
-            self.show_status(Some(if self.browsing() {
-                gettext("The registry has no skills.")
-            } else {
-                gettext("No skills installed yet. Find some under Browse.")
-            }));
+        self.empty.set_visible(skills.is_empty());
+        let (title, description, action) = if self.browsing() {
+            (
+                gettext("No Skills Yet"),
+                gettext("The registry has none to offer."),
+                gettext("Try Again"),
+            )
+        } else {
+            (
+                gettext("No Skills Installed"),
+                gettext("Skills teach Ari new things, such as timers, the weather and music."),
+                gettext("Browse Skills"),
+            )
+        };
+        self.empty.set_icon_name(Some("view-grid-symbolic"));
+        self.empty.set_title(&title);
+        self.empty.set_description(Some(&description));
+        if let Some(button) = self.empty.child().and_downcast::<gtk4::Button>() {
+            button.set_label(&action);
         }
     }
 

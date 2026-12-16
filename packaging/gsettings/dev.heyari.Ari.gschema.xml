@@ -6,6 +6,16 @@
       <summary>Start at login</summary>
       <description>Whether Ari starts when you log in. Ari keeps running in the background either way.</description>
     </key>
+    <key name="set-up" type="b">
+      <default>false</default>
+      <summary>Set up</summary>
+      <description>Whether Ari has shown its first-run pages, or was in use before they existed.</description>
+    </key>
+    <key name="cloud-assistant-pending" type="b">
+      <default>false</default>
+      <summary>Cloud assistant to install</summary>
+      <description>Cloud was picked as the assistant in first run, and none is installed yet: the conversation says so until one is picked.</description>
+    </key>
     <key name="language" type="s">
       <default>''</default>
       <summary>Language</summary>

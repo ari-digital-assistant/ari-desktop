@@ -28,6 +28,7 @@ mod downloads;
 mod echo_cancel;
 mod engine;
 mod fields;
+mod first_run;
 mod hyprland;
 mod i18n;
 mod links;
@@ -231,6 +232,16 @@ fn install_actions(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ar
         move |_, _| ari.open_bar()
     ));
     app.add_action(&listen);
+
+    let setup = gio::SimpleAction::new("setup", None);
+    setup.connect_activate(glib::clone!(
+        #[weak]
+        app,
+        #[weak]
+        ari,
+        move |_, _| first_run::present(ari.present(&app).gtk(), &ari)
+    ));
+    app.add_action(&setup);
 
     let about = gio::SimpleAction::new("about", None);
     about.connect_activate(glib::clone!(

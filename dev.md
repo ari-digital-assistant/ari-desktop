@@ -135,8 +135,8 @@ Keith's check: with no cloud assistant set, a general question is answered on th
 
 Keith's check: from a fresh install he reaches a spoken answer without opening Preferences.
 
-- [ ] First-run pages: language, assistant, speech model download, microphone, shortcut, start at login, and the Hyprland offer.
-- [ ] Empty states for each sidebar page.
+- [x] First-run pages: language, assistant, speech model download, microphone, shortcut, start at login, and the Hyprland offer.
+- [x] Empty states for each sidebar page.
 
 ## Stage 11: Packaging and release
 

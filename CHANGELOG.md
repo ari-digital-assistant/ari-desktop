@@ -149,3 +149,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   switched on. One switched on without an app, such as Tidal, opens in the browser, and the
   default service list says which play in an app and which on the web. Spotify's settings
   and Cider's key show while their service is on.
+- Set Up Ari: a fresh install opens on a few pages that pick the language, how Ari
+  recognises speech and its voice, the assistant, and the shortcut. The microphone page
+  shows a bar that moves when Ari hears you, with the wake word off until you switch it on.
+  The last page says how to ask your first question. Picking Cloud as the assistant ends
+  with Browse Assistants, which opens Skills on just the registry's assistants, and the
+  conversation reminds you until an assistant is picked. Set Up Ari in the main menu runs
+  the pages again.
+- An empty conversation, as on Android: with no skills but assistants, Ari says it's bare
+  and offers the skills; with some, it greets you, by name once it knows it, and offers
+  each skill's first example and "Remember my name". Remembered and Skills say what goes
+  there, Skills with a button to browse the registry, and say so when the registry can't
+  be reached.
+- Speech models, voices and assistant models downloading show their progress above the
+  conversation until they finish.
+- What you typed and what you said are marked with a keyboard or a microphone.

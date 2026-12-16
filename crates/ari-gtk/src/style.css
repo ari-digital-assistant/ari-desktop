@@ -148,3 +148,8 @@ window.ari-bar {
   font-size: 12px;
   font-weight: 600;
 }
+
+/* A card above the conversation: the cloud reminder, the downloads. */
+.notice {
+  padding: 14px 16px;
+}

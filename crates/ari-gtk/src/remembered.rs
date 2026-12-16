@@ -9,7 +9,7 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 pub struct RememberedPage {
-    pub root: gtk4::ScrolledWindow,
+    pub root: gtk4::Stack,
     list: gtk4::ListBox,
     delete: Rc<dyn Fn(String)>,
 }
@@ -39,7 +39,7 @@ impl RememberedPage {
             .build();
         column.append(&intro);
         column.append(&list);
-        let root = gtk4::ScrolledWindow::builder()
+        let scroller = gtk4::ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Never)
             .child(
                 &adw::Clamp::builder()
@@ -48,6 +48,16 @@ impl RememberedPage {
                     .build(),
             )
             .build();
+        let empty = adw::StatusPage::builder()
+            .icon_name("user-bookmarks-symbolic")
+            .title(gettext("Nothing Remembered"))
+            .description(gettext(
+                "Say “remember that…” and Ari keeps it here until you delete it.",
+            ))
+            .build();
+        let root = gtk4::Stack::new();
+        root.add_named(&empty, Some("empty"));
+        root.add_named(&scroller, Some("list"));
         Self {
             root,
             list,
@@ -57,7 +67,8 @@ impl RememberedPage {
 
     pub fn show(&self, facts: &[String]) {
         self.list.remove_all();
-        self.list.set_visible(!facts.is_empty());
+        self.root
+            .set_visible_child_name(if facts.is_empty() { "empty" } else { "list" });
         for fact in facts {
             let button = gtk4::Button::builder()
                 .icon_name("user-trash-symbolic")

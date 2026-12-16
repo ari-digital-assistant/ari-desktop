@@ -145,9 +145,10 @@ impl Ari {
         (WakeSensitivity::from_name(Some(&name)), ladder)
     }
 
-    /// What the microphone hears from now on, for tuning the wake word. None
-    /// when it won't open or a turn is listening.
-    pub fn hear_for_tuning(&self) -> Option<Receiver<Vec<i16>>> {
+    /// What the microphone hears from now on, for tuning the wake word or
+    /// first run's microphone check. None when it won't open or a turn is
+    /// listening.
+    pub fn hear_microphone(&self) -> Option<Receiver<Vec<i16>>> {
         if !self.mic_for_turn() {
             return None;
         }
@@ -158,8 +159,8 @@ impl Ari {
         heard
     }
 
-    /// Tuning is over.
-    pub fn stop_hearing_for_tuning(&self) {
+    /// Tuning or the microphone check is over.
+    pub fn stop_hearing_microphone(&self) {
         self.engine.stop_hearing();
         self.close_mic_unless_needed();
     }
@@ -402,6 +403,7 @@ impl Ari {
     pub fn download_speech(self: &Rc<Self>, model: SttModel) -> watch::Receiver<Download> {
         self.download(
             model.id,
+            gettext("Speech recognition model"),
             model.total_bytes,
             move |progress| speech_models::download(&model, &speech_models::dir(&model), progress),
             Self::follow_speech,
@@ -426,6 +428,7 @@ impl Ari {
     pub fn download_voice(self: &Rc<Self>, voice: PiperVoice) -> watch::Receiver<Download> {
         self.download(
             voice.id,
+            gettext("Ari's voice"),
             voice.total_bytes(),
             move |progress| voices::download(&voice, &voices::dir(&voice), progress),
             Self::follow_voice,
@@ -434,23 +437,33 @@ impl Ari {
 
     /// The download of the model or voice `id` under way, if there is one.
     pub fn download_of(&self, id: &str) -> Option<watch::Receiver<Download>> {
-        self.downloads.borrow().get(id).cloned()
+        self.downloads
+            .borrow()
+            .get(id)
+            .map(|(_, progress)| progress.clone())
     }
 
     /// Run `fetch` off the main loop, or follow the run under `id` already
-    /// under way, then `done` once it's fetched.
+    /// under way, then `done` once it's fetched. The conversation shows it,
+    /// as `label`, meanwhile.
     pub(super) fn download(
         self: &Rc<Self>,
         id: &'static str,
+        label: String,
         total: u64,
         fetch: impl FnOnce(&dyn Fn(u64, u64)) -> Result<(), String> + Send + 'static,
         done: fn(&Self),
     ) -> watch::Receiver<Download> {
-        if let Some(running) = self.downloads.borrow().get(id) {
+        if let Some((_, running)) = self.downloads.borrow().get(id) {
             return running.clone();
         }
         let (tell, progress) = watch::channel(Download::Running(0, total));
-        self.downloads.borrow_mut().insert(id, progress.clone());
+        if let Some(window) = self.window() {
+            window.chat.follow_download(&label, progress.clone());
+        }
+        self.downloads
+            .borrow_mut()
+            .insert(id, (label, progress.clone()));
         let ari = self.clone();
         glib::spawn_future_local(async move {
             let fetched = gtk4::gio::spawn_blocking(move || {

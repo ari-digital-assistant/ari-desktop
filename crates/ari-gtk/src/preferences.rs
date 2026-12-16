@@ -22,9 +22,44 @@ use crate::{
     voices,
 };
 
-pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
-    let dialog = adw::PreferencesDialog::new();
+/// Cloud was picked as the assistant, and none is installed yet.
+pub const CLOUD_PENDING: &str = "cloud-assistant-pending";
 
+/// Preferences' and first run's size: tall enough that most pages show whole
+/// rather than scrolling. A dialog never grows past the window it's shown on.
+pub const WIDTH: i32 = 720;
+pub const HEIGHT: i32 = 960;
+
+pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
+    let dialog = adw::PreferencesDialog::builder()
+        .content_width(WIDTH)
+        .content_height(HEIGHT)
+        .build();
+
+    let page = adw::PreferencesPage::builder()
+        .title(gettext("General"))
+        .icon_name("preferences-system-symbolic")
+        .build();
+    page.add(&startup_group(&dialog, settings));
+    page.add(&shortcut_group(ari, &dialog));
+    page.add(&language_group(settings));
+    page.add(&conversation_group(settings));
+    page.add(&web_group(settings));
+    dialog.add(&page);
+    dialog.add(&speech_page(settings, ari, &dialog));
+    dialog.add(&assistant_page(settings, ari, &dialog, false));
+    dialog.add(&calendar_page::page(ari, &dialog));
+    if let Some(devices) = ari.devices.get() {
+        dialog.add(&pairing::page(devices, &dialog));
+    }
+    dialog.present(app.active_window().as_ref());
+}
+
+/// Start at Login, and on Hyprland the offer to add Ari to its config.
+pub fn startup_group(
+    dialog: &adw::PreferencesDialog,
+    settings: &gio::Settings,
+) -> adw::PreferencesGroup {
     let start = adw::SwitchRow::builder()
         .title(gettext("Start at Login"))
         .subtitle(gettext(
@@ -38,29 +73,12 @@ pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) 
         .build();
     group.add(&start);
     if hyprland::running() {
-        group.add(&hyprland_row(&dialog, settings));
+        group.add(&hyprland_row(dialog, settings));
     }
-
-    let page = adw::PreferencesPage::builder()
-        .title(gettext("General"))
-        .icon_name("preferences-system-symbolic")
-        .build();
-    page.add(&group);
-    page.add(&shortcut_group(ari, &dialog));
-    page.add(&language_group(settings));
-    page.add(&conversation_group(settings));
-    page.add(&web_group(settings));
-    dialog.add(&page);
-    dialog.add(&speech_page(settings, ari, &dialog));
-    dialog.add(&assistant_page(settings, ari, &dialog));
-    dialog.add(&calendar_page::page(ari, &dialog));
-    if let Some(devices) = ari.devices.get() {
-        dialog.add(&pairing::page(devices, &dialog));
-    }
-    dialog.present(app.active_window().as_ref());
+    group
 }
 
-fn language_group(settings: &gio::Settings) -> adw::PreferencesGroup {
+pub fn language_group(settings: &gio::Settings) -> adw::PreferencesGroup {
     let names: Vec<String> = LANGUAGES.iter().map(|code| language_name(code)).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let combo = adw::ComboRow::builder()
@@ -186,9 +204,6 @@ pub fn choice_combo(
 /// The `speech-recognition` setting's values, in the order offered.
 const RECOGNITION: [&str; 3] = ["on-device", "openai", "self-hosted"];
 
-/// How Ari turns speech into words: on this computer, with a model for
-/// Ari's language to download, or by a cloud service, with its address and
-/// key.
 fn speech_page(
     settings: &gio::Settings,
     ari: &Rc<Ari>,
@@ -198,9 +213,22 @@ fn speech_page(
         .title(gettext("Speech"))
         .icon_name("audio-input-microphone-symbolic")
         .build();
-
     page.add(&wake_group(settings, ari, dialog));
+    add_recognition(&page, settings, ari, dialog);
+    page.add(&voice_group(settings, ari));
+    page.add(&recordings::group(settings));
+    page
+}
 
+/// How Ari turns speech into words: on this computer, with a model for
+/// Ari's language to download, or by a cloud service, with its address and
+/// key.
+pub fn add_recognition(
+    page: &adw::PreferencesPage,
+    settings: &gio::Settings,
+    ari: &Rc<Ari>,
+    dialog: &adw::PreferencesDialog,
+) {
     let labels = [
         gettext("On This Computer"),
         gettext("OpenAI"),
@@ -253,8 +281,6 @@ fn speech_page(
     page.add(&models);
     page.add(&openai);
     page.add(&server);
-    page.add(&voice_group(settings, ari));
-    page.add(&recordings::group(settings));
 
     let show = move |recognition: &adw::ComboRow| {
         let at = recognition.selected() as usize;
@@ -278,7 +304,6 @@ fn speech_page(
             show(recognition);
         }
     ));
-    page
 }
 
 const SENSITIVITIES: [&str; 3] = ["high", "medium", "low"];
@@ -291,13 +316,7 @@ fn wake_group(
     ari: &Rc<Ari>,
     dialog: &adw::PreferencesDialog,
 ) -> adw::PreferencesGroup {
-    let listen = adw::SwitchRow::builder()
-        .title(gettext("Listen for “Hey Ari”"))
-        .subtitle(gettext(
-            "The microphone stays on while Ari listens for its name, which it does on this computer.",
-        ))
-        .build();
-    settings.bind("wake-word", &listen, "active").build();
+    let listen = wake_switch(settings);
 
     let labels = [gettext("High"), gettext("Medium"), gettext("Low")];
     let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
@@ -386,6 +405,17 @@ fn wake_group(
     group
 }
 
+pub fn wake_switch(settings: &gio::Settings) -> adw::SwitchRow {
+    let listen = adw::SwitchRow::builder()
+        .title(gettext("Listen for “Hey Ari”"))
+        .subtitle(gettext(
+            "The microphone stays on while Ari listens for its name, which it does on this computer.",
+        ))
+        .build();
+    settings.bind("wake-word", &listen, "active").build();
+    listen
+}
+
 /// The models for Ari's language, recommended first, each to pick and
 /// download.
 fn model_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
@@ -424,7 +454,7 @@ fn model_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup
 
 /// The voices for Ari's language, recommended first, each to pick and
 /// download.
-fn voice_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
+pub fn voice_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Voice"))
         .description(gettext(
@@ -653,10 +683,14 @@ fn speech_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PasswordEn
 
 /// Who answers when no skill does: nobody, a model on this computer, or an
 /// installed assistant, with the chosen one's models or settings below.
-fn assistant_page(
+/// The assistant to answer what no skill does. With `offer_cloud`, as first
+/// run asks, and no online assistant installed yet, a Cloud choice stands in
+/// for them: picked, the conversation reminds the user to install one.
+pub fn assistant_page(
     settings: &gio::Settings,
     ari: &Rc<Ari>,
     dialog: &adw::PreferencesDialog,
+    offer_cloud: bool,
 ) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()
         .title(gettext("Assistant"))
@@ -688,7 +722,7 @@ fn assistant_page(
         .into_iter()
         .filter(|a| a.provider == "api")
         .collect();
-    if assistants.is_empty() {
+    if assistants.is_empty() && !offer_cloud {
         choices.set_description(Some(&gettext(
             "Install an assistant such as ChatGPT from the Skills page to have it answer.",
         )));
@@ -721,8 +755,20 @@ fn assistant_page(
         choices.add(&row);
         buttons.push((button, assistant.id.clone()));
     }
+    let cloud = (offer_cloud && assistants.is_empty()).then(|| {
+        let (row, button) = choice_row(
+            &gettext("Cloud"),
+            &gettext("ChatGPT, Claude or Gemini answers, once you install one. Your questions are sent to it."),
+            Some(&none.1),
+        );
+        choices.add(&row);
+        button
+    });
     for (button, id) in &buttons {
         button.set_active(*id == active);
+    }
+    if let Some(button) = &cloud {
+        button.set_active(settings.boolean(CLOUD_PENDING) && active.is_empty());
     }
     models.set_visible(!builtin.is_empty() && active == builtin);
     show_assistant_config(ari, &config, &config_rows, &active, dialog);
@@ -748,6 +794,31 @@ fn assistant_page(
                     let _ = settings.set_string("assistant", &id);
                     models.set_visible(!builtin.is_empty() && id == builtin);
                     show_assistant_config(&ari, &config, &config_rows, &id, &dialog);
+                }
+            }
+        ));
+    }
+    if let Some(button) = cloud {
+        button.connect_toggled(glib::clone!(
+            #[weak]
+            settings,
+            #[weak]
+            ari,
+            #[weak]
+            config,
+            #[weak]
+            config_rows,
+            #[weak]
+            models,
+            #[weak]
+            dialog,
+            move |button| {
+                let _ = settings.set_boolean(CLOUD_PENDING, button.is_active());
+                if button.is_active() {
+                    // Nothing answers until one is installed.
+                    let _ = settings.set_string("assistant", "");
+                    models.set_visible(false);
+                    show_assistant_config(&ari, &config, &config_rows, "", &dialog);
                 }
             }
         ));
@@ -966,7 +1037,7 @@ fn show_hyprland_state(row: &adw::ActionRow, button: &gtk4::Button) {
 /// The shortcut that opens the command bar: on Hyprland a key Ari can add to
 /// its config, elsewhere the one the desktop's shortcuts portal holds, or,
 /// without the portal, how to bind one by hand.
-fn shortcut_group(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
+pub fn shortcut_group(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Command Bar"))
         .description(gettext(
