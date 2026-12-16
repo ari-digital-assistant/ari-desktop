@@ -5,7 +5,6 @@
 
 use std::path::{Path, PathBuf};
 
-use ari_core::model_manifest::ModelManifest;
 use ari_voice::stt_models::SttModel;
 use gettextrs::gettext;
 use tracing::warn;
@@ -49,7 +48,7 @@ pub fn describe(model: &SttModel) -> (String, String) {
 /// from their source, unchecked. Blocking: run it off the main loop.
 pub fn download(model: &SttModel, dir: &Path, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
     let client = downloads::client()?;
-    let fetches = match manifest(&client, model.manifest_url) {
+    let fetches = match downloads::manifest(&client, model.manifest_url) {
         Ok(manifest) => manifest
             .files
             .into_iter()
@@ -79,16 +78,6 @@ pub fn download(model: &SttModel, dir: &Path, progress: &dyn Fn(u64, u64)) -> Re
         }
     };
     downloads::fetch_all(&client, &fetches, model.total_bytes, dir, progress)
-}
-
-fn manifest(client: &reqwest::blocking::Client, url: &str) -> Result<ModelManifest, String> {
-    let text = client
-        .get(url)
-        .send()
-        .and_then(reqwest::blocking::Response::error_for_status)
-        .and_then(reqwest::blocking::Response::text)
-        .map_err(|e| e.to_string())?;
-    ModelManifest::parse(&text).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

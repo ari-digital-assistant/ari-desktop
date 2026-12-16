@@ -31,6 +31,7 @@ mod fields;
 mod hyprland;
 mod i18n;
 mod links;
+mod llm_models;
 mod location;
 mod markdown;
 mod mic;

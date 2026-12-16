@@ -153,6 +153,11 @@
       <summary>Assistant</summary>
       <description>The id of the assistant that answers when no skill does. Empty for none.</description>
     </key>
+    <key name="assistant-model" type="s">
+      <default>'gemma4-e4b-q4'</default>
+      <summary>On-device model</summary>
+      <description>The id of the model the on-device assistant answers with.</description>
+    </key>
     <key name="caldav-server" type="s">
       <default>''</default>
       <summary>Calendar server</summary>

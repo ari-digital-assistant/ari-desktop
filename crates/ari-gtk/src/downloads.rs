@@ -7,6 +7,8 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Duration;
 
+use ari_core::model_manifest::ModelManifest;
+
 /// One file to fetch.
 pub struct Fetch {
     pub name: String,
@@ -23,6 +25,18 @@ pub fn client() -> Result<reqwest::blocking::Client, String> {
         .timeout(None)
         .build()
         .map_err(|e| e.to_string())
+}
+
+/// The manifest published at `url`: the model's version and its files, each
+/// with its checksum.
+pub fn manifest(client: &reqwest::blocking::Client, url: &str) -> Result<ModelManifest, String> {
+    let text = client
+        .get(url)
+        .send()
+        .and_then(reqwest::blocking::Response::error_for_status)
+        .and_then(reqwest::blocking::Response::text)
+        .map_err(|e| e.to_string())?;
+    ModelManifest::parse(&text).map_err(|e| e.to_string())
 }
 
 /// Fetch each of `fetches` into `dir`, telling `progress` the bytes done of

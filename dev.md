@@ -10,7 +10,7 @@ The design is the merged prototype on the canvas: https://claude.ai/artifact/2UL
 
 - Place each task against the engine boundary (`ari-engine/docs/architecture.md`) before writing code. Tasks marked **(engine)** land in ari-engine first, with Android switched over wherever it's affected. After Keith's phone check, both repos get their CHANGELOG entries and are committed and pushed, and CI is checked.
 - Every user-facing change adds its CHANGELOG `[Unreleased]` entry in the same commit.
-- Portals for everything. Nothing goes in that would stop a Flathub listing.
+- Portals for everything: the Flatpak goes on FriendlyHub, not Flathub, and the sandbox still applies.
 - Follow the system's light/dark choice and accent colour. Ari has no palette of its own; the orange gradient is only in the logo.
 - UI strings go through gettext, English source only.
 - A stage is done when Keith's check passes. The next stage starts after that.
@@ -128,8 +128,8 @@ Keith's check: "remind me to call the dentist tomorrow at 10" lands in his CalDA
 
 Keith's check: with no cloud assistant set, a general question is answered on the laptop.
 
-- [ ] **(engine)** Pick the desktop's on-device runtime: LiteRT-LM if it builds from source inside Flatpak, otherwise GGUF through llama.cpp or another runtime. A laptop isn't held to the phone's limits, so larger models are on the table.
-- [ ] Model download and the on-device model picker in Preferences.
+- [x] **(engine)** The desktop's on-device runtime: LiteRT-LM, as on Android, from Google's prebuilt Linux library at the version and checksum Android pins. `just litert` puts it beside the binary and `ari_llm::set_library_path` opens it there. A laptop isn't held to the phone's limits, so larger models are on the table.
+- [x] Model download and the on-device model picker in Preferences: Small, Medium and Large, as on Android. A bigger tier comes later.
 
 ## Stage 10: First run
 
@@ -140,14 +140,14 @@ Keith's check: from a fresh install he reaches a spoken answer without opening P
 
 ## Stage 11: Packaging and release
 
-Keith's check: Ari installs from FriendlyHub or Flathub and passes the checks of stages 1 to 10 inside the sandbox.
+Keith's check: Ari installs from FriendlyHub and passes the checks of stages 1 to 10 inside the sandbox.
 
-- [ ] Flatpak build of every dependency from source: ONNX Runtime, sherpa-onnx, TFLite Micro, LiteRT-LM.
-- [ ] Flatpak manifest, written by Keith: Flathub accepts neither AI-written manifests nor AI-made submission PRs.
-- [ ] Sandbox pass: every feature works through portals with only the permissions Flathub allows. The Hyprland offer needs `--filesystem=xdg-config/hypr`, or falls back to showing the line to copy. Barge-in has to find PipeWire's echo canceller through PulseAudio's device list, the only one the sandbox sees: checked on the host, not yet inside it. Paired devices over Bluetooth talk to BlueZ on the system bus, so the manifest needs `--system-talk-name=org.bluez`; there's no portal for it. The wake vote reads logind's `LockedHint` (`--system-talk-name=org.freedesktop.login1`) and, on GNOME, Mutter's idle monitor (`--talk-name=org.gnome.Mutter.IdleMonitor`).
-- [ ] AppStream release notes, screenshots and the AI disclosure Flathub asks for.
+- [ ] Flatpak build of every dependency from source (ONNX Runtime, sherpa-onnx, TFLite Micro), except LiteRT-LM: Google's prebuilt library, pinned by version and checksum.
+- [ ] Flatpak manifest.
+- [ ] Sandbox pass: every feature works through portals with only the permissions the manifest grants. The Hyprland offer needs `--filesystem=xdg-config/hypr`, or falls back to showing the line to copy. Barge-in has to find PipeWire's echo canceller through PulseAudio's device list, the only one the sandbox sees: checked on the host, not yet inside it. Paired devices over Bluetooth talk to BlueZ on the system bus, so the manifest needs `--system-talk-name=org.bluez`; there's no portal for it. The wake vote reads logind's `LockedHint` (`--system-talk-name=org.freedesktop.login1`) and, on GNOME, Mutter's idle monitor (`--talk-name=org.gnome.Mutter.IdleMonitor`).
+- [ ] AppStream release notes and screenshots.
 - [ ] Release process: version tags, and CHANGELOG `[Unreleased]` turned into the version.
-- [ ] Publish on Flathub, or on FriendlyHub if Flathub refuses.
+- [ ] Publish on FriendlyHub.
 
 ## Not in this plan
 

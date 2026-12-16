@@ -10,6 +10,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 
 use ari_core::SettingsQueryResult;
+use ari_core::llm_models::LlmModel;
 use ari_devices::Network;
 use ari_engine::ConversationLength;
 use ari_runtime::assistants::AssistantRegistry;
@@ -37,6 +38,7 @@ use tokio::sync::oneshot;
 use tracing::{debug, info, warn};
 
 use crate::calendar::Dav;
+use crate::llm_models;
 use crate::location::Location;
 use crate::mic::Mic;
 use crate::music::MusicApps;
@@ -181,6 +183,11 @@ pub struct Engine {
     pub skills: Arc<SkillRegistry>,
     pub assistants: Arc<AssistantRegistry>,
     pub settings: Arc<SkillSettings>,
+    /// The values the engine reads settings from, the built-in assistant's
+    /// `model_tier` among them.
+    config: Arc<SettingsStore>,
+    /// The on-device assistant's id.
+    builtin: Option<String>,
     /// The calendars and task lists on the CalDAV account, for skills.
     pub calendar: Arc<Dav>,
     /// Where the user is, for skills and for searching a map near them.
@@ -252,8 +259,13 @@ impl Engine {
         let assistants = Arc::new(AssistantRegistry::new(
             skill_dir.clone(),
             options.clone(),
-            store,
+            store.clone(),
         ));
+        let builtin = assistants
+            .list_assistants()
+            .into_iter()
+            .find(|a| a.provider == "builtin")
+            .map(|a| a.id);
         {
             let mut engine = runtime.engine();
             engine.set_remembered_facts(setup.facts);
@@ -281,6 +293,9 @@ impl Engine {
             if installed.espeak_data.is_dir() {
                 ari_voice::espeak::set_data_path(installed.espeak_data.clone());
             }
+            // LiteRT-LM, for the on-device assistant: `just litert` puts it
+            // beside the binary too.
+            ari_llm::set_library_path(installed.libraries.join("liblitert-lm.so"));
         }
         let host = Arc::new(Host {
             events,
@@ -310,6 +325,8 @@ impl Engine {
             skills,
             assistants,
             settings,
+            config: store,
+            builtin,
             calendar,
             location,
             sign_in,
@@ -370,11 +387,37 @@ impl Engine {
         })
     }
 
-    /// Choose the assistant that answers when no skill does, or none.
-    pub fn set_assistant(&self, id: Option<String>) {
+    /// Choose the assistant that answers when no skill does, or none. The
+    /// on-device one answers with `model` once it's downloaded, loading it
+    /// when it's first asked; until then nobody answers.
+    pub fn set_assistant(&self, id: Option<String>, model: Option<LlmModel>) {
+        let on_device = id.is_some() && id == self.builtin;
         self.assistants.set_active_assistant(id);
-        let assistants = self.assistants.clone();
-        self.off_main(move |runtime| assistants.apply_to(runtime));
+        let (assistants, config, builtin) = (
+            self.assistants.clone(),
+            self.config.clone(),
+            self.builtin.clone().unwrap_or_default(),
+        );
+        self.off_main(move |runtime| {
+            let model = model.filter(|model| on_device && llm_models::downloaded(model));
+            // The tier is what makes the on-device assistant answer: without
+            // one, `apply_to` leaves no assistant active.
+            match model {
+                Some(model) if runtime.load_llm_model(&llm_models::file(&model), false) => {
+                    config.set(&builtin, "model_tier", model.tier);
+                }
+                _ => {
+                    runtime.engine().set_llm_none();
+                    config.set(&builtin, "model_tier", "");
+                }
+            }
+            assistants.apply_to(runtime);
+        });
+    }
+
+    /// The on-device assistant's id.
+    pub fn builtin_assistant(&self) -> Option<&str> {
+        self.builtin.as_deref()
     }
 
     pub fn set_language(&self, code: String) {
@@ -579,7 +622,7 @@ impl Engine {
 
 /// Where this copy of Ari keeps what it ships beside its code.
 pub struct Installed {
-    /// The native voice libraries: beside the binary.
+    /// The native voice libraries and LiteRT-LM: beside the binary.
     libraries: PathBuf,
     /// The wake word and speech detector models: `share/ari/voice` under the
     /// prefix the binary is installed in, `/usr` or `/app`, or `target/` in

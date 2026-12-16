@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
 
+use ari_core::llm_models::LlmModel;
 use ari_devices::handoff::Exchange;
 use ari_devices::standby::Item;
 use ari_runtime::skills::SkillRegistryError;
@@ -41,7 +42,7 @@ use crate::mic::Mic;
 use crate::shortcut::{self, Shortcuts};
 use crate::speech_out::SpeechOut;
 use crate::window::{Page, Window};
-use crate::{providers, recordings, sleep, store};
+use crate::{llm_models, providers, recordings, sleep, store};
 use presentation::Pressed;
 
 pub struct Ari {
@@ -162,9 +163,7 @@ impl Ari {
             music_services: settings.get("music-services"),
             tokio,
         })?;
-        engine
-            .assistants
-            .set_active_assistant(assistant(settings, "assistant"));
+        engine.set_assistant(assistant(settings, "assistant"), on_device_model(settings));
         let spoke_at = Rc::new(Cell::new(None));
         let finished = engine.speech_finisher();
         let speech_out = SpeechOut::new(glib::clone!(
@@ -362,12 +361,35 @@ impl Ari {
                         }
                         "conversation-length" => engine
                             .set_conversation_length(conversation_length(&settings.string(key))),
-                        "assistant" => engine.set_assistant(assistant(settings, key)),
+                        "assistant" | "assistant-model" => ari.follow_assistant(),
                         _ => {}
                     }
                 }
             ),
         );
+    }
+
+    /// Hand the engine the assistant Preferences picks, and the on-device
+    /// model if it's that one.
+    fn follow_assistant(&self) {
+        self.engine.set_assistant(
+            assistant(&self.settings, "assistant"),
+            on_device_model(&self.settings),
+        );
+    }
+
+    /// Download the on-device assistant's `model`, as
+    /// [`Self::download_speech`] does a speech model.
+    pub fn download_on_device_model(
+        self: &Rc<Self>,
+        model: LlmModel,
+    ) -> tokio::sync::watch::Receiver<Download> {
+        self.download(
+            model.id,
+            model.total_bytes,
+            move |progress| llm_models::download(&model, progress),
+            Self::follow_assistant,
+        )
     }
 
     /// Have the voice session keep the recordings Preferences ask for.
@@ -702,4 +724,9 @@ pub fn app() -> Option<adw::Application> {
 
 fn assistant(settings: &gio::Settings, key: &str) -> Option<String> {
     Some(settings.string(key).to_string()).filter(|id| !id.is_empty())
+}
+
+/// The model the on-device assistant answers with.
+fn on_device_model(settings: &gio::Settings) -> Option<LlmModel> {
+    ari_core::llm_models::by_id(&settings.string("assistant-model"))
 }

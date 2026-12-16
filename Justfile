@@ -12,13 +12,13 @@ build:
 
 # Run from the source tree, with the settings schema, translations and voice
 # files it needs.
-run *ARGS: build schemas locales voice
+run *ARGS: build schemas locales voice litert
     GSETTINGS_SCHEMA_DIR=target/gsettings target/debug/ari-gtk {{ARGS}}
 
 # Install a development copy for this user, so Ari opens from the launcher:
 # the launcher entry (pointing at target/debug), the icons and the settings
 # schema. `just uninstall-dev` takes it out again.
-install-dev: build locales voice
+install-dev: build locales voice litert
     #!/usr/bin/env bash
     set -euo pipefail
     data="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -74,6 +74,33 @@ voice ENGINE="../ari-engine":
     cp "{{ENGINE}}"/assets/voice/*.onnx "{{ENGINE}}"/assets/voice/*.tflite "{{ENGINE}}"/assets/voice/*.json target/share/ari/voice/
     mkdir -p target/share/ari/sounds
     cp packaging/sounds/*.wav target/share/ari/sounds/
+
+# LiteRT-LM's C API library, which runs the on-device assistant, beside
+# target/debug/ari-gtk. Google's prebuilt build, at the version and checksum
+# ari-android pins, downloaded once into the user's cache.
+litert:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    url=https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.19.1/litert_lm_c_api-1.0.0.zip
+    sha256=1d430d80eaf536f696a4922270ba55eb3d112189ac198c3066d487a45e3b4d4c
+    zip="${XDG_CACHE_HOME:-$HOME/.cache}/ari/${url##*/}"
+    if [ ! -f "$zip" ]; then
+        mkdir -p "${zip%/*}"
+        curl --fail --location --output "$zip.part" "$url"
+        echo "$sha256  $zip.part" | sha256sum --check --quiet
+        mv "$zip.part" "$zip"
+    fi
+    case "$(uname -m)" in
+        x86_64) arch=linux_x86_64 ;;
+        aarch64) arch=linux_arm64 ;;
+        *) echo "LiteRT-LM has no Linux build for $(uname -m)" >&2; exit 1 ;;
+    esac
+    # -DD stamps the file with the time it was unpacked, so a newer download
+    # replaces it.
+    if [ "$zip" -nt target/debug/liblitert-lm.so ]; then
+        mkdir -p target/debug
+        unzip -o -j -DD -q "$zip" "lib/$arch/liblitert-lm.so" -d target/debug
+    fi
 
 # Compile the translations into target/share/locale, where a binary in
 # target/debug looks for them.

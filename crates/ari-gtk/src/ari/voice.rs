@@ -439,7 +439,7 @@ impl Ari {
 
     /// Run `fetch` off the main loop, or follow the run under `id` already
     /// under way, then `done` once it's fetched.
-    fn download(
+    pub(super) fn download(
         self: &Rc<Self>,
         id: &'static str,
         total: u64,

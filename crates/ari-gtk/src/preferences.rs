@@ -18,7 +18,8 @@ use crate::providers::{self, LANGUAGES, language_name};
 use crate::shortcut;
 use crate::skills::saving_failed;
 use crate::{
-    autostart, calendar_page, hyprland, pairing, recordings, speech_models, tuning, voices,
+    autostart, calendar_page, hyprland, llm_models, pairing, recordings, speech_models, tuning,
+    voices,
 };
 
 pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
@@ -650,9 +651,8 @@ fn speech_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PasswordEn
     entry
 }
 
-/// Who answers when no skill does: nobody, or an installed assistant, with
-/// the chosen one's settings below. The on-device assistant joins with
-/// stage 9 of dev.md.
+/// Who answers when no skill does: nobody, a model on this computer, or an
+/// installed assistant, with the chosen one's models or settings below.
 fn assistant_page(
     settings: &gio::Settings,
     ari: &Rc<Ari>,
@@ -671,8 +671,15 @@ fn assistant_page(
         .css_classes(["boxed-list"])
         .build();
     config.add(&config_rows);
+    let models = on_device_group(settings, ari);
     page.add(&choices);
+    page.add(&models);
     page.add(&config);
+    let builtin = ari
+        .engine
+        .builtin_assistant()
+        .unwrap_or_default()
+        .to_string();
 
     let assistants: Vec<_> = ari
         .engine
@@ -695,6 +702,15 @@ fn assistant_page(
     );
     choices.add(&none.0);
     let mut buttons = vec![(none.1.clone(), String::new())];
+    if !builtin.is_empty() {
+        let (row, button) = choice_row(
+            &gettext("On This Computer"),
+            &gettext("A model on this computer answers. Private, and works offline."),
+            Some(&none.1),
+        );
+        choices.add(&row);
+        buttons.push((button, builtin.clone()));
+    }
     for assistant in &assistants {
         let subtitle = if assistant.privacy == "cloud" {
             gettext("Your questions are sent to {}.").replace("{}", &assistant.name)
@@ -708,6 +724,7 @@ fn assistant_page(
     for (button, id) in &buttons {
         button.set_active(*id == active);
     }
+    models.set_visible(!builtin.is_empty() && active == builtin);
     show_assistant_config(ari, &config, &config_rows, &active, dialog);
 
     for (button, id) in buttons {
@@ -721,16 +738,52 @@ fn assistant_page(
             #[weak]
             config_rows,
             #[weak]
+            models,
+            #[weak]
             dialog,
+            #[strong]
+            builtin,
             move |button| {
                 if button.is_active() {
                     let _ = settings.set_string("assistant", &id);
+                    models.set_visible(!builtin.is_empty() && id == builtin);
                     show_assistant_config(&ari, &config, &config_rows, &id, &dialog);
                 }
             }
         ));
     }
     page
+}
+
+/// The on-device assistant's models, the recommended one first, each to pick
+/// and download.
+fn on_device_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("On-Device Model"))
+        .description(gettext(
+            "The model that answers. Each downloads once, then works offline. Larger models get more right but take longer.",
+        ))
+        .build();
+    let picked = settings.string("assistant-model");
+    let mut first = None;
+    for (index, model) in ari_core::llm_models::ALL.into_iter().rev().enumerate() {
+        let (name, description) = llm_models::describe(&model);
+        let row = pick_row(
+            settings,
+            ("assistant-model", model.id),
+            model.id == picked.as_str(),
+            (recommended(index, name), description),
+            &mut first,
+        );
+        row.add_suffix(&download_state(
+            ari,
+            model.id,
+            llm_models::downloaded(&model),
+            move |ari| ari.download_on_device_model(model),
+        ));
+        group.add(&row);
+    }
+    group
 }
 
 fn choice_row(
@@ -762,7 +815,8 @@ fn show_assistant_config(
     dialog: &adw::PreferencesDialog,
 ) {
     list.remove_all();
-    let fields = if id.is_empty() {
+    // The on-device assistant's model is picked above, not by its settings.
+    let fields = if id.is_empty() || ari.engine.builtin_assistant() == Some(id) {
         Vec::new()
     } else {
         ari.engine.assistants.get_assistant_config(id)

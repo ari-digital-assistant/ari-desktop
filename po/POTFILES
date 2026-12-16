@@ -9,6 +9,7 @@ crates/ari-gtk/src/calendar_page.rs
 crates/ari-gtk/src/chat.rs
 crates/ari-gtk/src/engine.rs
 crates/ari-gtk/src/fields.rs
+crates/ari-gtk/src/llm_models.rs
 crates/ari-gtk/src/pairing.rs
 crates/ari-gtk/src/preferences.rs
 crates/ari-gtk/src/recordings.rs
