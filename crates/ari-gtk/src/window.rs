@@ -253,6 +253,18 @@ impl Window {
         self.skills.show_skill(id);
     }
 
+    /// Show the installed skills on the Skills page.
+    pub fn installed_skills(&self) {
+        self.select(Page::Skills);
+        self.skills.installed();
+    }
+
+    /// Show the installed skills on the Skills page and update them all.
+    pub fn update_skills(&self) {
+        self.select(Page::Skills);
+        self.skills.update_all_once_listed();
+    }
+
     /// Show the registry's skills on the Skills page.
     pub fn browse_skills(&self) {
         self.select(Page::Skills);

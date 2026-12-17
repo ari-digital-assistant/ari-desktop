@@ -61,14 +61,14 @@ impl Ari {
             )
             .replace("{}", &count.to_string()),
         ));
-        notification.set_default_action("app.false-wakes");
+        notification.add_button(&gettext("Show Details"), "app.false-wakes");
         app.send_notification(Some("false-wakes"), &notification);
         // The false wakes are kept: the offer counts them.
         let _ = self.settings.set_int64("false-wakes-offered-at", now);
     }
 
     /// Offer the one fix there is for waking with nobody talking to Ari, over
-    /// the window. Its notification's click.
+    /// the window. Its notification's button.
     pub fn offer_false_wake_fix(self: &Rc<Self>) {
         let Some(app) = app() else {
             return;
@@ -253,7 +253,7 @@ fn ask_review() {
     notification.set_body(Some(&gettext(
         "It made itself less sensitive a couple of days ago. Is it still hearing everyone?",
     )));
-    notification.set_default_action("app.review-wake-word");
+    notification.add_button(&gettext("Answer"), "app.review-wake-word");
     app.send_notification(Some("wake-review"), &notification);
 }
 

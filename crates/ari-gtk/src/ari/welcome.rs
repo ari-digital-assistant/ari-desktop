@@ -35,7 +35,7 @@ impl Ari {
 
     /// Work out what the empty conversation shows, from the installed skills
     /// and what's remembered, and show it.
-    fn welcome(self: &Rc<Self>) {
+    pub(super) fn welcome(self: &Rc<Self>) {
         let registry = self.engine.skills.clone();
         let locale = self.engine.language();
         let assistants: Vec<String> = self
@@ -47,6 +47,8 @@ impl Ari {
             .collect();
         let facts = self.facts.borrow().clone();
         let hour = glib::DateTime::now_local().map_or(12, |now| now.hour()) as u8;
+        // A new pick of skills to suggest each time.
+        let seed = u64::from(glib::random_int()) << 32 | u64::from(glib::random_int());
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = ari)]
             self,
@@ -55,12 +57,16 @@ impl Ari {
                     registry
                         .list_installed()
                         .into_iter()
-                        .map(|skill| Skill {
-                            examples: registry
-                                .read_installed_manifest(&skill.id, &locale)
-                                .map(|manifest| manifest.examples)
-                                .unwrap_or_default(),
-                            id: skill.id,
+                        .map(|skill| {
+                            let manifest = registry.read_installed_manifest(&skill.id, &locale);
+                            let (examples, starter) = manifest
+                                .map(|m| (m.examples, m.starter))
+                                .unwrap_or_default();
+                            Skill {
+                                id: skill.id,
+                                examples,
+                                starter,
+                            }
                         })
                         .collect::<Vec<_>>()
                 })
@@ -70,7 +76,7 @@ impl Ari {
                     return;
                 };
                 if let Some(window) = ari.window() {
-                    let shown = welcome::welcome(&skills, &assistants, &facts, hour);
+                    let shown = welcome::welcome(&skills, &assistants, &facts, hour, seed);
                     window.chat.show_welcome(&shown);
                 }
             }

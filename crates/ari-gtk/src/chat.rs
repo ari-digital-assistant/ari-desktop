@@ -410,6 +410,11 @@ impl ChatPage {
         self.show_empty();
     }
 
+    /// Whether the empty conversation is on screen.
+    pub fn welcome_showing(&self) -> bool {
+        self.empty.is_mapped()
+    }
+
     fn show_empty(&self) {
         self.empty
             .set_visible(self.messages.first_child().is_none() && !self.thinking.is_visible());

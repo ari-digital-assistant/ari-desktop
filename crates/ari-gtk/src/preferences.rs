@@ -747,11 +747,11 @@ pub fn assistant_page(
     }
     for assistant in &assistants {
         let subtitle = if assistant.privacy == "cloud" {
-            gettext("Your questions are sent to {}.").replace("{}", &assistant.name)
+            gettext("Your questions are sent to {}.").replace("{}", &assistant.display_name)
         } else {
             assistant.description.clone()
         };
-        let (row, button) = choice_row(&assistant.name, &subtitle, Some(&none.1));
+        let (row, button) = choice_row(&assistant.display_name, &subtitle, Some(&none.1));
         choices.add(&row);
         buttons.push((button, assistant.id.clone()));
     }

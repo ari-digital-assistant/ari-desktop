@@ -324,7 +324,10 @@ impl Ari {
                 )
                 .replace("{}", &count.to_string()),
             ));
-            notification.set_default_action("app.show-skills");
+            // Buttons rather than a click action, which some shells, such as
+            // Caelestia, draw as a button with no label.
+            notification.add_button(&gettext("Show Skills"), "app.show-skills");
+            notification.add_button(&gettext("Update All"), "app.update-skills");
             app.send_notification(Some("skill-updates"), &notification);
         });
     }
@@ -441,6 +444,20 @@ impl Ari {
         }
     }
 
+    /// Show the installed skills on the Skills page.
+    pub fn show_installed_skills(self: &Rc<Self>) {
+        if let Some(app) = app() {
+            self.present(&app).installed_skills();
+        }
+    }
+
+    /// Show the installed skills on the Skills page and update them all.
+    pub fn update_skills(self: &Rc<Self>) {
+        if let Some(app) = app() {
+            self.present(&app).update_skills();
+        }
+    }
+
     /// Show the registry's skills on the Skills page.
     pub fn browse_skills(self: &Rc<Self>) {
         if let Some(app) = app() {
@@ -543,13 +560,19 @@ impl Ari {
         self.engine.submit(text);
     }
 
-    pub fn new_conversation(&self) {
+    pub fn new_conversation(self: &Rc<Self>) {
+        // An empty conversation on screen stays there, so nothing asks for a
+        // new welcome: ask here, or the same suggestions stay.
+        let welcome_showing = self.window().is_some_and(|w| w.chat.welcome_showing());
         self.engine.new_conversation();
         self.answers.borrow_mut().clear();
         self.thinking.borrow_mut().clear();
         self.clear_log();
         self.log.borrow().save();
         self.show_thinking();
+        if welcome_showing {
+            self.welcome();
+        }
     }
 
     pub fn delete_fact(&self, fact: &str) {

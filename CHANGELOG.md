@@ -158,9 +158,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the pages again.
 - An empty conversation, as on Android: with no skills but assistants, Ari says it's bare
   and offers the skills; with some, it greets you, by name once it knows it, and offers
-  each skill's first example and "Remember my name". Remembered and Skills say what goes
-  there, Skills with a button to browse the registry, and say so when the registry can't
-  be reached.
+  "Remember my name" and a phrase from each of a few skills, a different few each time.
+  Remembered and Skills say what goes there, Skills with a button to browse the registry,
+  and say so when the registry can't be reached.
+- Update All on Skills, Installed, in a bar saying how many skills can be updated and,
+  while it runs, which one it's on. The update notification has Show Skills and Update
+  All buttons.
+- Skills and assistants go by their proper names, "Home Assistant" and "ChatGPT" rather
+  than "home-assistant" and "chatgpt", in your language where the skill gives one.
 - Speech models, voices and assistant models downloading show their progress above the
   conversation until they finish.
 - What you typed and what you said are marked with a keyboard or a microphone.

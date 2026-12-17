@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use ari_runtime::skills::{BrowseEntry, SkillManifest, SkillRegistry, SkillRegistryError};
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
@@ -60,6 +60,13 @@ pub struct SkillsPage {
     assistants_only: Cell<bool>,
     /// Says Browse is showing only assistants, with a way to show all.
     filter: adw::Banner,
+    /// Says how many installed skills can be updated, with Update All.
+    updates: adw::Banner,
+    /// The installed skills Update All updates: id and name.
+    updatable: RefCell<Vec<(String, String)>>,
+    /// Update All once the installed skills are listed, as the update
+    /// notification's button asks.
+    update_when_listed: Cell<bool>,
     status: gtk4::Label,
     spinner: adw::Spinner,
     toasts: adw::ToastOverlay,
@@ -141,8 +148,12 @@ impl SkillsPage {
             .title(gettext("Showing assistants only"))
             .button_label(gettext("Show All"))
             .build();
+        let updates = adw::Banner::builder()
+            .button_label(gettext("Update All"))
+            .build();
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         root.append(&filter);
+        root.append(&updates);
         root.append(&scroller);
 
         let page = Rc::new(Self {
@@ -153,6 +164,9 @@ impl SkillsPage {
             empty,
             assistants_only: Cell::new(false),
             filter: filter.clone(),
+            updates: updates.clone(),
+            updatable: RefCell::default(),
+            update_when_listed: Cell::new(false),
             status,
             spinner,
             toasts: toasts.clone(),
@@ -172,6 +186,11 @@ impl SkillsPage {
                 page.assistants_only.set(false);
                 page.refresh();
             }
+        ));
+        updates.connect_button_clicked(glib::clone!(
+            #[weak]
+            page,
+            move |_| page.update_all()
         ));
         empty_button.connect_clicked(glib::clone!(
             #[weak]
@@ -195,6 +214,21 @@ impl SkillsPage {
         } else {
             self.toggles.set_active_name(Some("browse"));
         }
+    }
+
+    /// Show the installed skills.
+    pub fn installed(self: &Rc<Self>) {
+        if self.browsing() {
+            self.toggles.set_active_name(Some("installed"));
+        } else {
+            self.refresh();
+        }
+    }
+
+    /// Show the installed skills, then update every one with an update.
+    pub fn update_all_once_listed(self: &Rc<Self>) {
+        self.update_when_listed.set(true);
+        self.installed();
     }
 
     /// Show the registry's skills.
@@ -240,7 +274,7 @@ impl SkillsPage {
             async move {
                 let fetched = gio::spawn_blocking(move || {
                     if browsing {
-                        browse(&registry)
+                        browse(&registry, &locale)
                     } else {
                         installed(&registry, &locale)
                     }
@@ -254,6 +288,9 @@ impl SkillsPage {
                     Ok(Ok((skills, note))) => {
                         page.show(&skills);
                         page.show_status(note);
+                        if !page.browsing() && page.update_when_listed.take() {
+                            page.update_all();
+                        }
                         let opening = page.opening.take();
                         if let Some(skill) =
                             opening.and_then(|id| skills.iter().find(|s| s.id == id))
@@ -283,6 +320,22 @@ impl SkillsPage {
     fn show(self: &Rc<Self>, skills: &[Skill]) {
         let only = self.browsing() && self.assistants_only.get();
         self.filter.set_revealed(only);
+        let updatable: Vec<(String, String)> = skills
+            .iter()
+            .filter(|s| !self.browsing() && s.installed && s.update.is_some())
+            .map(|s| (s.id.clone(), s.name.clone()))
+            .collect();
+        let count = updatable.len();
+        self.updates.set_title(
+            &ngettext(
+                "{} skill can be updated.",
+                "{} skills can be updated.",
+                count as u32,
+            )
+            .replace("{}", &count.to_string()),
+        );
+        self.updates.set_revealed(count > 0);
+        *self.updatable.borrow_mut() = updatable;
         let skills: Vec<&Skill> = skills.iter().filter(|s| !only || s.assistant).collect();
         self.list.remove_all();
         self.list.set_visible(!skills.is_empty());
@@ -531,6 +584,56 @@ impl SkillsPage {
             button.upcast_ref(),
             None,
         );
+    }
+
+    /// Update every installed skill that has an update, one at a time,
+    /// saying which is under way. One that fails doesn't stop the rest; the
+    /// first failure is what's reported.
+    fn update_all(self: &Rc<Self>) {
+        let skills = self.updatable.borrow().clone();
+        if skills.is_empty() {
+            return;
+        }
+        let registry = self.ari.engine.skills.clone();
+        let total = skills.len();
+        // Worded out here: xgettext doesn't look inside glib::clone!.
+        let progress = gettext("Updating {skill} ({done} of {total})…");
+        let finished = ngettext("{} skill updated", "{} skills updated", total as u32)
+            .replace("{}", &total.to_string());
+        let button = gettext("Update All");
+        self.updates.set_button_label(None);
+        self.list.set_sensitive(false);
+        self.spinner.set_visible(true);
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = page)]
+            self,
+            async move {
+                let mut failure = None;
+                for (done, (id, name)) in skills.into_iter().enumerate() {
+                    page.updates.set_title(
+                        &progress
+                            .replace("{skill}", &name)
+                            .replace("{done}", &(done + 1).to_string())
+                            .replace("{total}", &total.to_string()),
+                    );
+                    let registry = registry.clone();
+                    match gio::spawn_blocking(move || registry.install_skill_update(&id)).await {
+                        Ok(Ok(_)) => {}
+                        Ok(Err(error)) => {
+                            failure.get_or_insert(error);
+                        }
+                        Err(_) => warn!(skill = name, "updating a skill panicked"),
+                    }
+                }
+                if page.ari.engine.reload_skills().await.is_err() {
+                    warn!("loading the installed skills panicked");
+                }
+                page.updates.set_button_label(Some(&button));
+                page.list.set_sensitive(true);
+                page.toast(&failure.map_or(finished, |error| describe(&error)));
+                page.refresh();
+            }
+        ));
     }
 
     fn remove(self: &Rc<Self>, skill: &Skill, dialog: &adw::PreferencesDialog) {
@@ -1261,7 +1364,7 @@ fn installed(
             Skill {
                 name: manifest
                     .as_ref()
-                    .map_or_else(|| installed.id.clone(), |m| m.name.clone()),
+                    .map_or_else(|| installed.id.clone(), |m| m.display_name.clone()),
                 description: manifest
                     .as_ref()
                     .map(|m| m.description.clone())
@@ -1287,25 +1390,37 @@ fn installed(
     Ok((skills, note))
 }
 
-fn browse(registry: &SkillRegistry) -> Result<(Vec<Skill>, Option<String>), SkillRegistryError> {
+fn browse(
+    registry: &SkillRegistry,
+    locale: &str,
+) -> Result<(Vec<Skill>, Option<String>), SkillRegistryError> {
     let skills = registry
         .browse_registry()?
         .into_iter()
-        .map(|entry: BrowseEntry| Skill {
-            version: entry.version,
-            installed: entry.installed,
-            update: None,
-            missing: entry.missing_capabilities,
-            languages: entry.languages,
-            assistant: entry.skill_type == "assistant",
-            author: entry.author,
-            homepage: entry.homepage,
-            license: entry.license,
-            body: None,
-            capabilities: Vec::new(),
-            name: entry.name,
-            description: entry.description,
-            id: entry.id,
+        .map(|entry: BrowseEntry| {
+            let (name, description) = match entry.localizations.get(locale) {
+                Some(local) => (
+                    local.display_name.clone().unwrap_or(entry.display_name),
+                    local.description.clone(),
+                ),
+                None => (entry.display_name, entry.description),
+            };
+            Skill {
+                version: entry.version,
+                installed: entry.installed,
+                update: None,
+                missing: entry.missing_capabilities,
+                languages: entry.languages,
+                assistant: entry.skill_type == "assistant",
+                author: entry.author,
+                homepage: entry.homepage,
+                license: entry.license,
+                body: None,
+                capabilities: Vec::new(),
+                name,
+                description,
+                id: entry.id,
+            }
         })
         .collect();
     Ok((skills, None))

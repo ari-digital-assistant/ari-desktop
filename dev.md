@@ -142,8 +142,10 @@ Keith's check: from a fresh install he reaches a spoken answer without opening P
 
 Keith's check: an empty conversation suggests something worth asking from each skill, and the assistants show their proper names.
 
-- [ ] **(engine, skills)** A skill's manifest marks the example to suggest in an empty conversation, and the engine's `welcome` takes it over the first example without slots. Today the pick can be odd ("pause") or do something real ("run the good morning scene"), and with four chips at most, later skills such as Timer don't show.
-- [ ] Assistants show their proper names: ChatGPT is listed as "chatgpt" in Preferences and setup, the name in its manifest.
+- [x] **(engine, skills)** A skill's manifest marks the example to suggest in an empty conversation, and the engine's `welcome` takes it over the first example without slots. Today the pick can be odd ("pause") or do something real ("run the good morning scene"), and with four chips at most, later skills such as Timer don't show.
+- [x] Assistants show their proper names: ChatGPT is listed as "chatgpt" in Preferences and setup, the name in its manifest.
+- [x] Update All on Skills, saying which skill it's on, and labelled buttons on notifications (Caelestia drew the click action as an empty button).
+- [x] New Conversation on an empty conversation picks new suggestions.
 - [ ] Desktop UI improvements (ask Keith).
 
 ## Stage 11: Packaging and release

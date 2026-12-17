@@ -284,9 +284,16 @@ fn install_actions(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ar
     show_skills.connect_activate(glib::clone!(
         #[weak]
         ari,
-        move |_, _| ari.present_page(window::Page::Skills)
+        move |_, _| ari.show_installed_skills()
     ));
     app.add_action(&show_skills);
+    let update_skills = gio::SimpleAction::new("update-skills", None);
+    update_skills.connect_activate(glib::clone!(
+        #[weak]
+        ari,
+        move |_, _| ari.update_skills()
+    ));
+    app.add_action(&update_skills);
     let false_wakes = gio::SimpleAction::new("false-wakes", None);
     false_wakes.connect_activate(glib::clone!(
         #[weak]
