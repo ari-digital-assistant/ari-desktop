@@ -160,9 +160,9 @@ Tasks marked **(engine?)** may have a part that belongs in the engine: settle th
 
 ### The window
 
-- [ ] The sidebar and the conversation run together into one block of colour, in dark and light themes alike. Give the sidebar its own shade and a dividing line, as other apps do (`crates/ari-gtk/src/window.rs`, `style.css`).
-- [ ] There's no button to show or hide the sidebar. Add one to the header bar, so the conversation can use the whole window; it needs `adw::OverlaySplitView` in place of `adw::NavigationSplitView`.
-- [ ] Timer cards, and probably some other cards, sit straight on the window background instead of in a card like on Android. Give every card the same card background (`crates/ari-gtk/src/cards.rs`).
+- [x] The sidebar and the conversation run together into one block of colour, in dark and light themes alike. Give the sidebar its own shade and a dividing line, as other apps do (`crates/ari-gtk/src/window.rs`, `style.css`).
+- [x] There's no button to show or hide the sidebar. Add one to the header bar, so the conversation can use the whole window; it needs `adw::OverlaySplitView` in place of `adw::NavigationSplitView`.
+- [x] Timer cards, and probably some other cards, sit straight on the window background instead of in a card like on Android. Give every card the same card background (`crates/ari-gtk/src/cards.rs`).
 - [ ] The main menu holds Set Up Ari, Report a Bug and About Ari. Preferences leaves it, along with Ctrl+, opening a separate window.
 
 ### Settings in the sidebar

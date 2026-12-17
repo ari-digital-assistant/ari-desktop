@@ -169,3 +169,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Speech models, voices and assistant models downloading show their progress above the
   conversation until they finish.
 - What you typed and what you said are marked with a keyboard or a microphone.
+- The sidebar has a shade of its own and a line beside it, even under themes that paint it
+  the same as the window, and a button in the header bar hides and shows it.
+- Cards, and the notices above the conversation, sit on a tint of the accent colour, as on
+  Android, so they stand out from the window whatever the theme.

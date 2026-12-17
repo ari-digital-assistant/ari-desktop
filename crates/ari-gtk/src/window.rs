@@ -1,5 +1,6 @@
-//! The main window: a sidebar of pages, and the page picked in it. Closing it
-//! only hides it, so the same window comes back.
+//! The main window: a sidebar of pages, which a button shows and hides, and
+//! the page picked in it. Closing it only hides it, so the same window comes
+//! back.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -126,16 +127,23 @@ impl Window {
             ari,
             move |_| ari.new_conversation()
         ));
+        // One button for each place the sidebar can be toggled from: in the
+        // sidebar while it shows, on the page while it's hidden.
+        let hide_sidebar = gtk4::ToggleButton::builder()
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text(gettext("Hide Sidebar"))
+            .build();
+        let show_sidebar = gtk4::ToggleButton::builder()
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text(gettext("Show Sidebar"))
+            .build();
         let title = adw::WindowTitle::new("", "");
         let header = adw::HeaderBar::builder().title_widget(&title).build();
+        header.pack_start(&show_sidebar);
         header.pack_end(&new_conversation);
         let content = adw::ToolbarView::new();
         content.add_top_bar(&header);
         content.set_content(Some(&stack));
-        let content = adw::NavigationPage::builder()
-            .title("Ari")
-            .child(&content)
-            .build();
 
         let pages = gtk4::ListBox::builder()
             .css_classes(["navigation-sidebar"])
@@ -144,16 +152,24 @@ impl Window {
             pages.append(&sidebar_row(page));
         }
         let sidebar = adw::ToolbarView::new();
-        sidebar.add_top_bar(&sidebar_header());
+        sidebar.add_top_bar(&sidebar_header(&hide_sidebar));
         sidebar.set_content(Some(&pages));
-        let sidebar = adw::NavigationPage::builder()
-            .title("Ari")
-            .child(&sidebar)
-            .build();
 
-        let split = adw::NavigationSplitView::builder()
+        let split = adw::OverlaySplitView::builder()
             .sidebar(&sidebar)
             .content(&content)
+            .build();
+        for toggle in [&hide_sidebar, &show_sidebar] {
+            split
+                .bind_property("show-sidebar", toggle, "active")
+                .bidirectional()
+                .sync_create()
+                .build();
+        }
+        split
+            .bind_property("show-sidebar", &show_sidebar, "visible")
+            .invert_boolean()
+            .sync_create()
             .build();
         toasts.set_child(Some(&split));
         let window = adw::ApplicationWindow::builder()
@@ -166,6 +182,7 @@ impl Window {
             .hide_on_close(true)
             .content(&toasts)
             .build();
+        window.add_css_class("main-window");
         let narrow = adw::Breakpoint::new(
             adw::BreakpointCondition::parse("max-width: 600sp").expect("a valid condition"),
         );
@@ -215,7 +232,11 @@ impl Window {
                 stack.set_visible_child_name(page.name());
                 window.page.set(page);
                 window.show_title();
-                split.set_show_content(true);
+                // A narrow window's sidebar lies over the page: picking a
+                // page puts it away.
+                if split.is_collapsed() {
+                    split.set_show_sidebar(false);
+                }
                 if page == Page::Skills {
                     window.skills.refresh();
                 }
@@ -299,7 +320,7 @@ impl Window {
     }
 }
 
-fn sidebar_header() -> adw::HeaderBar {
+fn sidebar_header(hide_sidebar: &gtk4::ToggleButton) -> adw::HeaderBar {
     let menu = gio::Menu::new();
     menu.append(Some(&gettext("_Preferences")), Some("app.preferences"));
     menu.append(Some(&gettext("_Set Up Ari")), Some("app.setup"));
@@ -324,6 +345,7 @@ fn sidebar_header() -> adw::HeaderBar {
             .build(),
     );
     let header = adw::HeaderBar::builder().title_widget(&title).build();
+    header.pack_start(hide_sidebar);
     header.pack_end(&menu_button);
     header
 }

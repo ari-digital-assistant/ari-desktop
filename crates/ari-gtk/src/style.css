@@ -36,6 +36,25 @@
   background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
 }
 
+/* The main window's sidebar in a shade of its own, made from the window's
+   colours, with a line between it and the page: some themes paint the sidebar
+   the same colour as the window, and the two run together. */
+.main-window .sidebar-pane,
+.main-window .sidebar-pane:backdrop {
+  background-color: color-mix(in srgb, var(--window-bg-color) 94%, var(--window-fg-color));
+}
+
+.main-window overlay-split-view > border {
+  background-color: color-mix(in srgb, var(--window-fg-color) 15%, transparent);
+}
+
+/* Cards in a tint of the accent colour, as on the phone, so they stand out
+   from the window whatever colour the theme gives cards. */
+.skill-card,
+.notice {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 12%, var(--card-bg-color));
+}
+
 /* A skill's card under an answer, with a stripe in its accent colour. */
 .skill-card {
   padding: 14px 16px;

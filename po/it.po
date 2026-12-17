@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-17 08:52+0000\n"
+"POT-Creation-Date: 2026-12-17 11:34+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -981,7 +981,7 @@ msgstr "Lunga"
 msgid "How Long Ari Remembers"
 msgstr "Quanto ricorda Ari"
 
-#: crates/ari-gtk/src/preferences.rs:145 crates/ari-gtk/src/window.rs:47
+#: crates/ari-gtk/src/preferences.rs:145 crates/ari-gtk/src/window.rs:48
 msgid "Conversation"
 msgstr "Conversazione"
 
@@ -2034,42 +2034,50 @@ msgstr "Serena"
 msgid "{} MB."
 msgstr "{} MB."
 
-#: crates/ari-gtk/src/window.rs:48
+#: crates/ari-gtk/src/window.rs:49
 msgid "Timers and Alarms"
 msgstr "Timer e sveglie"
 
-#: crates/ari-gtk/src/window.rs:49
+#: crates/ari-gtk/src/window.rs:50
 msgid "Skills"
 msgstr "Skill"
 
-#: crates/ari-gtk/src/window.rs:50
+#: crates/ari-gtk/src/window.rs:51
 msgid "Remembered"
 msgstr "Cose che ricordo"
 
-#: crates/ari-gtk/src/window.rs:122
+#: crates/ari-gtk/src/window.rs:123
 msgid "New Conversation"
 msgstr "Nuova conversazione"
 
-#: crates/ari-gtk/src/window.rs:292
+#: crates/ari-gtk/src/window.rs:134
+msgid "Hide Sidebar"
+msgstr "Nascondi la barra laterale"
+
+#: crates/ari-gtk/src/window.rs:138
+msgid "Show Sidebar"
+msgstr "Mostra la barra laterale"
+
+#: crates/ari-gtk/src/window.rs:313
 #, rust-format
 msgid "{} fact"
 msgid_plural "{} facts"
 msgstr[0] "{} cosa ricordata"
 msgstr[1] "{} cose ricordate"
 
-#: crates/ari-gtk/src/window.rs:304
+#: crates/ari-gtk/src/window.rs:325
 msgid "_Preferences"
 msgstr "_Preferenze"
 
-#: crates/ari-gtk/src/window.rs:305
+#: crates/ari-gtk/src/window.rs:326
 msgid "_Set Up Ari"
 msgstr "_Configura Ari"
 
-#: crates/ari-gtk/src/window.rs:306
+#: crates/ari-gtk/src/window.rs:327
 msgid "_About Ari"
 msgstr "_Informazioni su Ari"
 
-#: crates/ari-gtk/src/window.rs:311
+#: crates/ari-gtk/src/window.rs:332
 msgid "Main Menu"
 msgstr "Menu principale"
 
