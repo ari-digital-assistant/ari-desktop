@@ -1,4 +1,4 @@
-# Ari for Linux: development plan
+# Ari for Linux: plan and backlog
 
 The Linux app: Rust, gtk4-rs and libadwaita, linking ari-engine's crates directly. One process with two windows: the main window (chat, skills, settings) opens from the launcher, and the command bar overlay opens from the shortcut or the wake word. Ari always runs in the background and starts at login by default.
 
@@ -146,7 +146,78 @@ Keith's check: an empty conversation suggests something worth asking from each s
 - [x] Assistants show their proper names: ChatGPT is listed as "chatgpt" in Preferences and setup, the name in its manifest.
 - [x] Update All on Skills, saying which skill it's on, and labelled buttons on notifications (Caelestia drew the click action as an empty button).
 - [x] New Conversation on an empty conversation picks new suggestions.
-- [ ] Desktop UI improvements (ask Keith).
+
+## Stage 10.2: The window, settings, and catching up with Android
+
+Keith's check: the window and settings match the prototype, and each item below works as it does on Android.
+
+The design is the prototype on the canvas: https://claude.ai/artifact/VpLkdkaRhoH1C1xm2nVu7s (private to Keith). Screenshots of each screen are in `docs/settings-prototype/`, dark theme except `15-light-theme.png`:
+
+- Window: [conversation](docs/settings-prototype/01-conversation.png), [main menu](docs/settings-prototype/02-main-menu.png), [sidebar hidden](docs/settings-prototype/03-sidebar-hidden.png).
+- Settings: [General](docs/settings-prototype/04-settings-general.png), [Devices](docs/settings-prototype/05-settings-devices.png), [Calendar & Tasks](docs/settings-prototype/06-settings-calendar.png), [Wake Word](docs/settings-prototype/07-settings-wake-word.png), [Voice](docs/settings-prototype/08-settings-voice.png), [Conversation](docs/settings-prototype/09-settings-conversation.png), [Speech to Text](docs/settings-prototype/10-settings-speech-to-text.png), [Assistant](docs/settings-prototype/11-settings-assistant.png), [Assistant with a cloud assistant installed](docs/settings-prototype/12-settings-assistant-with-cloud.png), [Developer](docs/settings-prototype/13-settings-developer.png), [Debug](docs/settings-prototype/14-settings-debug.png), [light theme](docs/settings-prototype/15-light-theme.png).
+
+Tasks marked **(engine?)** may have a part that belongs in the engine: settle the split with Keith before writing them.
+
+### The window
+
+- [ ] The sidebar and the conversation run together into one block of colour, in dark and light themes alike. Give the sidebar its own shade and a dividing line, as other apps do (`crates/ari-gtk/src/window.rs`, `style.css`).
+- [ ] There's no button to show or hide the sidebar. Add one to the header bar, so the conversation can use the whole window; it needs `adw::OverlaySplitView` in place of `adw::NavigationSplitView`.
+- [ ] Timer cards, and probably some other cards, sit straight on the window background instead of in a card like on Android. Give every card the same card background (`crates/ari-gtk/src/cards.rs`).
+- [ ] The main menu holds Set Up Ari, Report a Bug and About Ari. Preferences leaves it, along with Ctrl+, opening a separate window.
+
+### Settings in the sidebar
+
+- [ ] Settings are split: some pages live in the sidebar, but Preferences opens from the main menu in a separate window. Replace it with a Settings row at the foot of the sidebar that swaps the sidebar for the settings pages, with a back arrow to Ari.
+- [ ] The settings pages take Android's names, order and section headings, and Remembered moves out of the sidebar into Conversation.
+
+The pages, as in the prototype:
+
+- **App Settings**
+  - General: Start at Login, Keyboard Shortcut, Language, Search With.
+  - Devices: This Computer's Name, Paired Devices, Pair a Phone, Pair Another Computer.
+  - Calendar & Tasks: the CalDAV account, and the calendars and task lists on the server.
+- **Listening & Speech**
+  - Wake Word: Listen for the Wake Word; Wake Phrase (Hey Ari, OK Ari, Hey Jarvis); Sensitivity (High, Medium, Low, each with Android's description); Tune to Your Voices; Tune During Normal Use; Ignore Wakes with No Speech.
+  - Voice: Ari's voices, each with Listen.
+  - Conversation: Let Me Interrupt While Ari Is Speaking; Remember Conversations; How Long Ari Remembers; Personality; the remembered facts, with Forget All.
+- **AI**
+  - Speech to Text: Recognise Speech, and the speech models.
+  - Assistant: When No Skill Matches; the "Want a cloud assistant?" card while none is installed; On-Device Model, with Android's facts and download progress; Ask a Cloud Assistant.
+- **Debug**
+  - Developer: What to Record, the recordings on this computer, Why Share?, What to Share, Your Contributor Code.
+  - Debug: this computer's details with Copy, My Reports, Crash Ari Now (testing builds only), Record Wake Word Samples.
+
+### The conversation
+
+- [ ] Right-clicking a message does nothing. Add Copy, Copy as Markdown and Read Aloud, as Android's long-press has (`crates/ari-gtk/src/chat.rs`).
+- [ ] Ari's answers have no bubble and nothing shows when messages were sent. Android groups messages and puts "5 minutes ago" dividers between them (ari-android's `ui/conversation/MessageBubble.kt`, `MessageGrouping.kt`).
+- [ ] When an answer comes with several cards, only the first one shows in the conversation. Show them all (`crates/ari-gtk/src/ari/presentation.rs`, around line 381).
+- [ ] Cards are plainer than Android's: no colour by kind, no "Remaining/Ringing/Done" label on timers, and nothing turns urgent as a timer runs out. Match Android's card (ari-android's `ui/conversation/GenericCard.kt`).
+- [ ] Slash commands (/remember, /forget, /recall, /clear) don't work, and typing "/" shows no list of them. The engine already defines them (ari-engine's `crates/ari-engine/src/slash_command.rs`).
+- [ ] **(engine?)** Nothing in the conversation says when an assistant or speech recognition needs an API key, so a missing key just fails quietly. Add the reminder notices Android shows.
+
+### Settings Android has and the desktop lacks
+
+- [ ] The on-device assistant never offers to pass a hard question to a cloud assistant, because the desktop has no switch for it. Add Android's "Ask a cloud assistant" switch to the Assistant page.
+- [ ] There's no Personality box for telling Ari how to talk. Add it, as in Android's Conversation settings.
+- [ ] There's no "Let me interrupt while Ari is speaking" switch; the desktop decides by itself, and only when echo cancelling is available. Give the user the switch, as Android does.
+- [ ] Only "Hey Ari" can wake the desktop, and there's no "Ignore wakes with no speech" switch. Offer the same wake phrases and switch as Android.
+- [ ] Remembered facts can only be deleted one at a time. Add a "Forget All" button (`crates/ari-gtk/src/remembered.rs`).
+- [ ] The on-device models show no download size, installed size, memory use, speed or accuracy, so there's no telling which one suits the computer. Show Android's model facts and download progress on the Assistant page (ari-android's `ui/components/LlmModelFacts.kt`).
+- [ ] With no cloud assistant installed, the Assistant page doesn't say one can be added. Add Android's "Want a cloud assistant?" card with its Browse Skills button.
+- [ ] There's no Debug page: no list of this computer's details to copy into a bug report, and no wake word sample recorder. Add them, as on Android's Debug page.
+- [ ] Recordings can be kept but not shared to help train the wake word. Add the sharing Android has on its Developer page.
+- [ ] Settings can't be exported or imported. Add the backup Android has in General settings.
+
+### Skills
+
+- [ ] Browsing skills has no search, no "Hide installed", no screenshots, and no full description for skills not yet installed. Match Android's Browse tab and skill page (`crates/ari-gtk/src/skills.rs`).
+
+### Updates and reports
+
+- [ ] **(engine?)** Downloaded speech and assistant models are never checked for newer versions, so they never update. Add model updates, as Android's Auto-update page has.
+- [ ] There's no What's New popup after an update. Add one, as Android has.
+- [ ] **(engine?)** The desktop has no way to report a bug, a wrong answer or a bad skill. Add Android's bug reports, My Reports, the "Ari crashed last time" prompt and the Report options on messages and skills (`docs/bug-reporting.md` in the Ari folder, ari-android's `bugreport/` and `ui/bugreport/`).
 
 ## Stage 11: Packaging and release
 
@@ -162,5 +233,8 @@ Keith's check: Ari installs from FriendlyHub and passes the checks of stages 1 t
 ## Not in this plan
 
 - macOS and Windows.
-- Bug reporting (out of scope for ari-desktop, see `docs/bug-reporting.md`).
 - Messaging and contacts: no desktop skill needs them yet.
+
+## After Ari desktop is available on Linux, Windows and macOS
+
+- [ ] Add support for more music services (native apps on Windows/macOS, 3rd party apps on Linux).

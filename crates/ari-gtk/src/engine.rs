@@ -48,7 +48,7 @@ use crate::signin::SignIn;
 use crate::skill_settings::SkillSettings;
 use crate::speech_models;
 
-/// What Ari for Linux can run so far. Each stage of dev.md adds what it
+/// What Ari for Linux can run so far. Each stage of backlog.md adds what it
 /// builds; a skill needing anything more isn't offered or suggested.
 fn host_capabilities() -> HostCapabilities {
     HostCapabilities::none()
