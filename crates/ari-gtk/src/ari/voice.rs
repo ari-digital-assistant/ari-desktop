@@ -424,6 +424,14 @@ impl Ari {
         });
     }
 
+    /// Say `text` in Ari's voice, as a message's Read Aloud does, cutting off
+    /// what's playing. Under an id none of the voice session's turns has,
+    /// so its finishing means nothing to the session.
+    pub fn read_aloud(&self, text: &str) {
+        const READ_ALOUD: u64 = u64::MAX;
+        self.speech_out.speak(READ_ALOUD, text.to_string(), true);
+    }
+
     /// Download `voice`, as [`Self::download_speech`] does a model.
     pub fn download_voice(self: &Rc<Self>, voice: PiperVoice) -> watch::Receiver<Download> {
         self.download(

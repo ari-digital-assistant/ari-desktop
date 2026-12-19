@@ -179,3 +179,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the wake word's sensitivity is a choice of three, each saying what it's for.
 - Lists of settings and timers sit a shade off the page, so they show under themes that
   paint them the same as the window.
+- Right-clicking a message, or pressing and holding it, opens Copy, Copy as Markdown for an
+  assistant's formatted answer, and on Ari's messages, Read Aloud.
+- Typing "/" lists Ari's commands, /clear, /remember, /forget, /forget-all and /recall,
+  narrowed as you type; Up and Down move through them, and Enter or Tab takes one.
+- An answer that comes with several cards shows them all, not just the first.

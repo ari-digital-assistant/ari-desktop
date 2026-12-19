@@ -350,7 +350,7 @@ impl Ari {
     }
 
     /// Apply the envelope's dismissals, cards, notifications and alerts.
-    /// What shows under the answer: the first card, and a skill suggested.
+    /// What shows under the answer: each card, and a skill suggested.
     fn apply(
         self: &Rc<Self>,
         envelope: &PresentationEnvelope,
@@ -378,7 +378,7 @@ impl Ari {
             self.sound(alert.clone());
         }
         self.schedule();
-        let card = put.first().map(|card| Attachment::Card {
+        let cards = put.iter().map(|card| Attachment::Card {
             id: card.id.clone(),
         });
         let suggestion = envelope
@@ -388,7 +388,7 @@ impl Ari {
                 id: s.id.clone(),
                 name: s.name.clone(),
             });
-        card.into_iter().chain(suggestion).collect()
+        cards.chain(suggestion).collect()
     }
 
     /// Card `id` drawn as it is now, or None once it has gone.

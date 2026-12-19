@@ -3,13 +3,14 @@
 
 use std::rc::Rc;
 
+use ari_engine::slash_command::SlashCommand;
 use ari_engine::welcome::{self, Skill};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use tracing::warn;
 
 use super::Ari;
-use crate::chat::Offers;
+use crate::chat::{Command, Offers};
 use crate::preferences::CLOUD_PENDING;
 
 impl Ari {
@@ -29,6 +30,17 @@ impl Ari {
                 #[weak(rename_to = ari)]
                 self,
                 move || ari.browse_assistants()
+            )),
+            commands: Rc::new(glib::clone!(
+                #[weak(rename_to = ari)]
+                self,
+                #[upgrade_or_default]
+                move || commands(&ari.engine.language())
+            )),
+            read_aloud: Rc::new(glib::clone!(
+                #[weak(rename_to = ari)]
+                self,
+                move |text: &str| ari.read_aloud(text)
             )),
         }
     }
@@ -97,4 +109,16 @@ impl Ari {
                 .show_cloud_reminder(!picked && settings.boolean(CLOUD_PENDING));
         }
     }
+}
+
+/// The engine's typed commands, described in `locale`.
+fn commands(locale: &str) -> Vec<Command> {
+    SlashCommand::ALL
+        .into_iter()
+        .map(|command| Command {
+            name: command.name(),
+            description: command.description_for(locale),
+            takes_argument: command.takes_argument(),
+        })
+        .collect()
 }
