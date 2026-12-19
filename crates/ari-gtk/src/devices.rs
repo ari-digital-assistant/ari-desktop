@@ -1,6 +1,6 @@
 //! This computer among the user's paired devices: its identity, kept in the
 //! keyring with the other secrets since it holds a private key, and the link
-//! to the others on the local network (`ari_devices`). Preferences shows and
+//! to the others on the local network (`ari_devices`). Settings shows and
 //! changes them through [`Devices`].
 
 use std::cell::RefCell;
@@ -39,7 +39,7 @@ pub struct Devices {
     network: Arc<Network>,
     /// What's on standby on the phones, to send in turn.
     standby: mpsc::Sender<Vec<Item>>,
-    /// Told when the paired devices change: Preferences' pages, until they
+    /// Told when the paired devices change: Settings' pages, until they
     /// say they've gone.
     on_change: RefCell<Vec<Box<dyn Fn() -> glib::ControlFlow>>>,
 }
@@ -260,7 +260,7 @@ fn send_standby(network: &Arc<Network>) -> mpsc::Sender<Vec<Item>> {
     lists
 }
 
-/// Tell Preferences of each change, on the main loop.
+/// Tell Settings of each change, on the main loop.
 async fn follow(devices: std::rc::Weak<Devices>, mut changed: UnboundedReceiver<()>) {
     while changed.recv().await.is_some() {
         let Some(devices) = devices.upgrade() else {

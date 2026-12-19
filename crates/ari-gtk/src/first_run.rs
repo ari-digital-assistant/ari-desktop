@@ -1,6 +1,6 @@
 //! First run: pages over the window, the first time it opens on a fresh
 //! install, that get Ari listening and answering, and again from the main
-//! menu. They hold the same groups as Preferences, where all of it can be
+//! menu. They hold the same groups as Settings, where all of it can be
 //! changed later.
 
 use std::cell::RefCell;
@@ -20,6 +20,7 @@ use tokio::sync::mpsc::unbounded_channel;
 use crate::APP_ID;
 use crate::ari::Ari;
 use crate::hyprland::{self, Block};
+use crate::settings::SettingsHost;
 use crate::{preferences, shortcut, tuning};
 
 /// Set once first run has shown, or when the install was in use before it.
@@ -106,7 +107,7 @@ fn welcome(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::PreferencesPa
         APP_ID,
         &gettext("Welcome to Ari"),
         &gettext(
-            "Ari is an open-source assistant. A few steps get it listening and answering. Preferences can change any of it later.",
+            "Ari is an open-source assistant. A few steps get it listening and answering. You can change any of it later in Settings.",
         ),
         &start,
     ));
@@ -118,6 +119,7 @@ fn welcome(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::PreferencesPa
 /// Show `step` after the page showing now.
 fn push(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>, step: Step) {
     let settings = &ari.settings;
+    let host = SettingsHost::dialog(dialog);
     let page = adw::NavigationPage::builder().title(step.title()).build();
     let content: gtk4::Widget = match step {
         Step::Language => {
@@ -127,16 +129,16 @@ fn push(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>, step: Step) {
         }
         Step::Speech => {
             let content = adw::PreferencesPage::new();
-            preferences::add_recognition(&content, settings, ari, dialog);
+            preferences::add_recognition(&content, settings, ari, &host);
             content.add(&preferences::voice_group(settings, ari));
             content.upcast()
         }
-        Step::Assistant => preferences::assistant_page(settings, ari, dialog, true).upcast(),
+        Step::Assistant => preferences::assistant_page(settings, ari, &host, true).upcast(),
         Step::Microphone => microphone(dialog, &page, ari).upcast(),
         Step::Shortcut => {
             let content = adw::PreferencesPage::new();
-            content.add(&preferences::shortcut_group(ari, dialog));
-            content.add(&preferences::startup_group(dialog, settings));
+            content.add(&preferences::shortcut_group(ari, &host));
+            content.add(&preferences::startup_group(&host, settings));
             content.upcast()
         }
         Step::Done => done(dialog, ari).upcast(),

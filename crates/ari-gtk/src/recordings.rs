@@ -1,5 +1,5 @@
 //! The recordings the voice session can keep, for finding out why Ari woke
-//! by mistake or misheard: each kind off until switched on in Preferences.
+//! by mistake or misheard: each kind off until switched on in Settings.
 //! The engine writes them, a WAV and what was heard beside it, in a
 //! directory per kind under [`dir`], and drops the oldest past its caps;
 //! this counts, opens and deletes them.
@@ -46,7 +46,7 @@ fn delete_all(dir: &Path) -> io::Result<()> {
     }
 }
 
-/// `n` recordings of `bytes` in all, for Preferences. Kept out of the
+/// `n` recordings of `bytes` in all, for Settings. Kept out of the
 /// `glib::clone!` that calls it: xgettext doesn't look inside macros.
 fn describe(n: usize, bytes: u64) -> String {
     if n == 0 {
@@ -57,7 +57,7 @@ fn describe(n: usize, bytes: u64) -> String {
         .replace("{size}", &glib::format_size(bytes))
 }
 
-/// The Recordings group of Preferences: what to keep, and what's kept.
+/// The Recordings group of Settings: what to keep, and what's kept.
 pub fn group(settings: &gio::Settings) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Recordings"))

@@ -1,4 +1,7 @@
-//! The Preferences dialog.
+//! The settings pages, and the groups of them first run asks too.
+
+use std::cell::Cell;
+use std::rc::Rc;
 
 use ari_voice::tts_voices;
 use gettextrs::gettext;
@@ -6,7 +9,6 @@ use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
-use std::rc::Rc;
 
 use tracing::warn;
 
@@ -15,6 +17,7 @@ use crate::fields::{self, Changed};
 use crate::hyprland::Block;
 use crate::links::SEARCH_ENGINES;
 use crate::providers::{self, LANGUAGES, language_name};
+use crate::settings::{SettingsHost, SettingsPage};
 use crate::shortcut;
 use crate::skills::saving_failed;
 use crate::{
@@ -25,41 +28,72 @@ use crate::{
 /// Cloud was picked as the assistant, and none is installed yet.
 pub const CLOUD_PENDING: &str = "cloud-assistant-pending";
 
-/// Preferences' and first run's size: tall enough that most pages show whole
-/// rather than scrolling. A dialog never grows past the window it's shown on.
+/// First run's size: tall enough that most pages show whole rather than
+/// scrolling. A dialog never grows past the window it's shown on.
 pub const WIDTH: i32 = 720;
 pub const HEIGHT: i32 = 960;
 
-pub fn present(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
-    let dialog = adw::PreferencesDialog::builder()
-        .content_width(WIDTH)
-        .content_height(HEIGHT)
-        .build();
-
-    let page = adw::PreferencesPage::builder()
-        .title(gettext("General"))
-        .icon_name("preferences-system-symbolic")
-        .build();
-    page.add(&startup_group(&dialog, settings));
-    page.add(&shortcut_group(ari, &dialog));
-    page.add(&language_group(settings));
-    page.add(&conversation_group(settings));
-    page.add(&web_group(settings));
-    dialog.add(&page);
-    dialog.add(&speech_page(settings, ari, &dialog));
-    dialog.add(&assistant_page(settings, ari, &dialog, false));
-    dialog.add(&calendar_page::page(ari, &dialog));
-    if let Some(devices) = ari.devices.get() {
-        dialog.add(&pairing::page(devices, &dialog));
+/// Settings page `page`, built afresh so it shows how things are now.
+pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
+    let settings = &ari.settings;
+    match page {
+        SettingsPage::General => {
+            let built = adw::PreferencesPage::new();
+            built.add(&startup_group(host, settings));
+            built.add(&shortcut_group(ari, host));
+            built.add(&language_group(settings));
+            built.add(&web_group(settings));
+            built
+        }
+        SettingsPage::Devices => match ari.devices.get() {
+            Some(devices) => pairing::page(devices, host),
+            None => page_of(
+                &adw::PreferencesGroup::builder()
+                    .description(gettext(
+                        "Pairing hasn't started on this computer. If Ari has only just opened, try again in a moment.",
+                    ))
+                    .build(),
+            ),
+        },
+        SettingsPage::Calendar => calendar_page::page(ari, host),
+        SettingsPage::WakeWord => wake_page(settings, ari, host),
+        SettingsPage::Voice => page_of(&voice_group(settings, ari)),
+        SettingsPage::Conversation => page_of(&conversation_group(settings)),
+        SettingsPage::SpeechToText => {
+            let built = adw::PreferencesPage::new();
+            add_recognition(&built, settings, ari, host);
+            built
+        }
+        SettingsPage::Assistant => assistant_page(settings, ari, host, false),
+        SettingsPage::Developer => page_of(&recordings::group(settings)),
     }
-    dialog.present(app.active_window().as_ref());
+}
+
+fn page_of(group: &adw::PreferencesGroup) -> adw::PreferencesPage {
+    let page = adw::PreferencesPage::new();
+    page.add(group);
+    page
+}
+
+/// Run `changed` when setting `key` changes, for as long as `widget` lasts.
+fn on_setting_changed(
+    settings: &gio::Settings,
+    key: &str,
+    widget: &impl IsA<gtk4::Widget>,
+    changed: impl Fn(&gio::Settings) + 'static,
+) {
+    let id = settings.connect_changed(Some(key), move |settings, _| changed(settings));
+    let id = Cell::new(Some(id));
+    let settings = settings.clone();
+    widget.connect_destroy(move |_| {
+        if let Some(id) = id.take() {
+            settings.disconnect(id);
+        }
+    });
 }
 
 /// Start at Login, and on Hyprland the offer to add Ari to its config.
-pub fn startup_group(
-    dialog: &adw::PreferencesDialog,
-    settings: &gio::Settings,
-) -> adw::PreferencesGroup {
+pub fn startup_group(host: &SettingsHost, settings: &gio::Settings) -> adw::PreferencesGroup {
     let start = adw::SwitchRow::builder()
         .title(gettext("Start at Login"))
         .subtitle(gettext(
@@ -73,7 +107,7 @@ pub fn startup_group(
         .build();
     group.add(&start);
     if hyprland::running() {
-        group.add(&hyprland_row(dialog, settings));
+        group.add(&hyprland_row(host, settings));
     }
     group
 }
@@ -142,7 +176,7 @@ fn conversation_group(settings: &gio::Settings) -> adw::PreferencesGroup {
     ));
 
     let group = adw::PreferencesGroup::builder()
-        .title(gettext("Conversation"))
+        .title(gettext("Memory"))
         .build();
     group.add(&memory);
     group.add(&length);
@@ -204,22 +238,6 @@ pub fn choice_combo(
 /// The `speech-recognition` setting's values, in the order offered.
 const RECOGNITION: [&str; 3] = ["on-device", "openai", "self-hosted"];
 
-fn speech_page(
-    settings: &gio::Settings,
-    ari: &Rc<Ari>,
-    dialog: &adw::PreferencesDialog,
-) -> adw::PreferencesPage {
-    let page = adw::PreferencesPage::builder()
-        .title(gettext("Speech"))
-        .icon_name("audio-input-microphone-symbolic")
-        .build();
-    page.add(&wake_group(settings, ari, dialog));
-    add_recognition(&page, settings, ari, dialog);
-    page.add(&voice_group(settings, ari));
-    page.add(&recordings::group(settings));
-    page
-}
-
 /// How Ari turns speech into words: on this computer, with a model for
 /// Ari's language to download, or by a cloud service, with its address and
 /// key.
@@ -227,7 +245,7 @@ pub fn add_recognition(
     page: &adw::PreferencesPage,
     settings: &gio::Settings,
     ari: &Rc<Ari>,
-    dialog: &adw::PreferencesDialog,
+    host: &SettingsHost,
 ) {
     let labels = [
         gettext("On This Computer"),
@@ -252,7 +270,7 @@ pub fn add_recognition(
             "Paste your OpenAI API key. Nothing else to set up.",
         ))
         .build();
-    openai.add(&speech_key(ari, dialog));
+    openai.add(&speech_key(ari, host));
     let server = adw::PreferencesGroup::builder()
         .title(gettext("Your Own Server"))
         .description(gettext(
@@ -277,7 +295,7 @@ pub fn add_recognition(
         ));
         server.add(&row);
     }
-    server.add(&speech_key(ari, dialog));
+    server.add(&speech_key(ari, host));
     page.add(&models);
     page.add(&openai);
     page.add(&server);
@@ -311,61 +329,9 @@ const SENSITIVITIES: [&str; 3] = ["high", "medium", "low"];
 /// Whether Ari listens all the time for its name, which keeps the
 /// microphone on, how readily it wakes, and tuning that to the voices of the
 /// people who use it.
-fn wake_group(
-    settings: &gio::Settings,
-    ari: &Rc<Ari>,
-    dialog: &adw::PreferencesDialog,
-) -> adw::PreferencesGroup {
-    let listen = wake_switch(settings);
-
-    let labels = [gettext("High"), gettext("Medium"), gettext("Low")];
-    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-    let sensitivity = adw::ComboRow::builder()
-        .title(gettext("Sensitivity"))
-        .model(&gtk4::StringList::new(&labels))
-        .build();
-    let show = |row: &adw::ComboRow, at: usize| {
-        row.set_selected(at as u32);
-        row.set_subtitle(&match at {
-            0 => gettext("Wakes much more readily. Use it if Ari misses someone."),
-            2 => gettext("Strictest. Use it if Ari wakes when it shouldn't."),
-            _ => gettext("Recommended. Suits most voices and most rooms."),
-        });
-    };
-    let current = settings.string("wake-sensitivity");
-    show(
-        &sensitivity,
-        SENSITIVITIES
-            .iter()
-            .position(|s| *s == current)
-            .unwrap_or(1),
-    );
-    sensitivity.connect_selected_notify(glib::clone!(
-        #[weak]
-        settings,
-        move |row| {
-            let at = row.selected() as usize;
-            if let Some(value) = SENSITIVITIES.get(at) {
-                let _ = settings.set_string("wake-sensitivity", value);
-            }
-            show(row, at);
-        }
-    ));
-    // Tuning puts Ari on Medium.
-    settings.connect_changed(
-        Some("wake-sensitivity"),
-        glib::clone!(
-            #[weak]
-            sensitivity,
-            move |settings, key| {
-                let value = settings.string(key);
-                let at = SENSITIVITIES.iter().position(|s| *s == value).unwrap_or(1);
-                if sensitivity.selected() as usize != at {
-                    sensitivity.set_selected(at as u32);
-                }
-            }
-        ),
-    );
+fn wake_page(settings: &gio::Settings, ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
+    let listen = adw::PreferencesGroup::new();
+    listen.add(&wake_switch(settings));
 
     let tune = adw::ActionRow::builder()
         .title(gettext("Tune to Your Voices"))
@@ -380,9 +346,9 @@ fn wake_group(
         ari,
         #[weak]
         settings,
-        #[weak]
-        dialog,
-        move |_| dialog.push_subpage(&tuning::page(&ari, &settings))
+        #[strong]
+        host,
+        move |_| host.push(&tuning::page(&ari, &settings))
     ));
 
     let during_use = adw::SwitchRow::builder()
@@ -395,13 +361,67 @@ fn wake_group(
         .bind("tune-during-use", &during_use, "active")
         .build();
 
-    let group = adw::PreferencesGroup::builder()
-        .title(gettext("Wake Word"))
+    let tuning = adw::PreferencesGroup::builder()
+        .title(gettext("Tuning"))
         .build();
-    group.add(&listen);
-    group.add(&sensitivity);
-    group.add(&tune);
-    group.add(&during_use);
+    tuning.add(&tune);
+    tuning.add(&during_use);
+
+    let page = adw::PreferencesPage::new();
+    page.add(&listen);
+    page.add(&sensitivity_group(settings));
+    page.add(&tuning);
+    page
+}
+
+/// How readily Ari wakes, each choice with what it's for. Tuning changes it
+/// too, so the choice follows the setting.
+fn sensitivity_group(settings: &gio::Settings) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Sensitivity"))
+        .description(gettext(
+            "How eagerly Ari responds to your voice. If Ari activates when it shouldn't, lower this. If it doesn't activate when you want it to, raise this.",
+        ))
+        .build();
+    let choices = [
+        (
+            gettext("High"),
+            gettext("Fires much more readily. Use if Ari misses someone in your household."),
+        ),
+        (
+            gettext("Medium"),
+            gettext("Recommended. Suits most voices and most rooms."),
+        ),
+        (
+            gettext("Low"),
+            gettext("Strictest. Use if Ari wakes when it shouldn't."),
+        ),
+    ];
+    let chosen = |settings: &gio::Settings| {
+        let value = settings.string("wake-sensitivity");
+        SENSITIVITIES.iter().position(|s| *s == value).unwrap_or(1)
+    };
+    let at = chosen(settings);
+    let mut first = None;
+    let mut checks = Vec::new();
+    for (index, (value, words)) in SENSITIVITIES.into_iter().zip(choices).enumerate() {
+        let row = pick_row(
+            settings,
+            ("wake-sensitivity", value),
+            index == at,
+            words,
+            &mut first,
+        );
+        if let Some(check) = row.activatable_widget().and_downcast::<gtk4::CheckButton>() {
+            checks.push(check.downgrade());
+        }
+        group.add(&row);
+    }
+    on_setting_changed(settings, "wake-sensitivity", &group, move |settings| {
+        if let Some(check) = checks.get(chosen(settings)).and_then(|c| c.upgrade()) {
+            check.set_active(true);
+        }
+    });
     group
 }
 
@@ -635,7 +655,7 @@ fn download_state(
 
 /// The cloud transcription key, kept in the keyring. A saved key shows as
 /// dots, which typing replaces.
-fn speech_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PasswordEntryRow {
+fn speech_key(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PasswordEntryRow {
     const SAVED: &str = "••••••••";
     let (skill, key) = SPEECH_KEY;
     let entry = adw::PasswordEntryRow::builder()
@@ -661,18 +681,19 @@ fn speech_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PasswordEn
     entry.connect_apply(glib::clone!(
         #[weak]
         ari,
-        #[weak]
-        dialog,
+        #[strong]
+        host,
         move |entry| {
             let text = entry.text().trim().to_string();
             if text == SAVED {
                 return;
             }
+            let host = host.clone();
             glib::spawn_future_local(async move {
                 match ari.engine.settings.set(skill, key, &text, true).await {
                     Ok(()) => ari.follow_speech(),
                     Err(error) => {
-                        dialog.add_toast(adw::Toast::new(&saving_failed(&error)));
+                        host.toast(&saving_failed(&error));
                     }
                 }
             });
@@ -689,7 +710,7 @@ fn speech_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PasswordEn
 pub fn assistant_page(
     settings: &gio::Settings,
     ari: &Rc<Ari>,
-    dialog: &adw::PreferencesDialog,
+    host: &SettingsHost,
     offer_cloud: bool,
 ) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()
@@ -771,7 +792,7 @@ pub fn assistant_page(
         button.set_active(settings.boolean(CLOUD_PENDING) && active.is_empty());
     }
     models.set_visible(!builtin.is_empty() && active == builtin);
-    show_assistant_config(ari, &config, &config_rows, &active, dialog);
+    show_assistant_config(ari, &config, &config_rows, &active, host);
 
     for (button, id) in buttons {
         button.connect_toggled(glib::clone!(
@@ -785,15 +806,15 @@ pub fn assistant_page(
             config_rows,
             #[weak]
             models,
-            #[weak]
-            dialog,
+            #[strong]
+            host,
             #[strong]
             builtin,
             move |button| {
                 if button.is_active() {
                     let _ = settings.set_string("assistant", &id);
                     models.set_visible(!builtin.is_empty() && id == builtin);
-                    show_assistant_config(&ari, &config, &config_rows, &id, &dialog);
+                    show_assistant_config(&ari, &config, &config_rows, &id, &host);
                 }
             }
         ));
@@ -810,15 +831,15 @@ pub fn assistant_page(
             config_rows,
             #[weak]
             models,
-            #[weak]
-            dialog,
+            #[strong]
+            host,
             move |button| {
                 let _ = settings.set_boolean(CLOUD_PENDING, button.is_active());
                 if button.is_active() {
                     // Nothing answers until one is installed.
                     let _ = settings.set_string("assistant", "");
                     models.set_visible(false);
-                    show_assistant_config(&ari, &config, &config_rows, "", &dialog);
+                    show_assistant_config(&ari, &config, &config_rows, "", &host);
                 }
             }
         ));
@@ -883,7 +904,7 @@ fn show_assistant_config(
     group: &adw::PreferencesGroup,
     list: &gtk4::ListBox,
     id: &str,
-    dialog: &adw::PreferencesDialog,
+    host: &SettingsHost,
 ) {
     list.remove_all();
     // The on-device assistant's model is picked above, not by its settings.
@@ -895,14 +916,14 @@ fn show_assistant_config(
     group.set_visible(!fields.is_empty());
     let changed = Rc::new(Changed {
         failed: Box::new(glib::clone!(
-            #[weak]
-            dialog,
-            move |error| dialog.add_toast(adw::Toast::new(&saving_failed(&error)))
+            #[strong]
+            host,
+            move |error| host.toast(&saving_failed(&error))
         )),
         said: Box::new(glib::clone!(
-            #[weak]
-            dialog,
-            move |message| dialog.add_toast(adw::Toast::new(&message))
+            #[strong]
+            host,
+            move |message| host.toast(&message)
         )),
         saved: Box::new(glib::clone!(
             #[weak]
@@ -911,11 +932,11 @@ fn show_assistant_config(
             group,
             #[weak]
             list,
-            #[weak]
-            dialog,
+            #[strong]
+            host,
             #[to_owned]
             id,
-            move || show_assistant_config(&ari, &group, &list, &id, &dialog)
+            move || show_assistant_config(&ari, &group, &list, &id, &host)
         )),
     });
     for row in fields::rows(ari, id, &fields, changed) {
@@ -926,7 +947,7 @@ fn show_assistant_config(
 /// The offer to add Ari to Hyprland's config, which is what starts it at
 /// login there. Only while "Start at Login" is on, which also takes it out
 /// again when switched off (`autostart`).
-fn hyprland_row(dialog: &adw::PreferencesDialog, settings: &gio::Settings) -> adw::ActionRow {
+fn hyprland_row(host: &SettingsHost, settings: &gio::Settings) -> adw::ActionRow {
     let button = gtk4::Button::builder().valign(gtk4::Align::Center).build();
     let row = adw::ActionRow::builder()
         .title(gettext("Start with Hyprland"))
@@ -939,46 +960,36 @@ fn hyprland_row(dialog: &adw::PreferencesDialog, settings: &gio::Settings) -> ad
     show_hyprland_state(&row, &button);
 
     button.connect_clicked(glib::clone!(
-        #[weak]
-        dialog,
+        #[strong]
+        host,
         #[weak]
         row,
-        move |button| toggle_hyprland(&dialog, &row, button, Block::Autostart)
+        move |button| toggle_hyprland(&host, &row, button, Block::Autostart)
     ));
 
     // Switching "Start at Login" off takes Ari out of the config; show that
     // once the handler doing it has run.
-    let changed = settings.connect_changed(
-        Some(autostart::KEY),
+    on_setting_changed(
+        settings,
+        autostart::KEY,
+        &row,
         glib::clone!(
             #[weak]
             row,
             #[weak]
             button,
-            move |_, _| {
+            move |_| {
                 glib::idle_add_local_once(move || show_hyprland_state(&row, &button));
             }
         ),
     );
-    let settings = settings.clone();
-    let changed = std::cell::Cell::new(Some(changed));
-    dialog.connect_closed(move |_| {
-        if let Some(id) = changed.take() {
-            settings.disconnect(id);
-        }
-    });
 
     row
 }
 
 // Kept out of the `glib::clone!` above: xgettext doesn't look for strings
 // inside macro calls.
-fn toggle_hyprland(
-    dialog: &adw::PreferencesDialog,
-    row: &adw::ActionRow,
-    button: &gtk4::Button,
-    block: Block,
-) {
+fn toggle_hyprland(host: &SettingsHost, row: &adw::ActionRow, button: &gtk4::Button, block: Block) {
     if let Some(config) = hyprland::Config::find() {
         let result = match config.has(block) {
             Ok(true) => config.remove(block).map(|_| ()),
@@ -989,7 +1000,7 @@ fn toggle_hyprland(
             warn!(%error, path = %config.path().display(), "couldn't change the Hyprland config");
             let message = gettext("Couldn't change your Hyprland config: {}")
                 .replace("{}", &error.to_string());
-            dialog.add_toast(adw::Toast::new(&message));
+            host.toast(&message);
         }
     }
     match block {
@@ -1037,7 +1048,7 @@ fn show_hyprland_state(row: &adw::ActionRow, button: &gtk4::Button) {
 /// The shortcut that opens the command bar: on Hyprland a key Ari can add to
 /// its config, elsewhere the one the desktop's shortcuts portal holds, or,
 /// without the portal, how to bind one by hand.
-pub fn shortcut_group(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
+pub fn shortcut_group(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Command Bar"))
         .description(gettext(
@@ -1053,11 +1064,11 @@ pub fn shortcut_group(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::Pr
     if hyprland::running() {
         show_hyprland_shortcut(&row, &button);
         button.connect_clicked(glib::clone!(
-            #[weak]
-            dialog,
+            #[strong]
+            host,
             #[weak]
             row,
-            move |button| toggle_hyprland(&dialog, &row, button, Block::Shortcut)
+            move |button| toggle_hyprland(&host, &row, button, Block::Shortcut)
         ));
         return group;
     }

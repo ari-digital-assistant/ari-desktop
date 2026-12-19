@@ -1,4 +1,4 @@
-//! Preferences' Calendar & Tasks page: the CalDAV account, such as the
+//! Settings' Calendar & Tasks page: the CalDAV account, such as the
 //! user's Nextcloud, whose calendars and task lists skills add to.
 //!
 //! The words shown stay out of `glib::clone!`, where xgettext can't find
@@ -16,6 +16,7 @@ use libadwaita::prelude::*;
 use crate::ari::Ari;
 use crate::caldav::{Account, Client, Collection, Error};
 use crate::calendar::PASSWORD_KEY;
+use crate::settings::SettingsHost;
 use crate::skills::saving_failed;
 
 /// Shown in place of a saved password, which is never handed out.
@@ -33,7 +34,7 @@ struct Form {
     shown: Rc<RefCell<Vec<adw::ActionRow>>>,
 }
 
-pub fn page(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesPage {
+pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()
         .title(gettext("Calendar & Tasks"))
         .icon_name("x-office-calendar-symbolic")
@@ -95,8 +96,8 @@ pub fn page(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesP
     connect.connect_activated(glib::clone!(
         #[weak]
         ari,
-        #[weak]
-        dialog,
+        #[strong]
+        host,
         #[weak]
         server,
         #[weak]
@@ -118,14 +119,14 @@ pub fn page(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesP
                 removal,
                 shown: shown.clone(),
             };
-            connect_account(&ari, &dialog, form, connect);
+            connect_account(&ari, &host, form, connect);
         }
     ));
     remove.connect_activated(glib::clone!(
         #[weak]
         ari,
-        #[weak]
-        dialog,
+        #[strong]
+        host,
         #[weak]
         server,
         #[weak]
@@ -147,7 +148,7 @@ pub fn page(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::PreferencesP
                 removal,
                 shown: shown.clone(),
             };
-            confirm_removal(&ari, &dialog, form, button);
+            confirm_removal(&ari, &host, form, button);
         }
     ));
     page
@@ -178,12 +179,7 @@ fn saved_password(ari: &Ari) -> Option<String> {
 
 /// Find the calendars on the account typed in, then keep the account and
 /// show what's there, or say why not.
-fn connect_account(
-    ari: &Rc<Ari>,
-    dialog: &adw::PreferencesDialog,
-    form: Form,
-    connect: &adw::ButtonRow,
-) {
+fn connect_account(ari: &Rc<Ari>, host: &SettingsHost, form: Form, connect: &adw::ButtonRow) {
     let typed = form.password.text();
     let password = if typed == SAVED {
         saved_password(ari).unwrap_or_default()
@@ -196,14 +192,14 @@ fn connect_account(
         password,
     };
     if account.server.is_empty() || account.username.is_empty() || account.password.is_empty() {
-        dialog.add_toast(adw::Toast::new(&gettext(
+        host.toast(&gettext(
             "Fill in the server address, username and app password.",
-        )));
+        ));
         return;
     }
     connect.set_sensitive(false);
     connect.set_title(&gettext("Connecting…"));
-    let (ari, dialog, connect) = (ari.clone(), dialog.clone(), connect.clone());
+    let (ari, host, connect) = (ari.clone(), host.clone(), connect.clone());
     let title = gettext("Connect");
     glib::spawn_future_local(async move {
         let tried = account.clone();
@@ -215,12 +211,12 @@ fn connect_account(
         let collections = match discovered {
             Ok(collections) => collections,
             Err(error) => {
-                dialog.add_toast(adw::Toast::new(&describe(error)));
+                host.toast(&describe(error));
                 return;
             }
         };
         if let Err(error) = keep(&ari, &account).await {
-            dialog.add_toast(adw::Toast::new(&saving_failed(&error)));
+            host.toast(&saving_failed(&error));
         }
         show_found(&form, Some(&collections));
         form.removal.set_visible(true);
@@ -245,12 +241,7 @@ async fn keep(ari: &Ari, account: &Account) -> Result<(), String> {
         .await
 }
 
-fn confirm_removal(
-    ari: &Rc<Ari>,
-    dialog: &adw::PreferencesDialog,
-    form: Form,
-    button: &adw::ButtonRow,
-) {
+fn confirm_removal(ari: &Rc<Ari>, host: &SettingsHost, form: Form, button: &adw::ButtonRow) {
     let confirm = adw::AlertDialog::builder()
         .heading(gettext("Remove the calendar account?"))
         .body(gettext(
@@ -269,15 +260,15 @@ fn confirm_removal(
         glib::clone!(
             #[weak]
             ari,
-            #[weak]
-            dialog,
-            move |_, _| remove_account(&ari, &dialog, &form)
+            #[strong]
+            host,
+            move |_, _| remove_account(&ari, &host, &form)
         ),
     );
     confirm.present(Some(button));
 }
 
-fn remove_account(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog, form: &Form) {
+fn remove_account(ari: &Rc<Ari>, host: &SettingsHost, form: &Form) {
     ari.engine.calendar.set_account(None, Vec::new());
     let _ = ari.settings.set_string("caldav-server", "");
     let _ = ari.settings.set_string("caldav-username", "");
@@ -286,11 +277,11 @@ fn remove_account(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog, form: &Form) {
     form.password.set_text("");
     show_found(form, None);
     form.removal.set_visible(false);
-    let (ari, dialog) = (ari.clone(), dialog.clone());
+    let (ari, host) = (ari.clone(), host.clone());
     glib::spawn_future_local(async move {
         let (skill, key) = PASSWORD_KEY;
         if let Err(error) = ari.engine.settings.set(skill, key, "", true).await {
-            dialog.add_toast(adw::Toast::new(&saving_failed(&error)));
+            host.toast(&saving_failed(&error));
         }
     });
 }

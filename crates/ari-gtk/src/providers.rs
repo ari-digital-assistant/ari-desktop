@@ -20,7 +20,7 @@ pub fn language_name(code: &str) -> String {
     }
 }
 
-/// The language Ari answers in, changed from Preferences while it runs.
+/// The language Ari answers in, changed from Settings while it runs.
 pub struct Locale(RwLock<String>);
 
 impl Locale {

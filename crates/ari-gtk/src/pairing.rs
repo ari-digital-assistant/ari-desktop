@@ -1,4 +1,4 @@
-//! Preferences' Devices page: this computer's name, the devices paired with
+//! Settings' Devices page: this computer's name, the devices paired with
 //! it, and pairing more: a QR code for a phone to scan, or a short code for
 //! another computer to type.
 
@@ -13,13 +13,14 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::devices::Devices;
+use crate::settings::SettingsHost;
 
 /// Pixels a side for each of the QR code's squares, and the white margin
 /// around it, in squares, that scanners need.
 const MODULE: usize = 8;
 const QUIET: usize = 4;
 
-pub fn page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::PreferencesPage {
+pub fn page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::PreferencesPage {
     let name = adw::EntryRow::builder()
         .title(gettext("This Computer's Name"))
         .text(devices.name())
@@ -45,18 +46,18 @@ pub fn page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::Pref
         ))
         .build();
     let rows: Rc<RefCell<Vec<adw::ActionRow>>> = Rc::default();
-    show_paired(devices, dialog, &paired, &rows);
+    show_paired(devices, host, &paired, &rows);
     devices.on_change(glib::clone!(
         #[weak]
         paired,
         #[weak]
         devices,
-        #[weak]
-        dialog,
+        #[strong]
+        host,
         #[upgrade_or]
         glib::ControlFlow::Break,
         move || {
-            show_paired(&devices, &dialog, &paired, &rows);
+            show_paired(&devices, &host, &paired, &rows);
             glib::ControlFlow::Continue
         }
     ));
@@ -68,9 +69,9 @@ pub fn page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::Pref
     phone.connect_activated(glib::clone!(
         #[weak]
         devices,
-        #[weak]
-        dialog,
-        move |_| dialog.push_subpage(&qr_page(&devices, &dialog))
+        #[strong]
+        host,
+        move |_| host.push(&qr_page(&devices, &host))
     ));
     let computer = navigation_row(
         &gettext("Pair Another Computer"),
@@ -79,9 +80,9 @@ pub fn page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::Pref
     computer.connect_activated(glib::clone!(
         #[weak]
         devices,
-        #[weak]
-        dialog,
-        move |_| dialog.push_subpage(&code_page(&devices, &dialog))
+        #[strong]
+        host,
+        move |_| host.push(&code_page(&devices, &host))
     ));
     let pair = adw::PreferencesGroup::builder()
         .title(gettext("Pair"))
@@ -103,7 +104,7 @@ pub fn page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::Pref
 /// button.
 fn show_paired(
     devices: &Rc<Devices>,
-    dialog: &adw::PreferencesDialog,
+    host: &SettingsHost,
     group: &adw::PreferencesGroup,
     rows: &RefCell<Vec<adw::ActionRow>>,
 ) {
@@ -138,9 +139,9 @@ fn show_paired(
         remove.connect_clicked(glib::clone!(
             #[weak]
             devices,
-            #[weak]
-            dialog,
-            move |button| confirm_removal(&devices, &dialog, button, &member)
+            #[strong]
+            host,
+            move |button| confirm_removal(&devices, &host, button, &member)
         ));
         row.add_suffix(&remove);
         group.add(&row);
@@ -150,7 +151,7 @@ fn show_paired(
 
 fn confirm_removal(
     devices: &Rc<Devices>,
-    dialog: &adw::PreferencesDialog,
+    host: &SettingsHost,
     button: &gtk4::Button,
     member: &Member,
 ) {
@@ -173,13 +174,13 @@ fn confirm_removal(
         glib::clone!(
             #[weak]
             devices,
-            #[weak]
-            dialog,
+            #[strong]
+            host,
             move |_, _| {
-                let name = name.clone();
+                let (name, host) = (name.clone(), host.clone());
                 glib::spawn_future_local(async move {
                     if devices.remove(id).await.is_err() {
-                        dialog.add_toast(adw::Toast::new(&removal_failed(&name)));
+                        host.toast(&removal_failed(&name));
                     }
                 });
             }
@@ -189,7 +190,7 @@ fn confirm_removal(
 }
 
 /// A QR code for a phone to scan, closing once a device has paired.
-fn qr_page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::NavigationPage {
+fn qr_page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::NavigationPage {
     let content = column();
     match devices.invite() {
         Ok(invite) => match qr_texture(&invite.encode()) {
@@ -209,13 +210,13 @@ fn qr_page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::Navig
         Err(error) => content.append(&wrapped(&failed(&error))),
     }
     let page = subpage(&gettext("Pair a Phone"), &content);
-    close_on_pairing(devices, dialog, &page);
+    close_on_pairing(devices, host, &page);
     page
 }
 
 /// A short code for another computer to type, and a field to type the one
 /// it shows, closing once a device has paired.
-fn code_page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::NavigationPage {
+fn code_page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::NavigationPage {
     let content = column();
     match devices.offer_code() {
         Ok(code) => {
@@ -226,7 +227,7 @@ fn code_page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::Nav
                 .build();
             content.append(&shown);
             content.append(&wrapped(&gettext(
-                "On the other computer, open Ari's Preferences, then Devices, Pair Another Computer, and type this code. It works once, for five minutes.",
+                "On the other computer, open Ari's Settings, then Devices, Pair Another Computer, and type this code. It works once, for five minutes.",
             )));
         }
         Err(error) => content.append(&wrapped(&failed(&error))),
@@ -270,23 +271,19 @@ fn code_page(devices: &Rc<Devices>, dialog: &adw::PreferencesDialog) -> adw::Nav
         }
     ));
     let page = subpage(&gettext("Pair Another Computer"), &content);
-    close_on_pairing(devices, dialog, &page);
+    close_on_pairing(devices, host, &page);
     page
 }
 
 /// Close `page` when a device pairs while it's open, saying who with: the
 /// Devices page it goes back to lists them.
-fn close_on_pairing(
-    devices: &Rc<Devices>,
-    dialog: &adw::PreferencesDialog,
-    page: &adw::NavigationPage,
-) {
+fn close_on_pairing(devices: &Rc<Devices>, host: &SettingsHost, page: &adw::NavigationPage) {
     let before: Vec<_> = devices.paired().iter().map(Member::id).collect();
     devices.on_change(glib::clone!(
         #[weak]
         devices,
-        #[weak]
-        dialog,
+        #[strong]
+        host,
         #[weak]
         page,
         #[upgrade_or]
@@ -296,9 +293,9 @@ fn close_on_pairing(
             let Some(new) = paired.iter().find(|m| !before.contains(&m.id())) else {
                 return glib::ControlFlow::Continue;
             };
-            dialog.add_toast(adw::Toast::new(&paired_with(&new.name)));
+            host.toast(&paired_with(&new.name));
             if page.is_mapped() {
-                dialog.pop_subpage();
+                host.pop();
             }
             glib::ControlFlow::Break
         }

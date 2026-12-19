@@ -1,5 +1,5 @@
 //! The web pages Ari opens for a search or a journey, from the search engine
-//! and map the user picked in Preferences.
+//! and map the user picked in Settings.
 
 use gtk4::glib;
 

@@ -173,3 +173,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the same as the window, and a button in the header bar hides and shows it.
 - Cards, and the notices above the conversation, sit on a tint of the accent colour, as on
   Android, so they stand out from the window whatever the theme.
+- Settings live in the sidebar: its Settings row swaps Ari's pages for the settings pages,
+  under Android's headings and names, with a back arrow to Ari. Ctrl+, opens them, and
+  Preferences is gone from the main menu. Remembered facts move to Settings, Conversation,
+  and the wake word's sensitivity is a choice of three, each saying what it's for.
+- Lists of settings and timers sit a shade off the page, so they show under themes that
+  paint them the same as the window.

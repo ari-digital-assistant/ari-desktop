@@ -88,7 +88,7 @@ impl Ari {
         self.open_mic()
     }
 
-    /// Listen for the wake word, or stop, as Preferences says. While Ari
+    /// Listen for the wake word, or stop, as Settings says. While Ari
     /// listens for it the microphone stays open.
     pub(super) fn follow_wake(self: &Rc<Self>) {
         let on = self.settings.boolean("wake-word");
@@ -103,7 +103,7 @@ impl Ari {
         }
     }
 
-    /// Load the wake word at the sensitivity and on the ladder Preferences
+    /// Load the wake word at the sensitivity and on the ladder Settings
     /// hold, replacing the one listening, and listen for it. One load at a
     /// time, the latest settings last: two at once can finish in either
     /// order, and the older one's would stay.
@@ -135,7 +135,7 @@ impl Ari {
         });
     }
 
-    /// The wake word's sensitivity and tuned ladder, as Preferences hold them.
+    /// The wake word's sensitivity and tuned ladder, as Settings hold them.
     pub(super) fn wake_setting(&self) -> (WakeSensitivity, Option<TunedLadder>) {
         let name = self
             .settings
@@ -344,7 +344,7 @@ impl Ari {
         *self.cue.borrow_mut() = sound.and_then(|sound| alerts::cue(&sound, volume));
     }
 
-    /// Hand the engine how Preferences says to transcribe speech, and load
+    /// Hand the engine how Settings says to transcribe speech, and load
     /// the on-device model if that's what it says.
     pub fn follow_speech(&self) {
         let settings = &self.settings;
@@ -374,7 +374,7 @@ impl Ari {
         }
     }
 
-    /// Speak in the voice Preferences picks for Ari's language, or the
+    /// Speak in the voice Settings picks for Ari's language, or the
     /// recommended one, once it's downloaded. Until then Ari answers in
     /// writing only.
     pub fn follow_voice(&self) {
@@ -399,7 +399,7 @@ pub enum Download {
 
 impl Ari {
     /// Download `model`, or follow the download already under way. It goes
-    /// on with Preferences closed, and its model loads once it's done.
+    /// on with Settings closed, and its model loads once it's done.
     pub fn download_speech(self: &Rc<Self>, model: SttModel) -> watch::Receiver<Download> {
         self.download(
             model.id,
@@ -497,7 +497,7 @@ impl Ari {
 fn trouble(error: &SessionError) -> Option<String> {
     match error {
         SessionError::NoSpeechModel => Some(gettext(
-            "I need a speech model first. Download one in Preferences, under Speech.",
+            "I need a speech model first. Download one in Settings, under Speech to Text.",
         )),
         // Nothing was said: nothing to say about it.
         SessionError::NoSpeech => None,

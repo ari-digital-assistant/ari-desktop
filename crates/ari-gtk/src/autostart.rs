@@ -1,4 +1,4 @@
-//! Preferences → "Start at Login", on by default.
+//! Settings → "Start at Login", on by default.
 //!
 //! Ari runs in the background whatever this says; the setting only decides
 //! whether it also starts when the user logs in. Inside Flatpak the Background

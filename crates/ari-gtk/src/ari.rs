@@ -124,7 +124,7 @@ pub struct Ari {
 }
 
 impl Ari {
-    /// Use the calendar account Preferences keep, and find its calendars,
+    /// Use the calendar account Settings keep, and find its calendars,
     /// again every ten minutes: the task lists' names are what Ari hears.
     fn follow_calendar(&self) {
         let server = self.settings.string("caldav-server").to_string();
@@ -332,7 +332,7 @@ impl Ari {
         });
     }
 
-    /// Hand the engine each setting as Preferences changes it.
+    /// Hand the engine each setting as Settings changes it.
     fn follow(self: &Rc<Self>, settings: &gio::Settings) {
         settings.connect_changed(
             None,
@@ -377,7 +377,7 @@ impl Ari {
         );
     }
 
-    /// Hand the engine the assistant Preferences picks, and the on-device
+    /// Hand the engine the assistant Settings picks, and the on-device
     /// model if it's that one.
     fn follow_assistant(&self) {
         self.engine.set_assistant(
@@ -401,7 +401,7 @@ impl Ari {
         )
     }
 
-    /// Have the voice session keep the recordings Preferences ask for.
+    /// Have the voice session keep the recordings Settings ask for.
     fn follow_recordings(&self) {
         let settings = &self.settings;
         self.engine.keep_audio(KeepAudio {

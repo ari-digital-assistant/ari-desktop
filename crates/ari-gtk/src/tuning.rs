@@ -1,5 +1,5 @@
 //! Tuning the wake word's sensitivity to the people who use it, a page in
-//! Preferences. Ari listens to the room, then asks for the wake phrase and for
+//! Settings. Ari listens to the room, then asks for the wake phrase and for
 //! things that aren't it, in turn, with a cue before each. The engine works
 //! out where each take sits (`ari_voice::tuning`) and fits the household's
 //! ladder to the sessions (`ari_voice::ladder::fit`), which Ari then listens

@@ -257,7 +257,7 @@ fn ask_review() {
     app.send_notification(Some("wake-review"), &notification);
 }
 
-/// A sensitivity's name in Preferences.
+/// A sensitivity's name in Settings.
 fn label(level: WakeSensitivity) -> String {
     match level {
         WakeSensitivity::High => gettext("High"),

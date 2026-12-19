@@ -18,6 +18,7 @@ use crate::cider::{self, Cider};
 use crate::fields::{self, Changed};
 use crate::links::MAPS;
 use crate::providers::language_name;
+use crate::settings::SettingsHost;
 use crate::{calendar_page, markdown, music, preferences};
 
 /// One row of either list.
@@ -547,7 +548,7 @@ impl SkillsPage {
             .heading(gettext("Use {} as Your Assistant?").replace("{}", name))
             .body(
                 gettext(
-                    "{} can answer whatever no skill does. You can change this in Preferences.",
+                    "{} can answer whatever no skill does. You can change this in Settings, under Assistant.",
                 )
                 .replace("{}", name),
             )
@@ -996,7 +997,7 @@ impl SkillsPage {
         self.ari.engine.music.choose(service, on);
     }
 
-    /// The calendar account, opening Preferences' page for it in place.
+    /// The calendar account, opening Settings' page for it in place.
     fn account_row(
         self: &Rc<Self>,
         id: &str,
@@ -1026,7 +1027,10 @@ impl SkillsPage {
             move |row| {
                 let view = adw::ToolbarView::new();
                 view.add_top_bar(&adw::HeaderBar::new());
-                view.set_content(Some(&calendar_page::page(&page.ari, &dialog)));
+                view.set_content(Some(&calendar_page::page(
+                    &page.ari,
+                    &SettingsHost::dialog(&dialog),
+                )));
                 let account = adw::NavigationPage::builder()
                     .title(&title)
                     .child(&view)

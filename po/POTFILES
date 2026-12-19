@@ -15,6 +15,7 @@ crates/ari-gtk/src/pairing.rs
 crates/ari-gtk/src/preferences.rs
 crates/ari-gtk/src/recordings.rs
 crates/ari-gtk/src/remembered.rs
+crates/ari-gtk/src/settings.rs
 crates/ari-gtk/src/shortcut.rs
 crates/ari-gtk/src/signin.rs
 crates/ari-gtk/src/skills.rs

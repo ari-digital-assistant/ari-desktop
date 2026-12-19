@@ -1,11 +1,12 @@
-//! The main window: a sidebar of pages, which a button shows and hides, and
-//! the page picked in it. Closing it only hides it, so the same window comes
-//! back.
+//! The main window: a sidebar, which a button shows and hides, and the page
+//! picked in it. The sidebar lists Ari's pages, or once its Settings row is
+//! picked, the settings pages under their headings. Closing the window only
+//! hides it, so the same window comes back.
 
 use std::cell::Cell;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
-use gettextrs::{gettext, ngettext};
+use gettextrs::gettext;
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
@@ -14,7 +15,9 @@ use libadwaita::prelude::*;
 use crate::APP_ID;
 use crate::ari::Ari;
 use crate::chat::ChatPage;
-use crate::remembered::RememberedPage;
+use crate::preferences;
+use crate::remembered::Remembered;
+use crate::settings::{SettingsHost, SettingsPage};
 use crate::skills::SkillsPage;
 use crate::timers::TimersPage;
 
@@ -23,23 +26,16 @@ pub enum Page {
     Conversation,
     Timers,
     Skills,
-    Remembered,
 }
 
 impl Page {
-    const ALL: [Page; 4] = [
-        Page::Conversation,
-        Page::Timers,
-        Page::Skills,
-        Page::Remembered,
-    ];
+    const ALL: [Page; 3] = [Page::Conversation, Page::Timers, Page::Skills];
 
     fn name(self) -> &'static str {
         match self {
             Page::Conversation => "conversation",
             Page::Timers => "timers",
             Page::Skills => "skills",
-            Page::Remembered => "remembered",
         }
     }
 
@@ -48,7 +44,6 @@ impl Page {
             Page::Conversation => gettext("Conversation"),
             Page::Timers => gettext("Timers and Alarms"),
             Page::Skills => gettext("Skills"),
-            Page::Remembered => gettext("Remembered"),
         }
     }
 
@@ -57,21 +52,41 @@ impl Page {
             Page::Conversation => "chat-message-new-symbolic",
             Page::Timers => "alarm-symbolic",
             Page::Skills => "view-grid-symbolic",
-            Page::Remembered => "user-bookmarks-symbolic",
         }
     }
 }
 
+/// What the window shows: one of Ari's pages, or a settings page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shown {
+    Page(Page),
+    Settings(SettingsPage),
+}
+
+/// The content stack's child holding the settings page showing.
+const SETTINGS: &str = "settings";
+/// The page under any a settings page opens.
+const ROOT: &str = "root";
+
 pub struct Window {
     window: adw::ApplicationWindow,
+    ari: Weak<Ari>,
     pub chat: Rc<ChatPage>,
-    pub remembered: RememberedPage,
+    remembered: Remembered,
     pub timers: TimersPage,
     skills: Rc<SkillsPage>,
     toasts: adw::ToastOverlay,
+    split: adw::OverlaySplitView,
+    /// Ari's pages, or the settings pages.
+    sidebar: gtk4::Stack,
     pages: gtk4::ListBox,
+    settings_list: gtk4::ListBox,
+    content: gtk4::Stack,
+    settings_page: adw::Bin,
+    navigation: adw::NavigationView,
+    /// The page of Ari's shown last, to go back to from settings.
     page: Cell<Page>,
-    facts: Cell<usize>,
+    shown: Cell<Shown>,
     title: adw::WindowTitle,
     new_conversation: gtk4::Button,
 }
@@ -99,7 +114,7 @@ impl Window {
             ari.offers(),
         );
         let timers = TimersPage::new(ari);
-        let remembered = RememberedPage::new(glib::clone!(
+        let remembered = Remembered::new(glib::clone!(
             #[weak]
             ari,
             move |fact| ari.delete_fact(&fact)
@@ -107,16 +122,17 @@ impl Window {
         let toasts = adw::ToastOverlay::new();
         let skills = SkillsPage::new(ari, &toasts);
 
-        let stack = gtk4::Stack::new();
+        let content = gtk4::Stack::new();
         for page in Page::ALL {
             let child: gtk4::Widget = match page {
                 Page::Conversation => chat.root.clone().upcast(),
-                Page::Remembered => remembered.root.clone().upcast(),
                 Page::Skills => skills.root.clone().upcast(),
                 Page::Timers => timers.root.clone().upcast(),
             };
-            stack.add_named(&child, Some(page.name()));
+            content.add_named(&child, Some(page.name()));
         }
+        let settings_page = adw::Bin::new();
+        content.add_named(&settings_page, Some(SETTINGS));
 
         let new_conversation = gtk4::Button::builder()
             .icon_name("document-edit-symbolic")
@@ -127,39 +143,93 @@ impl Window {
             ari,
             move |_| ari.new_conversation()
         ));
-        // One button for each place the sidebar can be toggled from: in the
-        // sidebar while it shows, on the page while it's hidden.
-        let hide_sidebar = gtk4::ToggleButton::builder()
-            .icon_name("sidebar-show-symbolic")
-            .tooltip_text(gettext("Hide Sidebar"))
-            .build();
-        let show_sidebar = gtk4::ToggleButton::builder()
-            .icon_name("sidebar-show-symbolic")
-            .tooltip_text(gettext("Show Sidebar"))
-            .build();
+        // A button for each place the sidebar can be toggled from: each of
+        // its two headers while it shows, the page's while it's hidden.
+        let toggle = |tooltip: String| {
+            gtk4::ToggleButton::builder()
+                .icon_name("sidebar-show-symbolic")
+                .tooltip_text(tooltip)
+                .build()
+        };
+        let hide_sidebar = toggle(gettext("Hide Sidebar"));
+        let hide_settings_sidebar = toggle(gettext("Hide Sidebar"));
+        let show_sidebar = toggle(gettext("Show Sidebar"));
         let title = adw::WindowTitle::new("", "");
         let header = adw::HeaderBar::builder().title_widget(&title).build();
         header.pack_start(&show_sidebar);
         header.pack_end(&new_conversation);
-        let content = adw::ToolbarView::new();
-        content.add_top_bar(&header);
-        content.set_content(Some(&stack));
+        let main = adw::ToolbarView::new();
+        main.add_top_bar(&header);
+        main.set_content(Some(&content));
+        // Pages a settings page opens, such as tuning, go over it.
+        let navigation = adw::NavigationView::new();
+        navigation.add(
+            &adw::NavigationPage::builder()
+                .title("Ari")
+                .tag(ROOT)
+                .child(&main)
+                .build(),
+        );
 
         let pages = gtk4::ListBox::builder()
             .css_classes(["navigation-sidebar"])
+            .vexpand(true)
             .build();
         for page in Page::ALL {
-            pages.append(&sidebar_row(page));
+            pages.append(&sidebar_row(page.icon(), &page.title()));
         }
-        let sidebar = adw::ToolbarView::new();
-        sidebar.add_top_bar(&sidebar_header(&hide_sidebar));
-        sidebar.set_content(Some(&pages));
+        let open_settings = gtk4::ListBox::builder()
+            .css_classes(["navigation-sidebar"])
+            .selection_mode(gtk4::SelectionMode::None)
+            .build();
+        let settings_row = sidebar_row("emblem-system-symbolic", &gettext("Settings"));
+        settings_row.append(&gtk4::Image::from_icon_name("go-next-symbolic"));
+        open_settings.append(&settings_row);
+        let column = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .build();
+        column.append(&pages);
+        column.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        column.append(&open_settings);
+        let ari_sidebar = adw::ToolbarView::new();
+        ari_sidebar.add_top_bar(&sidebar_header(&hide_sidebar));
+        ari_sidebar.set_content(Some(&column));
+
+        let settings_list = settings_list();
+        let back = gtk4::Button::builder()
+            .icon_name("go-previous-symbolic")
+            .tooltip_text(gettext("Back to Ari"))
+            .build();
+        let settings_header = adw::HeaderBar::builder()
+            .title_widget(
+                &gtk4::Label::builder()
+                    .label(gettext("Settings"))
+                    .css_classes(["heading"])
+                    .build(),
+            )
+            .build();
+        settings_header.pack_start(&back);
+        settings_header.pack_end(&hide_settings_sidebar);
+        let settings_sidebar = adw::ToolbarView::new();
+        settings_sidebar.add_top_bar(&settings_header);
+        settings_sidebar.set_content(Some(
+            &gtk4::ScrolledWindow::builder()
+                .hscrollbar_policy(gtk4::PolicyType::Never)
+                .child(&settings_list)
+                .build(),
+        ));
+
+        let sidebar = gtk4::Stack::builder()
+            .transition_type(gtk4::StackTransitionType::SlideLeftRight)
+            .build();
+        sidebar.add_named(&ari_sidebar, Some("ari"));
+        sidebar.add_named(&settings_sidebar, Some(SETTINGS));
 
         let split = adw::OverlaySplitView::builder()
             .sidebar(&sidebar)
-            .content(&content)
+            .content(&navigation)
             .build();
-        for toggle in [&hide_sidebar, &show_sidebar] {
+        for toggle in [&hide_sidebar, &hide_settings_sidebar, &show_sidebar] {
             split
                 .bind_property("show-sidebar", toggle, "active")
                 .bidirectional()
@@ -209,41 +279,54 @@ impl Window {
 
         let window = Rc::new(Self {
             window,
+            ari: Rc::downgrade(ari),
             chat,
             remembered,
             timers,
             skills,
             toasts,
+            split,
+            sidebar,
             pages: pages.clone(),
+            settings_list: settings_list.clone(),
+            content,
+            settings_page,
+            navigation,
             page: Cell::new(Page::Conversation),
-            facts: Cell::new(0),
+            shown: Cell::new(Shown::Page(Page::Conversation)),
             title,
             new_conversation,
         });
         pages.connect_row_activated(glib::clone!(
             #[weak]
             window,
-            #[weak]
-            stack,
-            #[weak]
-            split,
             move |_, row| {
-                let page = Page::ALL[row.index() as usize];
-                stack.set_visible_child_name(page.name());
-                window.page.set(page);
-                window.show_title();
-                // A narrow window's sidebar lies over the page: picking a
-                // page puts it away.
-                if split.is_collapsed() {
-                    split.set_show_sidebar(false);
-                }
-                if page == Page::Skills {
-                    window.skills.refresh();
+                window.show_page(Page::ALL[row.index() as usize]);
+                window.put_sidebar_away();
+            }
+        ));
+        open_settings.connect_row_activated(glib::clone!(
+            #[weak]
+            window,
+            move |_, _| window.open_settings()
+        ));
+        settings_list.connect_row_activated(glib::clone!(
+            #[weak]
+            window,
+            move |_, row| {
+                if let Some(page) = SettingsPage::ALL.get(row.index() as usize) {
+                    window.show_settings(*page);
+                    window.put_sidebar_away();
                 }
             }
         ));
+        back.connect_clicked(glib::clone!(
+            #[weak]
+            window,
+            move |_| window.back_to_ari()
+        ));
         pages.select_row(pages.row_at_index(0).as_ref());
-        window.show_title();
+        window.show_page(Page::Conversation);
         window
     }
 
@@ -261,10 +344,71 @@ impl Window {
 
     /// Show page `page`, as picking it in the sidebar does.
     pub fn select(&self, page: Page) {
+        self.sidebar.set_visible_child_name("ari");
+        self.select_row(page);
+        self.show_page(page);
+        self.put_sidebar_away();
+    }
+
+    /// Swap the sidebar for the settings pages, and show the first.
+    pub fn open_settings(&self) {
+        self.sidebar.set_visible_child_name(SETTINGS);
+        self.split.set_show_sidebar(true);
+        self.settings_list
+            .select_row(self.settings_list.row_at_index(0).as_ref());
+        self.show_settings(SettingsPage::General);
+    }
+
+    /// Put Ari's pages back in the sidebar, and the one shown last.
+    fn back_to_ari(&self) {
+        self.sidebar.set_visible_child_name("ari");
+        let page = self.page.get();
+        self.select_row(page);
+        self.show_page(page);
+    }
+
+    fn select_row(&self, page: Page) {
         let index = Page::ALL.iter().position(|p| *p == page).unwrap_or(0);
-        if let Some(row) = self.pages.row_at_index(index as i32) {
-            self.pages.select_row(Some(&row));
-            row.emit_activate();
+        self.pages
+            .select_row(self.pages.row_at_index(index as i32).as_ref());
+    }
+
+    fn show_page(&self, page: Page) {
+        self.navigation.pop_to_tag(ROOT);
+        self.content.set_visible_child_name(page.name());
+        // Built again each time, so let the last one go.
+        self.settings_page.set_child(None::<&gtk4::Widget>);
+        self.page.set(page);
+        self.shown.set(Shown::Page(page));
+        self.show_title();
+        if page == Page::Skills {
+            self.skills.refresh();
+        }
+    }
+
+    /// Show settings page `page`, built afresh so it shows how things are
+    /// now.
+    fn show_settings(&self, page: SettingsPage) {
+        let Some(ari) = self.ari.upgrade() else {
+            return;
+        };
+        let host = SettingsHost::window(&self.toasts, &self.navigation);
+        let built = preferences::page(page, &ari, &host);
+        if page == SettingsPage::Conversation {
+            built.add(&self.remembered.group());
+        }
+        self.navigation.pop_to_tag(ROOT);
+        self.settings_page.set_child(Some(&built));
+        self.content.set_visible_child_name(SETTINGS);
+        self.shown.set(Shown::Settings(page));
+        self.show_title();
+    }
+
+    /// A narrow window's sidebar lies over the page: picking a page puts it
+    /// away.
+    fn put_sidebar_away(&self) {
+        if self.split.is_collapsed() {
+            self.split.set_show_sidebar(false);
         }
     }
 
@@ -300,29 +444,21 @@ impl Window {
 
     pub fn show_facts(&self, facts: &[String]) {
         self.remembered.show(facts);
-        self.facts.set(facts.len());
-        self.show_title();
     }
 
     fn show_title(&self) {
-        let page = self.page.get();
-        self.title.set_title(&page.title());
-        let subtitle = match page {
-            Page::Remembered => {
-                let count = self.facts.get();
-                ngettext("{} fact", "{} facts", count as u32).replace("{}", &count.to_string())
-            }
-            _ => String::new(),
-        };
-        self.title.set_subtitle(&subtitle);
+        let shown = self.shown.get();
+        self.title.set_title(&match shown {
+            Shown::Page(page) => page.title(),
+            Shown::Settings(page) => page.title(),
+        });
         self.new_conversation
-            .set_visible(page == Page::Conversation);
+            .set_visible(shown == Shown::Page(Page::Conversation));
     }
 }
 
 fn sidebar_header(hide_sidebar: &gtk4::ToggleButton) -> adw::HeaderBar {
     let menu = gio::Menu::new();
-    menu.append(Some(&gettext("_Preferences")), Some("app.preferences"));
     menu.append(Some(&gettext("_Set Up Ari")), Some("app.setup"));
     menu.append(Some(&gettext("_About Ari")), Some("app.about"));
     let menu_button = gtk4::MenuButton::builder()
@@ -350,9 +486,50 @@ fn sidebar_header(hide_sidebar: &gtk4::ToggleButton) -> adw::HeaderBar {
     header
 }
 
-fn sidebar_row(page: Page) -> gtk4::Box {
+fn sidebar_row(icon: &str, title: &str) -> gtk4::Box {
     let row = gtk4::Box::builder().spacing(12).build();
-    row.append(&gtk4::Image::from_icon_name(page.icon()));
-    row.append(&gtk4::Label::new(Some(&page.title())));
+    row.append(&gtk4::Image::from_icon_name(icon));
+    row.append(
+        &gtk4::Label::builder()
+            .label(title)
+            .xalign(0.0)
+            .hexpand(true)
+            .build(),
+    );
     row
+}
+
+/// The settings pages, each under its section's heading.
+fn settings_list() -> gtk4::ListBox {
+    let list = gtk4::ListBox::builder()
+        .css_classes(["navigation-sidebar"])
+        .build();
+    for page in SettingsPage::ALL {
+        list.append(&sidebar_row(page.icon(), &page.title()));
+    }
+    let sections = SettingsPage::ALL.map(SettingsPage::section);
+    list.set_header_func(move |row, before| {
+        let section = sections.get(row.index() as usize);
+        let starts = match before {
+            Some(before) => sections.get(before.index() as usize) != section,
+            None => true,
+        };
+        match section.filter(|_| starts) {
+            Some(section) if row.header().is_none() => {
+                row.set_header(Some(
+                    &gtk4::Label::builder()
+                        .label(section.title())
+                        .xalign(0.0)
+                        .margin_top(if before.is_some() { 18 } else { 6 })
+                        .margin_bottom(6)
+                        .margin_start(12)
+                        .css_classes(["caption-heading", "dim-label"])
+                        .build(),
+                ));
+            }
+            Some(_) => {}
+            None => row.set_header(None::<&gtk4::Widget>),
+        }
+    });
+    list
 }

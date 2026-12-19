@@ -133,7 +133,7 @@ pub enum Event {
     FalseWake,
 }
 
-/// How the user wants speech transcribed, as Preferences sets it.
+/// How the user wants speech transcribed, as Settings sets it.
 #[derive(Debug, Clone, Default)]
 pub struct Speech {
     /// The cloud service, or None for on this computer.
@@ -144,7 +144,7 @@ pub struct Speech {
     pub model: Option<String>,
 }
 
-/// Which recordings the voice session keeps, as Preferences says.
+/// Which recordings the voice session keeps, as Settings says.
 #[derive(Debug, Clone, Copy)]
 pub struct KeepAudio {
     pub false_wakes: bool,
@@ -164,7 +164,7 @@ pub fn conversation_length(name: &str) -> ConversationLength {
 /// How the engine starts: what the user set, and where its files go.
 pub struct Setup<'a> {
     pub dir: &'a Path,
-    /// Where the voice session keeps the recordings Preferences ask for.
+    /// Where the voice session keeps the recordings Settings ask for.
     pub recordings: PathBuf,
     pub facts: Vec<String>,
     pub language: String,
@@ -751,7 +751,7 @@ impl SessionHost for Host {
     }
 
     /// The downloaded on-device model for Ari's language: the one picked in
-    /// Preferences while it serves the language, else the recommended one.
+    /// Settings while it serves the language, else the recommended one.
     fn load_speech_model(&self) -> bool {
         let Some(pipeline) = self.pipeline.get().and_then(Weak::upgrade) else {
             return false;

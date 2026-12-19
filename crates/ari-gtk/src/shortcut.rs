@@ -1,7 +1,7 @@
 //! The shortcut that opens the command bar from anywhere, through the
 //! desktop's GlobalShortcuts portal. GNOME 48 and later and KDE ask the user
 //! to accept it, suggesting Super+A, and can change it later. Hyprland's
-//! portal leaves binding keys to its config, which Preferences can add the
+//! portal leaves binding keys to its config, which Settings can add the
 //! key to (`hyprland::Block::Shortcut`). Anywhere else, `ari-gtk --listen`
 //! can be bound to a key in the desktop's own settings.
 
@@ -23,7 +23,7 @@ const LISTEN: &str = "listen";
 /// What the portal suggests, in the XDG shortcuts notation.
 const SUGGESTED: &str = "LOGO+a";
 
-/// Where the shortcut is, as Preferences shows it.
+/// Where the shortcut is, as Settings shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum State {
     /// Not known yet, or the desktop has no shortcuts portal.

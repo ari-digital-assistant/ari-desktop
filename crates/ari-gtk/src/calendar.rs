@@ -1,7 +1,7 @@
 //! The user's calendars and task lists for skills, from the CalDAV account
-//! set up in Preferences. Skills call on the engine's threads, so each call
+//! set up in Settings. Skills call on the engine's threads, so each call
 //! goes to the server there; the calendars found are kept for ten minutes,
-//! and Preferences' pickers draw from what's kept.
+//! and Settings' pickers draw from what's kept.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};

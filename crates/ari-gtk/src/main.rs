@@ -44,6 +44,7 @@ mod presence;
 mod providers;
 mod recordings;
 mod remembered;
+mod settings;
 mod shortcut;
 mod signin;
 mod skill_settings;
@@ -151,7 +152,7 @@ fn main() -> glib::ExitCode {
             load_style();
             match Ari::start(&settings, tokio.clone()) {
                 Ok(started) => {
-                    install_actions(app, &settings, &started);
+                    install_actions(app, &started);
                     let _ = ari.set(started);
                 }
                 Err(error) => {
@@ -212,18 +213,18 @@ fn load_style() {
     );
 }
 
-fn install_actions(app: &adw::Application, settings: &gio::Settings, ari: &Rc<Ari>) {
-    let preferences = gio::SimpleAction::new("preferences", None);
-    let settings = settings.clone();
-    preferences.connect_activate(glib::clone!(
+fn install_actions(app: &adw::Application, ari: &Rc<Ari>) {
+    // Settings live in the window's sidebar.
+    let open_settings = gio::SimpleAction::new("settings", None);
+    open_settings.connect_activate(glib::clone!(
         #[weak]
         app,
         #[weak]
         ari,
-        move |_, _| preferences::present(&app, &settings, &ari)
+        move |_, _| ari.present(&app).open_settings()
     ));
-    app.add_action(&preferences);
-    app.set_accels_for_action("app.preferences", &["<Control>comma"]);
+    app.add_action(&open_settings);
+    app.set_accels_for_action("app.settings", &["<Control>comma"]);
 
     let listen = gio::SimpleAction::new("listen", None);
     listen.connect_activate(glib::clone!(
