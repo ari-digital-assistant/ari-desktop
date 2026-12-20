@@ -47,6 +47,9 @@ use crate::window::{Page, Window};
 use crate::{first_run, llm_models, preferences, providers, recordings, sleep, store};
 use presentation::Pressed;
 
+/// The cloud assistant that answered last, kept for the next start.
+const LAST_CLOUD_ASSISTANT: &str = "last-cloud-assistant";
+
 pub struct Ari {
     pub engine: Engine,
     pub settings: gio::Settings,
@@ -164,6 +167,9 @@ impl Ari {
             language: providers::language(&settings.string("language")),
             conversation_memory: settings.boolean("conversation-memory"),
             conversation_length: conversation_length(&settings.string("conversation-length")),
+            handoff: settings.boolean(preferences::HANDOFF),
+            last_cloud_assistant: Some(settings.string(LAST_CLOUD_ASSISTANT).to_string())
+                .filter(|id| !id.is_empty()),
             music_services: settings.get("music-services"),
             tokio,
         })?;
@@ -374,6 +380,7 @@ impl Ari {
                         }
                         "conversation-length" => engine
                             .set_conversation_length(conversation_length(&settings.string(key))),
+                        preferences::HANDOFF => engine.set_handoff_enabled(settings.boolean(key)),
                         "assistant" | "assistant-model" => {
                             ari.follow_assistant();
                             ari.show_cloud_reminder();
@@ -600,6 +607,24 @@ impl Ari {
         self.keep_facts(facts);
     }
 
+    /// Keep the cloud assistant that answered last, so the on-device
+    /// assistant still offers it first after a restart. Read after every
+    /// turn, since any cloud answer can change it.
+    fn remember_cloud_assistant(self: &Rc<Self>) {
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = ari)]
+            self,
+            async move {
+                let Some(id) = ari.engine.last_cloud_assistant().await else {
+                    return;
+                };
+                if ari.settings.string(LAST_CLOUD_ASSISTANT) != id {
+                    let _ = ari.settings.set_string(LAST_CLOUD_ASSISTANT, &id);
+                }
+            }
+        ));
+    }
+
     fn handle(self: Rc<Self>, event: Event) {
         match event {
             Event::Thinking(turn) => {
@@ -646,6 +671,7 @@ impl Ari {
                 if let Some(bar) = self.bar.borrow().as_ref() {
                     bar.turn_over(None);
                 }
+                self.remember_cloud_assistant();
             }
             Event::Logged(turn) => {
                 let held = self.held.take();
@@ -659,6 +685,7 @@ impl Ari {
                     self.attach(id, held);
                 }
                 self.log.borrow().save();
+                self.remember_cloud_assistant();
             }
             Event::FactsChanged => {
                 glib::spawn_future_local(async move {

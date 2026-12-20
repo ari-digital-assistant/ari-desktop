@@ -170,6 +170,10 @@ pub struct Setup<'a> {
     pub language: String,
     pub conversation_memory: bool,
     pub conversation_length: ConversationLength,
+    /// Whether the on-device assistant offers to ask a cloud assistant.
+    pub handoff: bool,
+    /// The cloud assistant that answered last, which that offer names first.
+    pub last_cloud_assistant: Option<String>,
     /// The music services the user switched on or off.
     pub music_services: HashMap<String, bool>,
     /// Runs the keyring's calls.
@@ -271,6 +275,8 @@ impl Engine {
             engine.set_remembered_facts(setup.facts);
             engine.set_conversation_memory_enabled(setup.conversation_memory);
             engine.set_conversation_length(setup.conversation_length);
+            engine.set_handoff_enabled(setup.handoff);
+            engine.set_last_cloud_assistant(setup.last_cloud_assistant);
             engine.set_skill_suggestions_path(skills.index_cache_path(), host_capabilities());
         }
 
@@ -434,6 +440,26 @@ impl Engine {
 
     pub fn set_conversation_length(&self, length: ConversationLength) {
         self.off_main(move |runtime| runtime.engine().set_conversation_length(length));
+    }
+
+    pub fn set_handoff_enabled(&self, enabled: bool) {
+        self.off_main(move |runtime| runtime.engine().set_handoff_enabled(enabled));
+    }
+
+    /// The cloud assistants the on-device assistant could offer to ask, those
+    /// with an API key, the one it offers first leading.
+    pub async fn handoff_assistants(&self) -> Vec<String> {
+        self.off_main(|runtime| runtime.engine().handoff_assistants())
+            .await
+            .unwrap_or_default()
+    }
+
+    /// The cloud assistant that answered last.
+    pub async fn last_cloud_assistant(&self) -> Option<String> {
+        self.off_main(|runtime| runtime.engine().last_cloud_assistant())
+            .await
+            .ok()
+            .flatten()
     }
 
     /// The paired devices, once they're running: wakes go to the vote with
@@ -904,6 +930,8 @@ mod tests {
             language: "en".into(),
             conversation_memory: true,
             conversation_length: ConversationLength::Short,
+            handoff: false,
+            last_cloud_assistant: None,
             music_services: HashMap::new(),
             tokio: tokio.handle().clone(),
         })

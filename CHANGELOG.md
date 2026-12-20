@@ -194,3 +194,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runs out.
 - The conversation asks for an API key when your assistant has none, or when speech
   recognition is set to OpenAI without one, with a button to where it goes.
+- Ask a Cloud Assistant, under the on-device model in Settings, Assistant, as on Android:
+  when the on-device assistant doesn't know, or a question needs live information, Ari
+  offers to ask the cloud assistant you last used. It needs a cloud assistant with an API
+  key, and is off until you switch it on.

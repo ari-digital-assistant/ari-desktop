@@ -200,7 +200,7 @@ The pages, as in the prototype:
 
 ### Settings Android has and the desktop lacks
 
-- [ ] The on-device assistant never offers to pass a hard question to a cloud assistant, because the desktop has no switch for it. Add Android's "Ask a cloud assistant" switch to the Assistant page.
+- [x] The on-device assistant never offers to pass a hard question to a cloud assistant, because the desktop has no switch for it. Add Android's "Ask a cloud assistant" switch to the Assistant page.
 - [ ] There's no Personality box for telling Ari how to talk. Add it, as in Android's Conversation settings.
 - [ ] There's no "Let me interrupt while Ari is speaking" switch; the desktop decides by itself, and only when echo cancelling is available. Give the user the switch, as Android does.
 - [ ] Only "Hey Ari" can wake the desktop, and there's no "Ignore wakes with no speech" switch. Offer the same wake phrases and switch as Android.

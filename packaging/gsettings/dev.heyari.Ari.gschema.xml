@@ -168,6 +168,16 @@
       <summary>On-device model</summary>
       <description>The id of the model the on-device assistant answers with.</description>
     </key>
+    <key name="ask-cloud-assistant" type="b">
+      <default>false</default>
+      <summary>Ask a cloud assistant</summary>
+      <description>Whether the on-device assistant offers to ask a cloud assistant with an API key when it doesn't know, or a question needs live information.</description>
+    </key>
+    <key name="last-cloud-assistant" type="s">
+      <default>''</default>
+      <summary>Last cloud assistant</summary>
+      <description>The id of the cloud assistant that answered last, which the on-device assistant offers to ask first. Empty for none yet.</description>
+    </key>
     <key name="caldav-server" type="s">
       <default>''</default>
       <summary>Calendar server</summary>

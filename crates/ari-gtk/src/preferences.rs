@@ -28,6 +28,9 @@ use crate::{
 /// Cloud was picked as the assistant, and none is installed yet.
 pub const CLOUD_PENDING: &str = "cloud-assistant-pending";
 
+/// Whether the on-device assistant offers to ask a cloud assistant.
+pub const HANDOFF: &str = "ask-cloud-assistant";
+
 /// First run's size: tall enough that most pages show whole rather than
 /// scrolling. A dialog never grows past the window it's shown on.
 pub const WIDTH: i32 = 720;
@@ -727,8 +730,15 @@ pub fn assistant_page(
         .build();
     config.add(&config_rows);
     let models = on_device_group(settings, ari);
+    let handoff = handoff_group(settings, ari);
+    // It only offers while the on-device assistant answers.
+    models
+        .bind_property("visible", &handoff, "visible")
+        .sync_create()
+        .build();
     page.add(&choices);
     page.add(&models);
+    page.add(&handoff);
     page.add(&config);
     let builtin = ari
         .engine
@@ -876,6 +886,87 @@ fn on_device_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesG
         group.add(&row);
     }
     group
+}
+
+/// The on-device assistant's offer to ask a cloud assistant what it can't
+/// answer, naming the one it would ask.
+fn handoff_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::new();
+    let row = adw::SwitchRow::builder()
+        .title(gettext("Ask a Cloud Assistant"))
+        .sensitive(false)
+        .build();
+    group.add(&row);
+    row.connect_active_notify(glib::clone!(
+        #[weak]
+        settings,
+        move |row| {
+            // Switched off for want of a key, the setting stays as it was.
+            if row.is_sensitive() {
+                let _ = settings.set_boolean(HANDOFF, row.is_active());
+            }
+        }
+    ));
+    // A key added for one on this page counts once the on-device assistant
+    // is picked again.
+    group.connect_visible_notify(glib::clone!(
+        #[weak]
+        row,
+        #[weak]
+        settings,
+        #[weak]
+        ari,
+        move |group| {
+            if group.is_visible() {
+                show_handoff(&row, &settings, &ari);
+            }
+        }
+    ));
+    show_handoff(&row, settings, ari);
+    group
+}
+
+fn show_handoff(row: &adw::SwitchRow, settings: &gio::Settings, ari: &Rc<Ari>) {
+    let offers = gettext(
+        // Translators: {} is the cloud assistant's name, such as ChatGPT.
+        "When the on-device assistant doesn't know, or a question needs live information, Ari offers to ask {}.",
+    );
+    let no_key = gettext(
+        "Add an API key to a cloud assistant, such as ChatGPT, Claude or Gemini, to use this.",
+    );
+    // Both are translated out here because xgettext doesn't look inside
+    // glib::clone!.
+    glib::spawn_future_local(glib::clone!(
+        #[weak]
+        row,
+        #[weak]
+        settings,
+        #[weak]
+        ari,
+        async move {
+            let first = ari.engine.handoff_assistants().await.into_iter().next();
+            let name = first.and_then(|id| {
+                ari.engine
+                    .assistants
+                    .list_assistants()
+                    .into_iter()
+                    .find(|assistant| assistant.id == id)
+                    .map(|assistant| assistant.display_name)
+            });
+            match name {
+                Some(name) => {
+                    row.set_subtitle(&offers.replace("{}", &name));
+                    row.set_sensitive(true);
+                    row.set_active(settings.boolean(HANDOFF));
+                }
+                None => {
+                    row.set_subtitle(&no_key);
+                    row.set_sensitive(false);
+                    row.set_active(false);
+                }
+            }
+        }
+    ));
 }
 
 fn choice_row(

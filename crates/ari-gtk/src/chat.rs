@@ -769,8 +769,8 @@ impl ChatPage {
         if let Some(name) = assistant {
             // Translators: {} is the assistant's name, such as ChatGPT.
             let title = gettext("{} Needs an API Key");
-            // Translators: {} is the assistant's name, such as ChatGPT.
             let body = gettext(
+                // Translators: {} is the assistant's name, such as ChatGPT.
                 "{} is your assistant but has no API key yet, so it can't answer you. Add the key on its settings page.",
             );
             self.assistant_key
