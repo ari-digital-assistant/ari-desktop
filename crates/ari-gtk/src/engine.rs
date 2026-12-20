@@ -803,6 +803,7 @@ impl SessionHost for Host {
         .unwrap_or(ActionOutcome {
             text: String::new(),
             display_text: None,
+            markdown: None,
             cards: false,
             attachments: false,
         })

@@ -48,6 +48,9 @@ pub(super) struct Ran {
     pub text: String,
     /// What the conversation shows instead, when the skill words it apart.
     pub display: Option<String>,
+    /// The conversation's words as markdown, when a model behind the skill
+    /// formatted them.
+    pub markdown: Option<String>,
     pub attachments: Vec<Attachment>,
     /// Its `run_utterance`, for a card's cancel to send on to the engine.
     pub then: Option<String>,
@@ -58,6 +61,7 @@ impl Ran {
         Self {
             text,
             display: None,
+            markdown: None,
             attachments: Vec::new(),
             then: None,
         }
@@ -159,6 +163,7 @@ impl Ari {
         Ran {
             text: envelope.speak.or(said).unwrap_or_default(),
             display: envelope.display,
+            markdown: envelope.markdown,
             attachments,
             then: envelope.run_utterance,
         }

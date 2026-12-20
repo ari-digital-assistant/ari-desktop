@@ -680,6 +680,7 @@ impl Ari {
                     let _ = done.send(ActionOutcome {
                         text: ran.text,
                         display_text: ran.display,
+                        markdown: ran.markdown,
                         cards,
                         attachments,
                     });

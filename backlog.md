@@ -194,8 +194,9 @@ The pages, as in the prototype:
 - [x] When an answer comes with several cards, only the first one shows in the conversation. Show them all (`crates/ari-gtk/src/ari/presentation.rs`, around line 381).
 - [x] **(engine)** Cards are plainer than Android's: no colour by kind, no "Remaining/Ringing/Done" label on timers, and nothing turns urgent as a timer runs out. Match Android's card (ari-android's `ui/conversation/GenericCard.kt`), with the label and urgency rules in the engine.
 - [x] Slash commands (/remember, /forget, /recall, /clear) don't work, and typing "/" shows no list of them. The engine already defines them (ari-engine's `crates/ari-engine/src/slash_command.rs`).
-- [ ] **(engine)** The on-device assistant's answers arrive with their raw Markdown, a "- " list keeping its dashes, and no formatted version, so they're neither tidied nor offered as Copy as Markdown. Find where they skip the engine's Markdown step (ari-engine's `crates/ari-engine/src/plain_text.rs`).
+- [x] **(engine)** Answers a skill's language model wrote, such as Home Assistant's, arrive with their raw Markdown, a "- " list keeping its dashes, and aren't offered as Copy as Markdown. Let a skill mark its answer as Markdown so the engine tidies it as it does an assistant's, and have Home Assistant mark its conversation replies.
 - [x] **(engine)** Nothing in the conversation says when an assistant or speech recognition needs an API key, so a missing key just fails quietly. Add the reminder notices Android shows, with the engine saying which key is missing.
+- [ ] **(engine)** With Home Assistant installed, it answers every general question, so the assistant you chose never gets them. When an assistant is chosen, send general questions to it and give Home Assistant only what sounds like a home command.
 
 ### Settings Android has and the desktop lacks
 

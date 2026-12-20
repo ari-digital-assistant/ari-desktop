@@ -29,7 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for Navigation, the calendar account for Reminder. Its description is folded away below.
 - Assistants: choose ChatGPT, Claude or Gemini in Preferences to answer what no skill does,
   or say yes when Ari offers one you've just installed. API keys are kept in your keyring.
-  Assistants' answers show their formatting, tables included.
+  Assistants' answers show their formatting, tables included. So do answers a skill's
+  language model wrote, such as Home Assistant's, from version 0.3.7 of the skill.
 - Up and Down in the message field step through what you've sent before.
 - Installing a skill that doesn't speak Ari's language asks first.
 - Preferences: the language Ari speaks, and whether and for how long it remembers the
