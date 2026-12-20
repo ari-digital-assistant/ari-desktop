@@ -196,7 +196,7 @@ The pages, as in the prototype:
 - [x] Slash commands (/remember, /forget, /recall, /clear) don't work, and typing "/" shows no list of them. The engine already defines them (ari-engine's `crates/ari-engine/src/slash_command.rs`).
 - [x] **(engine)** Answers a skill's language model wrote, such as Home Assistant's, arrive with their raw Markdown, a "- " list keeping its dashes, and aren't offered as Copy as Markdown. Let a skill mark its answer as Markdown so the engine tidies it as it does an assistant's, and have Home Assistant mark its conversation replies.
 - [x] **(engine)** Nothing in the conversation says when an assistant or speech recognition needs an API key, so a missing key just fails quietly. Add the reminder notices Android shows, with the engine saying which key is missing.
-- [ ] **(engine)** With Home Assistant installed, it answers every general question, so the assistant you chose never gets them. When an assistant is chosen, send general questions to it and give Home Assistant only what sounds like a home command.
+- [x] With Home Assistant set up, it answers every general question, and its OpenAI agent once set timers on the Voice upstairs, so the assistant you chose never gets them. Home Assistant should take only commands and questions about the home (ari-skills' `skills/home-assistant`).
 
 ### Settings Android has and the desktop lacks
 
