@@ -28,7 +28,7 @@ use crate::engine::{self, Speech};
 use crate::{speech_models, voices};
 
 /// Where the cloud transcription key is kept, as on the phone.
-pub const SPEECH_KEY: (&str, &str) = ("stt.cloud", "api_key");
+pub use ari_runtime::settings::SPEECH_KEY;
 
 impl Ari {
     /// Listen for a spoken turn, or stop the one under way.

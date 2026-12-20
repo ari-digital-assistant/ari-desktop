@@ -190,12 +190,12 @@ The pages, as in the prototype:
 ### The conversation
 
 - [x] Right-clicking a message does nothing. Add Copy, Copy as Markdown and Read Aloud, as Android's long-press has (`crates/ari-gtk/src/chat.rs`).
-- [ ] **(engine)** Ari's answers have no bubble and nothing shows when messages were sent. Add Android's bubbles, grouping and "5 minutes ago" dividers, with the grouping and gap rules in the engine (ari-android's `ui/conversation/MessageBubble.kt`, `MessageGrouping.kt`).
+- [x] **(engine)** Ari's answers have no bubble and nothing shows when messages were sent. Add Android's bubbles, grouping and "5 minutes ago" dividers, with the grouping and gap rules in the engine (ari-android's `ui/conversation/MessageBubble.kt`, `MessageGrouping.kt`).
 - [x] When an answer comes with several cards, only the first one shows in the conversation. Show them all (`crates/ari-gtk/src/ari/presentation.rs`, around line 381).
-- [ ] **(engine)** Cards are plainer than Android's: no colour by kind, no "Remaining/Ringing/Done" label on timers, and nothing turns urgent as a timer runs out. Match Android's card (ari-android's `ui/conversation/GenericCard.kt`), with the label and urgency rules in the engine.
+- [x] **(engine)** Cards are plainer than Android's: no colour by kind, no "Remaining/Ringing/Done" label on timers, and nothing turns urgent as a timer runs out. Match Android's card (ari-android's `ui/conversation/GenericCard.kt`), with the label and urgency rules in the engine.
 - [x] Slash commands (/remember, /forget, /recall, /clear) don't work, and typing "/" shows no list of them. The engine already defines them (ari-engine's `crates/ari-engine/src/slash_command.rs`).
 - [ ] **(engine)** The on-device assistant's answers arrive with their raw Markdown, a "- " list keeping its dashes, and no formatted version, so they're neither tidied nor offered as Copy as Markdown. Find where they skip the engine's Markdown step (ari-engine's `crates/ari-engine/src/plain_text.rs`).
-- [ ] **(engine)** Nothing in the conversation says when an assistant or speech recognition needs an API key, so a missing key just fails quietly. Add the reminder notices Android shows, with the engine saying which key is missing.
+- [x] **(engine)** Nothing in the conversation says when an assistant or speech recognition needs an API key, so a missing key just fails quietly. Add the reminder notices Android shows, with the engine saying which key is missing.
 
 ### Settings Android has and the desktop lacks
 

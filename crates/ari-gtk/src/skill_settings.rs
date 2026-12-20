@@ -44,6 +44,11 @@ impl SkillSettings {
         })
     }
 
+    /// The engine's store, for its rules about what's set.
+    pub fn store(&self) -> &SettingsStore {
+        &self.store
+    }
+
     /// Put every secret in the keyring into the engine's store.
     pub async fn load_secrets(self: &Arc<Self>) {
         let this = self.clone();

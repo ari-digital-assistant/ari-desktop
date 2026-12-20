@@ -352,11 +352,20 @@ impl Window {
 
     /// Swap the sidebar for the settings pages, and show the first.
     pub fn open_settings(&self) {
+        self.open_settings_at(SettingsPage::General);
+    }
+
+    /// Put Settings' pages in the sidebar, showing `page`.
+    pub fn open_settings_at(&self, page: SettingsPage) {
         self.sidebar.set_visible_child_name(SETTINGS);
         self.split.set_show_sidebar(true);
+        let index = SettingsPage::ALL
+            .iter()
+            .position(|p| *p == page)
+            .unwrap_or(0);
         self.settings_list
-            .select_row(self.settings_list.row_at_index(0).as_ref());
-        self.show_settings(SettingsPage::General);
+            .select_row(self.settings_list.row_at_index(index as i32).as_ref());
+        self.show_settings(page);
     }
 
     /// Put Ari's pages back in the sidebar, and the one shown last.
@@ -365,6 +374,10 @@ impl Window {
         let page = self.page.get();
         self.select_row(page);
         self.show_page(page);
+        // A key may have been added meanwhile.
+        if let Some(ari) = self.ari.upgrade() {
+            ari.show_key_notices();
+        }
     }
 
     fn select_row(&self, page: Page) {

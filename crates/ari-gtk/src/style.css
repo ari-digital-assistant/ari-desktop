@@ -30,10 +30,30 @@
   min-height: 48px;
 }
 
-.user-message {
+/* Messages in bubbles, as on the phone: the user's in a tint of the accent
+   colour, Ari's a shade off the page with an accent edge. The last of a
+   group has a tail, a tighter corner on the speaker's side. */
+.chat-messages .bubble {
   padding: 10px 14px;
-  border-radius: 18px 18px 4px 18px;
+  border-radius: 18px;
+}
+
+.chat-messages .from-user > .bubble {
   background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
+}
+
+.chat-messages .from-user.group-end > .bubble {
+  border-radius: 18px 18px 4px 18px;
+}
+
+.chat-messages .from-ari > .bubble {
+  padding-left: 11px;
+  border-left: 3px solid var(--accent-bg-color);
+  background-color: color-mix(in srgb, var(--window-bg-color) 94%, var(--window-fg-color));
+}
+
+.chat-messages .from-ari.group-end > .bubble {
+  border-radius: 18px 18px 18px 4px;
 }
 
 /* The main window's sidebar in a shade of its own, made from the window's
@@ -62,22 +82,40 @@
   background-color: color-mix(in srgb, var(--accent-bg-color) 12%, var(--card-bg-color));
 }
 
-/* A skill's card under an answer, with a stripe in its accent colour. */
+/* A skill's card under an answer, tinted by its kind as on the phone: a
+   warning or critical one in the error colour, a success in green. */
 .skill-card {
   padding: 14px 16px;
   min-width: 300px;
 }
 
-.skill-card.accent-warning {
-  border-left: 4px solid var(--warning-color);
+.skill-card.accent-warning,
+.skill-card.accent-critical {
+  background-color: color-mix(in srgb, var(--error-bg-color) 16%, var(--card-bg-color));
 }
 
 .skill-card.accent-success {
-  border-left: 4px solid var(--success-color);
+  background-color: color-mix(in srgb, var(--success-bg-color) 16%, var(--card-bg-color));
 }
 
-.skill-card.accent-critical {
-  border-left: 4px solid var(--error-color);
+/* A countdown: its state over big digits, and the bar of what's left. Both
+   turn to the error colour as it runs out. */
+.countdown-digits {
+  font-size: 40px;
+  font-weight: 300;
+  font-feature-settings: "tnum";
+}
+
+.countdown progressbar > trough > progress {
+  min-height: 8px;
+}
+
+.countdown progressbar > trough {
+  min-height: 8px;
+}
+
+.countdown.urgent-bar progressbar > trough > progress {
+  background-color: var(--error-bg-color);
 }
 
 .stat-pill {

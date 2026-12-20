@@ -12,6 +12,7 @@ use tracing::warn;
 use super::Ari;
 use crate::chat::{Command, Offers};
 use crate::preferences::CLOUD_PENDING;
+use crate::settings::SettingsPage;
 
 impl Ari {
     pub fn offers(self: &Rc<Self>) -> Offers {
@@ -41,6 +42,11 @@ impl Ari {
                 #[weak(rename_to = ari)]
                 self,
                 move |text: &str| ari.read_aloud(text)
+            )),
+            open_settings: Rc::new(glib::clone!(
+                #[weak(rename_to = ari)]
+                self,
+                move |page: SettingsPage| ari.open_settings_at(page)
             )),
         }
     }
@@ -93,6 +99,29 @@ impl Ari {
                 }
             }
         ));
+    }
+
+    /// Ask for the key the active assistant or cloud transcription needs and
+    /// hasn't got, as the engine says, once the keys are in.
+    pub(crate) fn show_key_notices(&self) {
+        let Some(window) = self.window() else {
+            return;
+        };
+        if !self.keys_loaded.get() {
+            return;
+        }
+        let assistants = &self.engine.assistants;
+        let id = self.settings.string("assistant").to_string();
+        let name = (!id.is_empty() && assistants.needs_key(&id)).then(|| {
+            assistants
+                .list_assistants()
+                .into_iter()
+                .find(|a| a.id == id)
+                .map_or_else(|| id.clone(), |a| a.display_name)
+        });
+        let openai = self.settings.string("speech-recognition") == "openai";
+        let speech = self.engine.settings.store().speech_needs_key(openai);
+        window.chat.show_key_notices(name.as_deref(), speech);
     }
 
     /// Remind the user to install the cloud assistant first run picked, until

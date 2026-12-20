@@ -4,11 +4,12 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 
+use ari_engine::message_rows::{self, Elapsed, Sent};
 use ari_engine::welcome::{DayPart, Face, Suggestion, Welcome};
 use tokio::sync::watch;
 
@@ -16,6 +17,7 @@ use crate::APP_ID;
 use crate::ari::Download;
 use crate::conversation::{Attachment, Input, Message};
 use crate::markdown;
+use crate::settings::SettingsPage;
 
 /// A card drawn as it is now, by its id, or None once it has gone.
 pub type CardWidget = Box<dyn Fn(&str) -> Option<gtk4::Widget>>;
@@ -31,6 +33,23 @@ pub struct Offers {
     pub commands: Rc<dyn Fn() -> Vec<Command>>,
     /// Say a message's words in Ari's voice, cutting off what's playing.
     pub read_aloud: Rc<dyn Fn(&str)>,
+    /// Show a page of Settings, for a key a notice asks for.
+    pub open_settings: Rc<dyn Fn(SettingsPage)>,
+}
+
+/// A message on show, for drawing the one after it.
+struct Placed {
+    sent: Sent,
+    content: gtk4::Box,
+    /// Ari's face beside it, on Ari's messages.
+    avatar: Option<gtk4::Image>,
+}
+
+/// A notice above the conversation whose words change with what it's about.
+struct Notice {
+    card: gtk4::Box,
+    title: gtk4::Label,
+    body: gtk4::Label,
 }
 
 /// A message's words as they are now, for its menu: as shown, and as the
@@ -65,9 +84,15 @@ pub struct ChatPage {
     /// The downloads under way, each with its bar.
     downloads: gtk4::Box,
     download_rows: gtk4::Box,
+    /// Asks for the active assistant's API key while it has none.
+    assistant_key: Notice,
+    /// Asks for the cloud transcription key while there's none.
+    speech_key: Notice,
     messages: gtk4::Box,
     /// Each message's box, whose content is drawn again when it changes.
     contents: RefCell<HashMap<u64, gtk4::Box>>,
+    /// The messages shown, oldest first.
+    placed: RefCell<Vec<Placed>>,
     words: Words,
     drawer: Drawer,
     history: RefCell<History>,
@@ -113,7 +138,11 @@ impl ChatPage {
             offers.welcome,
             move |_| welcome()
         ));
-        let messages = gtk4::Box::new(gtk4::Orientation::Vertical, 20);
+        // Each row sets its own gap, close within a group.
+        let messages = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .css_classes(["chat-messages"])
+            .build();
         let thinking = gtk4::Box::builder().spacing(12).visible(false).build();
         thinking.append(&avatar());
         let status = gtk4::Label::builder()
@@ -186,12 +215,24 @@ impl ChatPage {
         let talking = Rc::new(Cell::new(false));
         let (composer, entry, button) = composer(talking.clone());
         let cloud = cloud_reminder(offers.browse_assistants.clone());
+        let open = offers.open_settings.clone();
+        let assistant_key = key_notice(Rc::new(move || open(SettingsPage::Assistant)));
+        let open = offers.open_settings.clone();
+        let speech_key = key_notice(Rc::new(move || open(SettingsPage::SpeechToText)));
+        speech_key
+            .title
+            .set_label(&gettext("Speech Recognition Needs a Key"));
+        speech_key.body.set_label(&gettext(
+            "Ari is set to transcribe speech with OpenAI, but there's no API key yet, so it can't understand what you say.",
+        ));
         let (downloads, download_rows) = downloads();
         let notices = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
             .spacing(12)
             .build();
         notices.append(&cloud);
+        notices.append(&assistant_key.card);
+        notices.append(&speech_key.card);
         notices.append(&downloads);
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         root.append(
@@ -221,10 +262,13 @@ impl ChatPage {
             send: send.clone(),
             offers,
             cloud,
+            assistant_key,
+            speech_key,
             downloads,
             download_rows,
             messages,
             contents: RefCell::default(),
+            placed: RefCell::default(),
             words: Words::default(),
             drawer: Drawer::new(attachments),
             history: RefCell::default(),
@@ -373,6 +417,7 @@ impl ChatPage {
             self.messages.remove(&child);
         }
         self.contents.borrow_mut().clear();
+        self.placed.borrow_mut().clear();
         self.words.borrow_mut().clear();
         self.drawer.clear();
         self.history.borrow_mut().clear();
@@ -389,6 +434,28 @@ impl ChatPage {
             self.follow.set(true);
             self.history.borrow_mut().push(message.text.clone());
         }
+        let mut placed = self.placed.borrow_mut();
+        let before = placed.last();
+        // One from before times were kept counts as sent with the one before.
+        let at_ms = message.at_ms.or(before.map(|b| b.sent.at_ms)).unwrap_or(0);
+        let sent = Sent {
+            from_user: message.from_user,
+            at_ms,
+        };
+        let pair: Vec<Sent> = before.map(|b| b.sent).into_iter().chain([sent]).collect();
+        let rows = message_rows::rows(&pair);
+        let row = *rows.last().expect("one row for each message");
+        // The one before ends its group unless this joins it.
+        if let (Some(before), [ahead, _]) = (before, rows.as_slice()) {
+            show_end(before, ahead.last_in_group);
+        }
+        let first = self.messages.first_child().is_none();
+        let divider = row.divider && message.at_ms.is_some();
+        if divider {
+            let label = divider_label(at_ms);
+            label.set_margin_top(if first { 0 } else { 18 });
+            self.messages.append(&label);
+        }
         if let Some(from) = &message.handed_from {
             let handed = gtk4::Label::builder()
                 // Translators: above a conversation handed to this computer
@@ -396,34 +463,60 @@ impl ChatPage {
                 .label(gettext("From {}").replace("{}", from))
                 .css_classes(["dim-label", "caption"])
                 .halign(gtk4::Align::Center)
+                .margin_top(if first || divider { 0 } else { 18 })
                 .build();
             self.messages.append(&handed);
         }
-        let content = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
+        let content = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .spacing(6)
+            .css_classes([
+                "message",
+                if message.from_user {
+                    "from-user"
+                } else {
+                    "from-ari"
+                },
+            ])
+            .build();
         self.drawer.fill(&content, message);
         self.keep_words(message);
         self.add_menu(&content, message.id, !message.from_user);
-        let row: gtk4::Widget = if message.from_user {
-            content.add_css_class("user-message");
-            let row = gtk4::Box::builder()
+        let (line, avatar) = if message.from_user {
+            let line = gtk4::Box::builder()
                 .spacing(8)
                 .halign(gtk4::Align::End)
                 .build();
-            row.append(&content);
+            line.append(&content);
             if let Some(input) = message.input {
-                row.append(&input_icon(input));
+                line.append(&input_icon(input));
             }
-            row.upcast()
+            (line, None)
         } else {
-            let row = gtk4::Box::builder()
+            let line = gtk4::Box::builder()
                 .spacing(12)
                 .halign(gtk4::Align::Start)
                 .build();
-            row.append(&avatar());
-            row.append(&content);
-            row.upcast()
+            let avatar = avatar();
+            line.append(&avatar);
+            line.append(&content);
+            (line, Some(avatar))
         };
-        self.messages.append(&row);
+        line.set_margin_top(match () {
+            _ if first => 0,
+            _ if divider || message.handed_from.is_some() => 8,
+            _ if row.first_in_group => 16,
+            _ => 3,
+        });
+        self.messages.append(&line);
+        let shown = Placed {
+            sent,
+            content: content.clone(),
+            avatar,
+        };
+        show_end(&shown, true);
+        placed.push(shown);
+        drop(placed);
         self.contents.borrow_mut().insert(message.id, content);
         self.show_empty();
     }
@@ -670,6 +763,25 @@ impl ChatPage {
         self.cloud.set_visible(shown);
     }
 
+    /// Ask for the API key of the active assistant `assistant` names, and
+    /// for the cloud transcription key while `speech`; or for neither.
+    pub fn show_key_notices(&self, assistant: Option<&str>, speech: bool) {
+        if let Some(name) = assistant {
+            // Translators: {} is the assistant's name, such as ChatGPT.
+            let title = gettext("{} Needs an API Key");
+            // Translators: {} is the assistant's name, such as ChatGPT.
+            let body = gettext(
+                "{} is your assistant but has no API key yet, so it can't answer you. Add the key on its settings page.",
+            );
+            self.assistant_key
+                .title
+                .set_label(&title.replace("{}", name));
+            self.assistant_key.body.set_label(&body.replace("{}", name));
+        }
+        self.assistant_key.card.set_visible(assistant.is_some());
+        self.speech_key.card.set_visible(speech);
+    }
+
     /// Show the download `label` names until it ends.
     pub fn follow_download(&self, label: &str, mut progress: watch::Receiver<Download>) {
         let bar = gtk4::ProgressBar::new();
@@ -749,6 +861,80 @@ fn notice(title: &str) -> gtk4::Box {
             .build(),
     );
     card
+}
+
+/// A notice asking for a key, with a button to where it goes.
+fn key_notice(add: Rc<dyn Fn()>) -> Notice {
+    let card = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(10)
+        .css_classes(["card", "notice"])
+        .visible(false)
+        .build();
+    let title = gtk4::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .css_classes(["heading"])
+        .build();
+    let body = gtk4::Label::builder().xalign(0.0).wrap(true).build();
+    let button = gtk4::Button::builder()
+        .label(gettext("Add Key"))
+        .halign(gtk4::Align::Start)
+        .css_classes(["pill", "suggested-action"])
+        .build();
+    button.connect_clicked(move |_| add());
+    card.append(&title);
+    card.append(&body);
+    card.append(&button);
+    Notice { card, title, body }
+}
+
+/// Whether `placed` ends its group: the end has the bubble's tail and, on
+/// Ari's, its face.
+fn show_end(placed: &Placed, ends: bool) {
+    if ends {
+        placed.content.add_css_class("group-end");
+    } else {
+        placed.content.remove_css_class("group-end");
+    }
+    if let Some(avatar) = &placed.avatar {
+        // Hidden, not gone, so the bubbles stay lined up.
+        avatar.set_opacity(if ends { 1.0 } else { 0.0 });
+    }
+}
+
+/// The divider above a message sent at `at_ms`, saying how long ago.
+fn divider_label(at_ms: i64) -> gtk4::Label {
+    gtk4::Label::builder()
+        .label(ago(at_ms))
+        .halign(gtk4::Align::Center)
+        .margin_bottom(4)
+        .css_classes(["dim-label", "caption"])
+        .build()
+}
+
+/// How long ago `at_ms` was, as a divider says it.
+fn ago(at_ms: i64) -> String {
+    match message_rows::elapsed(at_ms, crate::cards::now_ms()) {
+        // Translators: a divider in the conversation, over what was just sent.
+        Elapsed::Now => gettext("Now"),
+        Elapsed::Minutes(n) => {
+            ngettext("{} minute ago", "{} minutes ago", n).replace("{}", &n.to_string())
+        }
+        Elapsed::Hours(n) => {
+            ngettext("{} hour ago", "{} hours ago", n).replace("{}", &n.to_string())
+        }
+        Elapsed::Yesterday => gettext("Yesterday"),
+        Elapsed::Days(n) => ngettext("{} day ago", "{} days ago", n).replace("{}", &n.to_string()),
+        Elapsed::Date => glib::DateTime::from_unix_local(at_ms / 1000)
+            // Translators: a divider over messages a week old or more: the
+            // abbreviated month and the day, "Dec 12". Reorder for your
+            // language ("%-d %b" gives "12 dic"); see GLib's
+            // g_date_time_format for the codes.
+            .and_then(|date| date.format(&gettext("%b %-d")))
+            .map(|date| date.to_string())
+            .unwrap_or_default(),
+    }
 }
 
 fn cloud_reminder(browse: Rc<dyn Fn()>) -> gtk4::Box {
@@ -850,7 +1036,16 @@ impl Drawer {
             content.remove(&child);
         }
         if !message.text.is_empty() || message.attachments.is_empty() {
-            content.append(&words(message));
+            let bubble = gtk4::Box::builder()
+                .css_classes(["bubble"])
+                .halign(if message.from_user {
+                    gtk4::Align::End
+                } else {
+                    gtk4::Align::Start
+                })
+                .build();
+            bubble.append(&words(message));
+            content.append(&bubble);
         }
         for attachment in &message.attachments {
             match attachment {

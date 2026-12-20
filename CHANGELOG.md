@@ -184,3 +184,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Typing "/" lists Ari's commands, /clear, /remember, /forget, /forget-all and /recall,
   narrowed as you type; Up and Down move through them, and Enter or Tab takes one.
 - An answer that comes with several cards shows them all, not just the first.
+- Messages sit in bubbles, as on the phone: yours in the accent colour, Ari's a shade off
+  the page with an accent edge. Messages a minute apart group, with Ari's face on the last
+  of each run, and a gap of more than five minutes gets a divider saying how long ago it
+  was.
+- Cards take a colour from their kind: warnings and critical ones red, successes green. A
+  timer says whether it's counting, ringing or done, and its digits and bar turn red as it
+  runs out.
+- The conversation asks for an API key when your assistant has none, or when speech
+  recognition is set to OpenAI without one, with a button to where it goes.

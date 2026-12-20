@@ -6,8 +6,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use ari_core::envelope::{
-    Accent, ButtonStyle, Card, CardAction, IconText, ListCard, PresentationEnvelope, Stat,
+    Accent, ButtonStyle, Card, CardAction, CountdownLabel, IconText, ListCard,
+    PresentationEnvelope, Stat, countdown_state,
 };
+use gettextrs::gettext;
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use serde::{Deserialize, Serialize};
@@ -203,7 +205,11 @@ pub fn widget(card: &Card, look: &Look, press: impl Fn(&str) + 'static) -> gtk4:
         content.append(&text(body, &[]));
     }
     if let Some(deadline) = card.countdown_to_ts_ms {
-        content.append(&countdown(deadline, card.started_at_ts_ms));
+        content.append(&countdown(
+            deadline,
+            card.started_at_ts_ms,
+            look.ringing.is_some(),
+        ));
     } else if let Some(progress) = card.progress {
         content.append(
             &gtk4::ProgressBar::builder()
@@ -296,38 +302,78 @@ fn icon_text(item: &IconText, look: &Look, classes: &[&str]) -> gtk4::Box {
     row
 }
 
-/// The time left until `deadline` (Unix ms), counting down as it goes, with
-/// a bar of what's left when the card says when it started.
-fn countdown(deadline: i64, started: Option<i64>) -> gtk4::Box {
-    let column = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
-    let label = gtk4::Label::builder()
-        .xalign(0.0)
-        .css_classes(["title-1", "numeric"])
+/// The time left until `deadline` (Unix ms), counting down as it goes, under
+/// what it's doing, with a bar of what's left when the card says when it
+/// started. `ringing`: its alert is sounding. The engine says when the digits
+/// and bar turn urgent.
+fn countdown(deadline: i64, started: Option<i64>, ringing: bool) -> gtk4::Box {
+    let column = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(4)
+        .css_classes(["countdown"])
         .build();
-    column.append(&label);
+    let state = gtk4::Label::builder()
+        .xalign(0.0)
+        .css_classes(["caption-heading", "dim-label"])
+        .build();
+    let digits = gtk4::Label::builder()
+        .xalign(0.0)
+        .css_classes(["countdown-digits"])
+        .build();
+    column.append(&state);
+    column.append(&digits);
     let bar = started
         .filter(|&started| started < deadline)
-        .map(|started| (gtk4::ProgressBar::new(), started));
+        .map(|started| (gtk4::ProgressBar::builder().margin_top(6).build(), started));
     if let Some((bar, _)) = &bar {
         column.append(bar);
     }
-    let show = move |label: &gtk4::Label, bar: &Option<(gtk4::ProgressBar, i64)>| {
+    let show = move |column: &gtk4::Box| {
         let now = now_ms();
-        label.set_label(&left(deadline - now));
-        if let Some((bar, started)) = bar {
+        let shown = countdown_state(deadline - now, ringing);
+        state.set_label(
+            &match shown.label {
+                CountdownLabel::Remaining => gettext("Remaining"),
+                CountdownLabel::Ringing => gettext("Ringing"),
+                CountdownLabel::Done => gettext("Done"),
+            }
+            .to_uppercase(),
+        );
+        // The last colon blinks while it counts down, as on the phone.
+        let blink = shown.label == CountdownLabel::Remaining && now.rem_euclid(1000) >= 500;
+        digits.set_markup(&blinking(&left(deadline - now), blink));
+        toggle(&digits, "error", shown.urgent_time);
+        toggle(column, "urgent-bar", shown.urgent_bar);
+        if let Some((bar, started)) = &bar {
             let total = (deadline - started) as f64;
             bar.set_fraction(((deadline - now) as f64 / total).clamp(0.0, 1.0));
         }
         now < deadline
     };
-    if show(&label, &bar) {
-        let weak = label.downgrade();
+    if show(&column) {
+        let weak = column.downgrade();
         glib::timeout_add_local(Duration::from_millis(250), move || match weak.upgrade() {
-            Some(label) if show(&label, &bar) => glib::ControlFlow::Continue,
+            Some(column) if show(&column) => glib::ControlFlow::Continue,
             _ => glib::ControlFlow::Break,
         });
     }
     column
+}
+
+/// `time` as markup, its last colon all but invisible when `hidden`.
+fn blinking(time: &str, hidden: bool) -> String {
+    match time.rsplit_once(':') {
+        Some((head, tail)) if hidden => format!("{head}<span alpha=\"1\">:</span>{tail}"),
+        _ => time.to_string(),
+    }
+}
+
+fn toggle(widget: &impl IsA<gtk4::Widget>, class: &str, on: bool) {
+    if on {
+        widget.add_css_class(class);
+    } else {
+        widget.remove_css_class(class);
+    }
 }
 
 /// `ms` left as minutes and seconds, or hours too, never below zero.
@@ -600,5 +646,15 @@ mod tests {
         assert_eq!(left(3_725_000), "1:02:05");
         assert_eq!(left(0), "0:00");
         assert_eq!(left(-5_000), "0:00");
+    }
+
+    #[test]
+    fn only_the_last_colon_blinks() {
+        assert_eq!(
+            blinking("1:02:05", true),
+            r#"1:02<span alpha="1">:</span>05"#
+        );
+        assert_eq!(blinking("1:02:05", false), "1:02:05");
+        assert_eq!(blinking("0:59", true), r#"0<span alpha="1">:</span>59"#);
     }
 }

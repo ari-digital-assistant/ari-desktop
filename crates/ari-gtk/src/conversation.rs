@@ -7,7 +7,7 @@ use ari_devices::handoff::Exchange;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
-use crate::store;
+use crate::{cards, store};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {
@@ -27,6 +27,9 @@ pub struct Message {
     /// from before it was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input: Option<Input>,
+    /// When it was sent, in Unix ms. None for those from before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +88,7 @@ impl Log {
             attachments: Vec::new(),
             handed_from: None,
             input: None,
+            at_ms: Some(cards::now_ms()),
         });
         self.messages.last().expect("just pushed")
     }
@@ -265,6 +269,15 @@ mod tests {
         .unwrap();
         let old = Log::open(dir.path().join("conversation.json"));
         assert_eq!(old.messages()[0].markdown, None);
+        assert_eq!(old.messages()[0].at_ms, None);
+    }
+
+    #[test]
+    fn a_message_keeps_when_it_was_sent() {
+        let (_dir, mut log) = log();
+        let before = cards::now_ms();
+        let sent = log.add(true, "hello".into(), None).at_ms.unwrap();
+        assert!((before..=cards::now_ms()).contains(&sent));
     }
 
     #[test]

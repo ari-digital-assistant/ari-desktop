@@ -40,6 +40,7 @@ use crate::devices::{Devices, Told};
 use crate::echo_cancel::EchoCanceller;
 use crate::engine::{Engine, Event, KeepAudio, Setup, conversation_length};
 use crate::mic::Mic;
+use crate::settings::SettingsPage;
 use crate::shortcut::{self, Shortcuts};
 use crate::speech_out::SpeechOut;
 use crate::window::{Page, Window};
@@ -102,6 +103,8 @@ pub struct Ari {
     hidden: RefCell<Option<Option<SessionState>>>,
     /// A voice turn has been heard and waits on its answer.
     voice_thinking: Cell<bool>,
+    /// The keys and installed skills are in, so a missing key is missing.
+    keys_loaded: Cell<bool>,
     /// The command bar, while it's open.
     bar: RefCell<Option<Rc<CommandBar>>>,
     /// The shortcut that opens it.
@@ -204,6 +207,7 @@ impl Ari {
             review: RefCell::default(),
             hidden: RefCell::default(),
             voice_thinking: Cell::default(),
+            keys_loaded: Cell::default(),
             bar: RefCell::default(),
             shortcuts: Shortcuts::default(),
             cue: RefCell::default(),
@@ -235,6 +239,8 @@ impl Ari {
                 if ari.engine.reload_skills().await.is_err() {
                     warn!("loading the installed skills panicked");
                 }
+                ari.keys_loaded.set(true);
+                ari.show_key_notices();
             }
         ));
         glib::spawn_future_local(glib::clone!(
@@ -356,10 +362,13 @@ impl Ari {
                         "keep-false-wake-audio" | "keep-wake-audio" | "keep-command-audio" => {
                             ari.follow_recordings()
                         }
-                        "speech-recognition"
-                        | "speech-model"
-                        | "speech-server"
-                        | "speech-server-model" => ari.follow_speech(),
+                        "speech-recognition" => {
+                            ari.follow_speech();
+                            ari.show_key_notices();
+                        }
+                        "speech-model" | "speech-server" | "speech-server-model" => {
+                            ari.follow_speech()
+                        }
                         "conversation-memory" => {
                             engine.set_conversation_memory(settings.boolean(key))
                         }
@@ -368,6 +377,7 @@ impl Ari {
                         "assistant" | "assistant-model" => {
                             ari.follow_assistant();
                             ari.show_cloud_reminder();
+                            ari.show_key_notices();
                         }
                         preferences::CLOUD_PENDING => ari.show_cloud_reminder(),
                         _ => {}
@@ -424,6 +434,7 @@ impl Ari {
             }
             *self.window.borrow_mut() = Some(window.clone());
             self.show_cloud_reminder();
+            self.show_key_notices();
             self.show_timers();
             window
         });
@@ -469,6 +480,13 @@ impl Ari {
     pub fn browse_assistants(self: &Rc<Self>) {
         if let Some(app) = app() {
             self.present(&app).browse_assistants();
+        }
+    }
+
+    /// Show the window on Settings' page `page`.
+    pub fn open_settings_at(self: &Rc<Self>, page: SettingsPage) {
+        if let Some(app) = app() {
+            self.present(&app).open_settings_at(page);
         }
     }
 
