@@ -217,3 +217,18 @@ window.ari-bar {
 .notice {
   padding: 14px 16px;
 }
+
+/* An on-device model's speed and accuracy in five short rounded steps, as on
+   Android, not GTK's long joined bar. */
+levelbar.fact-rating.horizontal.discrete > trough > block,
+levelbar.fact-rating.horizontal.discrete > trough > block:first-child {
+  min-width: 16px;
+  min-height: 6px;
+  margin-right: 3px;
+  border-radius: 3px;
+}
+
+levelbar.fact-rating.horizontal.discrete > trough > block:last-child {
+  margin-right: 0;
+  border-radius: 3px;
+}

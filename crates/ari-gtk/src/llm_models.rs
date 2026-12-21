@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use ari_core::llm_models::LlmModel;
+use ari_core::model_memory::{COMPUTER, MemoryFit};
 use gettextrs::gettext;
 use tracing::warn;
 
@@ -26,25 +27,76 @@ pub fn downloaded(model: &LlmModel) -> bool {
     file(model).is_file()
 }
 
-/// What `model` is called and what it is, in the user's words.
-pub fn describe(model: &LlmModel) -> (String, String) {
-    let size = glib::format_size(model.total_bytes).to_string();
-    let (name, description) = match model.tier {
-        "small" => (
-            gettext("Small (Gemma 3 1B)"),
-            gettext("{}. The quickest, for simple questions."),
-        ),
-        "medium" => (
-            gettext("Medium (Gemma 4 E2B)"),
-            gettext("{}. Quick, and right more often."),
-        ),
-        "large" => (
-            gettext("Large (Gemma 4 E4B)"),
-            gettext("{}. The slowest, and right most often."),
-        ),
-        _ => (model.id.to_string(), "{}".to_string()),
-    };
-    (name, description.replace("{}", &size))
+/// What `model` is called, in the user's words.
+pub fn name(model: &LlmModel) -> String {
+    match model.tier {
+        "small" => gettext("Small (Gemma 3 1B)"),
+        "medium" => gettext("Medium (Gemma 4 E2B)"),
+        "large" => gettext("Large (Gemma 4 E4B)"),
+        _ => model.id.to_string(),
+    }
+}
+
+/// What `model` is good for, in a line.
+pub fn blurb(model: &LlmModel) -> String {
+    match model.tier {
+        "small" => gettext("The quickest, for simple questions."),
+        "medium" => gettext("Quick, and right more often."),
+        "large" => gettext("The slowest, and right most often."),
+        _ => String::new(),
+    }
+}
+
+/// What `model` downloads, and what it takes once installed.
+pub fn sizes(model: &LlmModel) -> String {
+    let size = |bytes: u64| glib::format_size(bytes).to_string();
+    gettext("{download} ({installed} installed)")
+        .replace("{download}", &size(model.total_bytes))
+        .replace("{installed}", &size(model.installed_bytes))
+}
+
+/// How much memory `model` takes while answering, and, with this computer's
+/// memory in sold gigabytes, whether that's a squeeze or too much.
+pub fn memory_use(model: &LlmModel, memory_gb: Option<u32>) -> String {
+    let memory = glib::format_size(model.runtime_bytes).to_string();
+    match memory_gb.map(|gb| COMPUTER.fit(model, gb)) {
+        Some(MemoryFit::Tight) => gettext("{}, other apps may slow down").replace("{}", &memory),
+        Some(MemoryFit::TooBig) => gettext("{memory}, needs a {gb} GB computer")
+            .replace("{memory}", &memory)
+            .replace("{gb}", &COMPUTER.minimum_gb(model).to_string()),
+        Some(MemoryFit::Fits) | None => memory,
+    }
+}
+
+/// `model`'s speed against the other models, as a screen reader says it.
+pub fn speed(model: &LlmModel) -> String {
+    gettext("Speed: {speed} of {max}")
+        .replace("{speed}", &model.speed.to_string())
+        .replace("{max}", &MAX_RATING.to_string())
+}
+
+/// `model`'s accuracy against the other models, as a screen reader says it.
+pub fn accuracy(model: &LlmModel) -> String {
+    gettext("Accuracy: {accuracy} of {max}")
+        .replace("{accuracy}", &model.accuracy.to_string())
+        .replace("{max}", &MAX_RATING.to_string())
+}
+
+/// What a model's speed and accuracy are out of, as on Android.
+pub const MAX_RATING: u8 = 5;
+
+/// This computer's memory in the gigabytes it was sold with, from
+/// `/proc/meminfo`'s text.
+pub fn memory_gb(meminfo: &str) -> Option<u32> {
+    let kb: u64 = meminfo
+        .lines()
+        .find_map(|line| line.strip_prefix("MemTotal:"))?
+        .trim()
+        .strip_suffix("kB")?
+        .trim()
+        .parse()
+        .ok()?;
+    COMPUTER.sold_gb(kb * 1024)
 }
 
 /// Download `model` by its manifest, telling `progress` the bytes done of
@@ -85,22 +137,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_model_is_named_with_its_download_size() {
-        assert_eq!(
-            describe(&SMALL),
-            (
-                "Small (Gemma 3 1B)".to_string(),
-                "1.1\u{a0}GB. The quickest, for simple questions.".to_string()
-            )
+    fn each_model_says_its_name_sizes_memory_speed_and_accuracy() {
+        assert_eq!(name(&SMALL), "Small (Gemma 3 1B)");
+        assert_eq!(blurb(&LARGE), "The slowest, and right most often.");
+        assert!(
+            sizes(&SMALL).starts_with("1.1\u{a0}GB ("),
+            "{}",
+            sizes(&SMALL)
         );
+        assert!(sizes(&SMALL).ends_with(" installed)"), "{}", sizes(&SMALL));
+        assert_eq!(speed(&SMALL), format!("Speed: {} of 5", SMALL.speed));
         assert_eq!(
-            describe(&MEDIUM).1,
-            "2.5\u{a0}GB. Quick, and right more often."
+            accuracy(&SMALL),
+            format!("Accuracy: {} of 5", SMALL.accuracy)
         );
-        assert_eq!(
-            describe(&LARGE).1,
-            "3.5\u{a0}GB. The slowest, and right most often."
-        );
+        // 8 GB is a squeeze for Large and plenty for Medium.
+        assert!(memory_use(&LARGE, Some(8)).ends_with(", other apps may slow down"));
+        assert!(!memory_use(&MEDIUM, Some(8)).contains(','));
+        assert!(memory_use(&LARGE, Some(4)).ends_with(", needs a 8 GB computer"));
+        assert!(!memory_use(&LARGE, None).contains(','));
+    }
+
+    #[test]
+    fn memory_is_read_as_the_size_it_was_sold_with() {
+        let meminfo = "MemTotal:       32617324 kB\nMemFree:         1234 kB\n";
+        assert_eq!(memory_gb(meminfo), Some(32));
+        assert_eq!(memory_gb("MemFree: 12 kB\n"), None);
     }
 
     #[test]

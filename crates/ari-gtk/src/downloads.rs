@@ -2,9 +2,12 @@
 //! way of a `.part` file a stopped download resumes from, checked against its
 //! checksum where there is one.
 
+use std::cell::RefCell;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use ari_core::model_manifest::ModelManifest;
@@ -85,6 +88,29 @@ fn is_fetched(fetch: &Fetch, path: &Path) -> bool {
         .is_none_or(|wanted| sha256(path).is_ok_and(|actual| actual.eq_ignore_ascii_case(wanted)))
 }
 
+/// What a download that was cancelled fails with.
+pub const STOPPED: &str = "stopped";
+
+thread_local! {
+    /// The flag that cancels the download running on this thread.
+    static STOP: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
+}
+
+/// Have the downloads this thread runs from now on stop when `flag` is set.
+/// Each download runs on a thread of its own, so the flag reaches it without
+/// every fetch passing it along.
+pub fn stop_on(flag: Arc<AtomicBool>) {
+    STOP.with(|stop| *stop.borrow_mut() = Some(flag));
+}
+
+fn stopped() -> bool {
+    STOP.with(|stop| {
+        stop.borrow()
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Relaxed))
+    })
+}
+
 /// Fetch `fetch` into `path`, by way of `path.part`, which a stopped
 /// download is resumed from.
 fn fetch_file(
@@ -126,6 +152,10 @@ fn fetch_file(
         file.write_all(&buffer[..read]).map_err(|e| e.to_string())?;
         done += read as u64;
         progress(done);
+        // The part file stays, so downloading again carries on from it.
+        if stopped() {
+            return Err(STOPPED.into());
+        }
     }
     file.flush().map_err(|e| e.to_string())?;
     if let Some(size) = fetch.size

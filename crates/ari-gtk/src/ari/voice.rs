@@ -5,13 +5,15 @@
 //! while it speaks.
 
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
 use ari_voice::ladder::TunedLadder;
 use ari_voice::stt_models::SttModel;
 use ari_voice::tts_voices::{self, PiperVoice};
-use ari_voice::wake_model::WakeSensitivity;
+use ari_voice::wake_model::{self, WakeSensitivity, WakeWordModel};
 use tokio::sync::watch;
 
 use ari_voice::cloud_stt::CloudSttService;
@@ -113,9 +115,14 @@ impl Ari {
             return;
         }
         let (sensitivity, ladder) = self.wake_setting();
+        let model = self.wake_model();
+        let speech_check = self.settings.boolean("wake-speech-check");
         let ari = self.clone();
         glib::spawn_future_local(async move {
-            let loaded = ari.engine.configure_wake(sensitivity, ladder).await;
+            let loaded = ari
+                .engine
+                .configure_wake(model, sensitivity, ladder, speech_check)
+                .await;
             ari.wake_loading.set(false);
             if ari.wake_stale.replace(false) {
                 ari.listen_for_wake();
@@ -136,6 +143,12 @@ impl Ari {
     }
 
     /// The wake word's sensitivity and tuned ladder, as Settings hold them.
+    /// The wake phrase Settings hold, Hey Ari unless another was picked.
+    pub fn wake_model(&self) -> WakeWordModel {
+        let id = self.settings.string("wake-phrase");
+        wake_model::by_id(Some(id.as_str()).filter(|id| !id.is_empty()))
+    }
+
     pub(super) fn wake_setting(&self) -> (WakeSensitivity, Option<TunedLadder>) {
         let name = self
             .settings
@@ -311,6 +324,7 @@ impl Ari {
             info!(present, "echo canceller");
             if let Some(ari) = weak.upgrade() {
                 ari.engine.set_echo_canceller(present);
+                ari.echo_present.send_replace(present);
             }
         });
         match watched {
@@ -394,6 +408,8 @@ pub enum Download {
     /// Bytes done of the whole.
     Running(u64, u64),
     Failed(String),
+    /// Cancelled: starting it again carries on where it stopped.
+    Stopped,
     Done,
 }
 
@@ -432,6 +448,16 @@ impl Ari {
         self.speech_out.speak(READ_ALOUD, text.to_string(), true);
     }
 
+    /// Delete speech model `model`'s files, to free the room they take.
+    /// Speech recognition stops using it.
+    pub fn delete_speech_model(&self, model: SttModel) {
+        self.engine.unload_speech_model(model.id);
+        if let Err(error) = std::fs::remove_dir_all(speech_models::dir(&model)) {
+            warn!(%error, id = model.id, "couldn't delete a speech model");
+        }
+        self.follow_speech();
+    }
+
     /// Download `voice`, as [`Self::download_speech`] does a model.
     pub fn download_voice(self: &Rc<Self>, voice: PiperVoice) -> watch::Receiver<Download> {
         self.download(
@@ -449,6 +475,13 @@ impl Ari {
             .borrow()
             .get(id)
             .map(|(_, progress)| progress.clone())
+    }
+
+    /// Cancel the download of `id`, if one is under way.
+    pub fn stop_download(&self, id: &str) {
+        if let Some(stop) = self.download_stops.borrow().get(id) {
+            stop.store(true, Ordering::Relaxed);
+        }
     }
 
     /// Run `fetch` off the main loop, or follow the run under `id` already
@@ -472,9 +505,12 @@ impl Ari {
         self.downloads
             .borrow_mut()
             .insert(id, (label, progress.clone()));
+        let stop = Arc::new(AtomicBool::new(false));
+        self.download_stops.borrow_mut().insert(id, stop.clone());
         let ari = self.clone();
         glib::spawn_future_local(async move {
             let fetched = gtk4::gio::spawn_blocking(move || {
+                crate::downloads::stop_on(stop);
                 let fetched = fetch(&|done, total| {
                     let _ = tell.send(Download::Running(done, total));
                 });
@@ -482,6 +518,7 @@ impl Ari {
             })
             .await;
             ari.downloads.borrow_mut().remove(id);
+            ari.download_stops.borrow_mut().remove(id);
             let Ok((tell, fetched)) = fetched else {
                 warn!(id, "a download panicked");
                 return;
@@ -491,6 +528,7 @@ impl Ari {
                     done(&ari);
                     Download::Done
                 }
+                Err(error) if error == crate::downloads::STOPPED => Download::Stopped,
                 Err(error) => {
                     warn!(error, id, "a download failed");
                     Download::Failed(error)

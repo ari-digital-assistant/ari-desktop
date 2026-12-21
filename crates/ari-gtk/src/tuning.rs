@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use ari_voice::ladder::{self, LadderFit, TunedSession};
 use ari_voice::tuning::{self, SessionTake, TAKES, TakeKind};
-use ari_voice::wake_model;
+use ari_voice::wake_model::WakeWordModel;
 use gettextrs::gettext;
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -237,7 +237,7 @@ impl Page {
         };
         self.hearing.set(true);
         let kinds = tuning::take_kinds();
-        *self.prompts.borrow_mut() = prompts(&kinds);
+        *self.prompts.borrow_mut() = prompts(&kinds, &self.ari.wake_model().display_name);
         let stop = Arc::new(AtomicBool::new(false));
         *self.stop.borrow_mut() = Some(stop.clone());
         self.intro.set_visible(false);
@@ -252,7 +252,8 @@ impl Page {
 
         let id = self.sessions.borrow().len() as i32 + 1;
         let (steps, mut received) = unbounded_channel();
-        std::thread::spawn(move || run(id, heard, &kinds, &stop, &steps));
+        let model = self.ari.wake_model();
+        std::thread::spawn(move || run(id, &model, heard, &kinds, &stop, &steps));
         let page = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             while let Some(step) = received.recv().await {
@@ -296,7 +297,7 @@ impl Page {
             Step::Scoring { done } => self.scoring.set_fraction(done as f64 / TAKES as f64),
             Step::Scored(session) => {
                 self.sessions.borrow_mut().push(session);
-                let fit = ladder::fit(&self.sessions.borrow(), &wake_model::default_model());
+                let fit = ladder::fit(&self.sessions.borrow(), &self.ari.wake_model());
                 if let Some(fit) = fit {
                     self.apply(&fit);
                 }
@@ -383,7 +384,7 @@ impl Drop for Page {
 
 /// The prompts for `kinds`: the wake phrase, and decoys drawn fresh, never
 /// twice, since a repeated decoy measures one sentence twice.
-fn prompts(kinds: &[TakeKind]) -> Vec<String> {
+fn prompts(kinds: &[TakeKind], phrase: &str) -> Vec<String> {
     let mut decoys = decoys();
     // Fisher-Yates.
     for at in (1..decoys.len()).rev() {
@@ -394,7 +395,7 @@ fn prompts(kinds: &[TakeKind]) -> Vec<String> {
     kinds
         .iter()
         .map(|kind| match kind {
-            TakeKind::Phrase => gettext("Hey Ari"),
+            TakeKind::Phrase => phrase.to_string(),
             TakeKind::Decoy => decoys.next().unwrap_or_default(),
         })
         .collect()
@@ -428,6 +429,7 @@ fn decoys() -> Vec<String> {
 /// delivers, then score it. Runs on its own thread.
 fn run(
     id: i32,
+    model: &WakeWordModel,
     heard: Receiver<Vec<i16>>,
     kinds: &[TakeKind],
     stop: &AtomicBool,
@@ -440,7 +442,7 @@ fn run(
         send(Step::Recorded);
         tuning::score(
             id,
-            &wake_model::default_model(),
+            model,
             &engine::voice_model,
             &pcm,
             0..run_in,
@@ -592,7 +594,7 @@ mod tests {
     #[test]
     fn every_decoy_in_a_session_is_a_different_sentence() {
         let kinds = tuning::take_kinds();
-        let prompts = prompts(&kinds);
+        let prompts = prompts(&kinds, "Hey Ari");
         assert_eq!(prompts.len(), TAKES);
         let decoys: Vec<&String> = kinds
             .iter()

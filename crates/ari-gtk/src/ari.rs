@@ -15,6 +15,8 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use ari_core::llm_models::LlmModel;
@@ -85,6 +87,8 @@ pub struct Ari {
     mic: RefCell<Option<Mic>>,
     /// PipeWire's echo canceller, watched for.
     echo: OnceCell<EchoCanceller>,
+    /// Whether there's one now, for Settings to say.
+    pub echo_present: tokio::sync::watch::Sender<bool>,
     /// In a conversation the user can talk over Ari in, which keeps the
     /// microphone open, listening through the echo canceller.
     conversation: Cell<bool>,
@@ -127,6 +131,8 @@ pub struct Ari {
     pub devices: OnceCell<Rc<Devices>>,
     /// The downloads under way, by id, with what the conversation calls them.
     downloads: RefCell<HashMap<&'static str, (String, tokio::sync::watch::Receiver<Download>)>>,
+    /// What cancels each download under way.
+    download_stops: RefCell<HashMap<&'static str, Arc<AtomicBool>>>,
 }
 
 impl Ari {
@@ -167,6 +173,8 @@ impl Ari {
             language: providers::language(&settings.string("language")),
             conversation_memory: settings.boolean("conversation-memory"),
             conversation_length: conversation_length(&settings.string("conversation-length")),
+            personality: settings.string(preferences::PERSONALITY).to_string(),
+            barge_in: settings.boolean(preferences::BARGE_IN),
             handoff: settings.boolean(preferences::HANDOFF),
             last_cloud_assistant: Some(settings.string(LAST_CLOUD_ASSISTANT).to_string())
                 .filter(|id| !id.is_empty()),
@@ -204,6 +212,7 @@ impl Ari {
             muted: Cell::default(),
             mic: RefCell::default(),
             echo: OnceCell::new(),
+            echo_present: tokio::sync::watch::Sender::new(false),
             conversation: Cell::default(),
             talking: Cell::default(),
             dictating: Cell::default(),
@@ -222,6 +231,7 @@ impl Ari {
             listened_at: Cell::default(),
             preview: RefCell::default(),
             downloads: RefCell::default(),
+            download_stops: RefCell::default(),
             devices: OnceCell::new(),
         });
         let weak = Rc::downgrade(&ari);
@@ -273,6 +283,7 @@ impl Ari {
         ));
         ari.follow(settings);
         ari.follow_recordings();
+        crate::sharing::follow(&ari);
         ari.follow_voice();
         ari.follow_wake();
         ari.follow_review();
@@ -362,7 +373,10 @@ impl Ari {
                         }
                         "voice" => ari.follow_voice(),
                         "wake-word" => ari.follow_wake(),
-                        "wake-sensitivity" | "wake-ladder" if ari.wake.get() => {
+                        "wake-sensitivity" | "wake-ladder" | "wake-phrase"
+                        | "wake-speech-check"
+                            if ari.wake.get() =>
+                        {
                             ari.listen_for_wake()
                         }
                         "keep-false-wake-audio" | "keep-wake-audio" | "keep-command-audio" => {
@@ -380,6 +394,10 @@ impl Ari {
                         }
                         "conversation-length" => engine
                             .set_conversation_length(conversation_length(&settings.string(key))),
+                        preferences::BARGE_IN => engine.set_barge_in(settings.boolean(key)),
+                        preferences::PERSONALITY => {
+                            engine.set_personality(settings.string(key).to_string())
+                        }
                         preferences::HANDOFF => engine.set_handoff_enabled(settings.boolean(key)),
                         "assistant" | "assistant-model" => {
                             ari.follow_assistant();
@@ -392,6 +410,15 @@ impl Ari {
                 }
             ),
         );
+    }
+
+    /// Delete on-device model `model`'s files, to free the room they take.
+    /// The assistant stops answering with it.
+    pub fn delete_on_device_model(&self, model: LlmModel) {
+        if let Err(error) = std::fs::remove_dir_all(llm_models::dir(&model)) {
+            warn!(%error, id = model.id, "couldn't delete an on-device model");
+        }
+        self.follow_assistant();
     }
 
     /// Hand the engine the assistant Settings picks, and the on-device
@@ -605,6 +632,23 @@ impl Ari {
         facts.retain(|f| f != fact);
         self.engine.set_facts(facts.clone());
         self.keep_facts(facts);
+    }
+
+    /// The facts Ari remembers now.
+    pub fn facts(&self) -> Vec<String> {
+        self.facts.borrow().clone()
+    }
+
+    /// Remember `facts` in place of what Ari remembers now, as a settings
+    /// backup does.
+    pub fn replace_facts(&self, facts: Vec<String>) {
+        self.engine.set_facts(facts.clone());
+        self.keep_facts(facts);
+    }
+
+    pub fn forget_all_facts(&self) {
+        self.engine.set_facts(Vec::new());
+        self.keep_facts(Vec::new());
     }
 
     /// Keep the cloud assistant that answered last, so the on-device

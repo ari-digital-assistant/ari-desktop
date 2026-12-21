@@ -16,11 +16,9 @@ use libadwaita::prelude::*;
 use crate::ari::Ari;
 use crate::caldav::{Account, Client, Collection, Error};
 use crate::calendar::PASSWORD_KEY;
+use crate::fields;
 use crate::settings::SettingsHost;
 use crate::skills::saving_failed;
-
-/// Shown in place of a saved password, which is never handed out.
-pub const SAVED: &str = "••••••••";
 
 /// The page's rows that change, and the rows of what's on the server, to
 /// take out when it's shown again.
@@ -29,6 +27,8 @@ struct Form {
     server: adw::EntryRow,
     username: adw::EntryRow,
     password: adw::PasswordEntryRow,
+    /// "Saved" beside the password while one is kept.
+    saved: gtk4::Label,
     found: adw::PreferencesGroup,
     removal: adw::PreferencesGroup,
     shown: Rc<RefCell<Vec<adw::ActionRow>>>,
@@ -45,6 +45,9 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
             "Ari adds reminders and events to your calendars and task lists on a CalDAV server, such as Nextcloud. On Nextcloud, make an app password for Ari under Settings, Security.",
         ))
         .build();
+    let password = adw::PasswordEntryRow::builder()
+        .title(gettext("App Password"))
+        .build();
     let form = Form {
         server: adw::EntryRow::builder()
             .title(gettext("Server Address"))
@@ -54,16 +57,14 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
             .title(gettext("Username"))
             .text(ari.settings.string("caldav-username"))
             .build(),
-        password: adw::PasswordEntryRow::builder()
-            .title(gettext("App Password"))
-            .build(),
+        password: password.clone(),
+        saved: fields::saved_secret(&password, saved_password(ari).is_some()),
         found: adw::PreferencesGroup::builder()
             .title(gettext("On the Server"))
             .build(),
         removal: adw::PreferencesGroup::new(),
         shown: Rc::default(),
     };
-    show_saved(&form.password, saved_password(ari).is_some());
     let connect = adw::ButtonRow::builder().title(gettext("Connect")).build();
     // Added to the row's own classes: setting them would drop those.
     connect.add_css_class("suggested-action");
@@ -89,6 +90,7 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
         server,
         username,
         password,
+        saved,
         found,
         removal,
         shown,
@@ -105,6 +107,8 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
         #[weak]
         password,
         #[weak]
+        saved,
+        #[weak]
         found,
         #[weak]
         removal,
@@ -115,6 +119,7 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
                 server,
                 username,
                 password,
+                saved,
                 found,
                 removal,
                 shown: shown.clone(),
@@ -134,6 +139,8 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
         #[weak]
         password,
         #[weak]
+        saved,
+        #[weak]
         found,
         #[weak]
         removal,
@@ -144,6 +151,7 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
                 server,
                 username,
                 password,
+                saved,
                 found,
                 removal,
                 shown: shown.clone(),
@@ -152,21 +160,6 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
         }
     ));
     page
-}
-
-/// Show the dots in `row` when there's a `saved` secret behind it. Typing
-/// or pasting into the dots replaces them.
-pub fn show_saved(row: &adw::PasswordEntryRow, saved: bool) {
-    if saved {
-        row.set_text(SAVED);
-    }
-    row.connect_changed(|entry| {
-        let text = entry.text();
-        if text != SAVED && text.contains(SAVED) {
-            entry.set_text(&text.replace(SAVED, ""));
-            entry.set_position(-1);
-        }
-    });
 }
 
 fn saved_password(ari: &Ari) -> Option<String> {
@@ -180,11 +173,12 @@ fn saved_password(ari: &Ari) -> Option<String> {
 /// Find the calendars on the account typed in, then keep the account and
 /// show what's there, or say why not.
 fn connect_account(ari: &Rc<Ari>, host: &SettingsHost, form: Form, connect: &adw::ButtonRow) {
-    let typed = form.password.text();
-    let password = if typed == SAVED {
+    // An empty field keeps the saved password.
+    let typed = form.password.text().trim().to_string();
+    let password = if typed.is_empty() {
         saved_password(ari).unwrap_or_default()
     } else {
-        typed.trim().to_string()
+        typed
     };
     let account = Account {
         server: form.server.text().trim().to_string(),
@@ -215,8 +209,12 @@ fn connect_account(ari: &Rc<Ari>, host: &SettingsHost, form: Form, connect: &adw
                 return;
             }
         };
-        if let Err(error) = keep(&ari, &account).await {
-            host.toast(&saving_failed(&error));
+        match keep(&ari, &account).await {
+            Ok(()) => {
+                form.password.set_text("");
+                form.saved.set_visible(true);
+            }
+            Err(error) => host.toast(&saving_failed(&error)),
         }
         show_found(&form, Some(&collections));
         form.removal.set_visible(true);
@@ -275,6 +273,7 @@ fn remove_account(ari: &Rc<Ari>, host: &SettingsHost, form: &Form) {
     form.server.set_text("");
     form.username.set_text("");
     form.password.set_text("");
+    form.saved.set_visible(false);
     show_found(form, None);
     form.removal.set_visible(false);
     let (ari, host) = (ari.clone(), host.clone());

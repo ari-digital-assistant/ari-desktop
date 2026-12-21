@@ -35,16 +35,16 @@ clap = { version = "4", features = ["derive"] }
 #   ari-skill-loader = { path = "../ari-engine/crates/ari-skill-loader" }
 #   ari-voice = { path = "../ari-engine/crates/ari-voice" }
 # What a skill's envelope asks for, and what pressing a card's button does.
-ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "17bb0c478122753ceaebfca2ed0e5a3b18dc4f43" }
+ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "427196fd9a436e1eaaa6b5ec7f998a6db596c2ae" }
 # Paired devices: pairing, and the link to them on the local network.
-ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "17bb0c478122753ceaebfca2ed0e5a3b18dc4f43" }
-ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "17bb0c478122753ceaebfca2ed0e5a3b18dc4f43", default-features = false, features = ["llm"] }
+ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "427196fd9a436e1eaaa6b5ec7f998a6db596c2ae" }
+ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "427196fd9a436e1eaaa6b5ec7f998a6db596c2ae", default-features = false, features = ["llm"] }
 # The on-device assistant: LiteRT-LM, from Google's prebuilt library beside
 # the binary (`just litert`).
-ari-llm = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "17bb0c478122753ceaebfca2ed0e5a3b18dc4f43" }
-ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "17bb0c478122753ceaebfca2ed0e5a3b18dc4f43", default-features = false, features = ["llm"] }
-ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "17bb0c478122753ceaebfca2ed0e5a3b18dc4f43" }
-ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "17bb0c478122753ceaebfca2ed0e5a3b18dc4f43" }
+ari-llm = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "427196fd9a436e1eaaa6b5ec7f998a6db596c2ae" }
+ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "427196fd9a436e1eaaa6b5ec7f998a6db596c2ae", default-features = false, features = ["llm"] }
+ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "427196fd9a436e1eaaa6b5ec7f998a6db596c2ae" }
+ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "427196fd9a436e1eaaa6b5ec7f998a6db596c2ae" }
 # Bluetooth for paired devices: BlueZ on the system bus, through the D-Bus
 # library the portals already use.
 zbus = { version = "6.5", default-features = false, features = ["tokio"] }
@@ -83,6 +83,9 @@ quick-xml = "0.41.0"
 # GTK's own GLib, with the call that says when a timezone a calendar names
 # isn't known (2.68; GNOME 50 has 2.86).
 glib = { version = "0.22", features = ["v2_68"] }
+# GTK's own GIO, with the power saver monitor sharing recordings waits on
+# (2.70), which asks the portal inside Flatpak.
+gio = { version = "0.22", features = ["v2_70"] }
 
 [build-dependencies]
 # Builds the icons Ari ships into the binary.

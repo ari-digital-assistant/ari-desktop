@@ -201,19 +201,22 @@ The pages, as in the prototype:
 ### Settings Android has and the desktop lacks
 
 - [x] The on-device assistant never offers to pass a hard question to a cloud assistant, because the desktop has no switch for it. Add Android's "Ask a cloud assistant" switch to the Assistant page.
-- [ ] There's no Personality box for telling Ari how to talk. Add it, as in Android's Conversation settings.
-- [ ] There's no "Let me interrupt while Ari is speaking" switch; the desktop decides by itself, and only when echo cancelling is available. Give the user the switch, as Android does.
-- [ ] Only "Hey Ari" can wake the desktop, and there's no "Ignore wakes with no speech" switch. Offer the same wake phrases and switch as Android.
-- [ ] Remembered facts can only be deleted one at a time. Add a "Forget All" button (`crates/ari-gtk/src/remembered.rs`).
-- [ ] The on-device models show no download size, installed size, memory use, speed or accuracy, so there's no telling which one suits the computer. Show Android's model facts and download progress on the Assistant page (ari-android's `ui/components/LlmModelFacts.kt`).
-- [ ] With no cloud assistant installed, the Assistant page doesn't say one can be added. Add Android's "Want a cloud assistant?" card with its Browse Skills button.
-- [ ] There's no Debug page: no list of this computer's details to copy into a bug report, and no wake word sample recorder. Add them, as on Android's Debug page.
-- [ ] Recordings can be kept but not shared to help train the wake word. Add the sharing Android has on its Developer page.
-- [ ] Settings can't be exported or imported. Add the backup Android has in General settings.
+- [x] There's no Personality box for telling Ari how to talk. Add it, as in Android's Conversation settings.
+- [x] There's no "Let me interrupt while Ari is speaking" switch; the desktop decides by itself, and only when echo cancelling is available. Give the user the switch, as Android does.
+- [ ] **(engine?)** Talking over Ari only works with PipeWire's echo canceller, which almost no Linux system runs. Have Ari cancel its own echo from what it plays, as browsers do, so barge-in works everywhere.
+- [x] Only "Hey Ari" can wake the desktop, and there's no "Ignore wakes with no speech" switch. Offer the same wake phrases and switch as Android.
+- [x] Remembered facts can only be deleted one at a time. Add a "Forget All" button (`crates/ari-gtk/src/remembered.rs`).
+- [x] The on-device models show no download size, installed size, memory use, speed or accuracy, so there's no telling which one suits the computer. Show Android's model facts and download progress on the Assistant page (ari-android's `ui/components/LlmModelFacts.kt`).
+- [x] A download can't be cancelled, and a downloaded model can't be deleted to free the room. Add Android's Cancel and Delete.
+- [x] With no cloud assistant installed, the Assistant page doesn't say one can be added. Add Android's "Want a cloud assistant?" card with its Browse Skills button.
+- [x] There's no Debug page: no list of this computer's details to copy into a bug report, and no wake word sample recorder. Add them, as on Android's Debug page.
+- [x] Recordings can be kept but not shared to help train the wake word. Add the sharing Android has on its Developer page.
+- [x] Settings can't be exported or imported. Add the backup Android has in General settings.
 
 ### Skills
 
 - [ ] Browsing skills has no search, no "Hide installed", no screenshots, and no full description for skills not yet installed. Match Android's Browse tab and skill page (`crates/ari-gtk/src/skills.rs`).
+- [ ] Messages on desktop (ask Keith)
 
 ### Updates and reports
 

@@ -128,27 +128,15 @@ fn row(
             with_help(entry.upcast(), field)
         }
         "secret" => {
-            let entry = adw::PasswordEntryRow::builder().title(&field.label).build();
-            // A saved secret is never handed out: the engine gives bullets in
-            // its place, which show as dots here.
-            let saved = field.current_value.clone().unwrap_or_default();
-            entry.set_text(&saved);
-            // After the text is set, so the dots don't count as an edit.
-            entry.set_show_apply_button(true);
-            if !saved.is_empty() {
-                // Typing or pasting into the dots replaces them.
-                let saved = saved.clone();
-                entry.connect_changed(move |entry| {
-                    let text = entry.text();
-                    if text != saved && text.contains(saved.as_str()) {
-                        entry.set_text(&text.replace(saved.as_str(), ""));
-                        entry.set_position(-1);
-                    }
-                });
-            }
+            let entry = adw::PasswordEntryRow::builder()
+                .title(&field.label)
+                .show_apply_button(true)
+                .build();
+            saved_secret(&entry, field.current_value.is_some());
             entry.connect_apply(move |entry| {
+                // As on Android, an empty field keeps the saved one.
                 let text = entry.text();
-                if text != saved {
+                if !text.trim().is_empty() {
                     keep(text.to_string());
                 }
             });
@@ -505,6 +493,19 @@ fn show_tick(item: &gtk4::ListItem, selected: u32) {
 }
 
 /// An entry row has no subtitle, so its help goes in a tooltip.
+/// Says "Saved" at the end of `row` while a secret is kept behind it. A
+/// saved secret is never handed out, so the field stays empty for typing a
+/// new one, and showing the typing shows only what was typed.
+pub fn saved_secret(row: &adw::PasswordEntryRow, saved: bool) -> gtk4::Label {
+    let label = gtk4::Label::builder()
+        .label(gettext("Saved"))
+        .css_classes(["dim-label"])
+        .visible(saved)
+        .build();
+    row.add_suffix(&label);
+    label
+}
+
 fn with_help(row: gtk4::Widget, field: &SettingField) -> gtk4::Widget {
     if let Some(help) = &field.help_text {
         row.set_tooltip_text(Some(help));

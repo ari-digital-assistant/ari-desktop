@@ -44,6 +44,15 @@ impl SkillSettings {
         })
     }
 
+    /// Every setting that isn't a secret, skill by skill, for a settings
+    /// backup: secrets live in the keyring, never here.
+    pub fn plain_values(&self) -> Values {
+        self.plain
+            .lock()
+            .expect("skill settings lock poisoned")
+            .clone()
+    }
+
     /// The engine's store, for its rules about what's set.
     pub fn store(&self) -> &SettingsStore {
         &self.store
@@ -113,6 +122,20 @@ impl SkillSettings {
             .await
             .map_err(|error| error.to_string())?
             .map_err(|error| error.to_string())
+    }
+
+    /// Forget plain setting `key` of skill `skill`, here and in the
+    /// engine, so the skill falls back to its default.
+    pub fn forget(&self, skill: &str, key: &str) -> Result<(), String> {
+        self.store.remove(skill, key);
+        let mut plain = self.plain.lock().expect("skill settings lock poisoned");
+        if let Some(values) = plain.get_mut(skill) {
+            values.remove(key);
+            if values.is_empty() {
+                plain.remove(skill);
+            }
+        }
+        store::save(&self.path, &*plain).map_err(|error| error.to_string())
     }
 
     fn keep_plain(&self, skill: &str, key: &str, value: &str) -> Result<(), String> {
@@ -192,6 +215,25 @@ mod tests {
         assert_eq!(
             again.get_value("dev.heyari.chatgpt", "tier").as_deref(),
             Some("smartest")
+        );
+    }
+
+    #[test]
+    fn a_forgotten_value_is_gone_now_and_after_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(SettingsStore::new());
+        let kept = settings(&dir, store.clone());
+        kept.set_value("dev.heyari.weather", "units", "metric", false);
+        kept.set_value("dev.heyari.weather", "city", "Valletta", false);
+        kept.forget("dev.heyari.weather", "units").unwrap();
+        assert_eq!(store.get_value("dev.heyari.weather", "units"), None);
+
+        let again = Arc::new(SettingsStore::new());
+        settings(&dir, again.clone());
+        assert_eq!(again.get_value("dev.heyari.weather", "units"), None);
+        assert_eq!(
+            again.get_value("dev.heyari.weather", "city").as_deref(),
+            Some("Valletta")
         );
     }
 

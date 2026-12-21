@@ -3,6 +3,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use ari_core::MAX_PERSONALITY_CHARS;
 use ari_voice::tts_voices;
 use gettextrs::gettext;
 use gtk4::prelude::*;
@@ -13,6 +14,10 @@ use libadwaita::prelude::*;
 use tracing::warn;
 
 use crate::ari::{Ari, Download, SPEECH_KEY};
+use ari_core::model_memory::{COMPUTER, MemoryFit};
+
+use crate::backup;
+use crate::diagnostics::Diagnostics;
 use crate::fields::{self, Changed};
 use crate::hyprland::Block;
 use crate::links::SEARCH_ENGINES;
@@ -21,8 +26,8 @@ use crate::settings::{SettingsHost, SettingsPage};
 use crate::shortcut;
 use crate::skills::saving_failed;
 use crate::{
-    autostart, calendar_page, hyprland, llm_models, pairing, recordings, speech_models, tuning,
-    voices,
+    autostart, calendar_page, hyprland, llm_models, model_facts, pairing, recordings,
+    speech_models, tuning, voices,
 };
 
 /// Cloud was picked as the assistant, and none is installed yet.
@@ -30,6 +35,8 @@ pub const CLOUD_PENDING: &str = "cloud-assistant-pending";
 
 /// Whether the on-device assistant offers to ask a cloud assistant.
 pub const HANDOFF: &str = "ask-cloud-assistant";
+pub const PERSONALITY: &str = "personality";
+pub const BARGE_IN: &str = "barge-in";
 
 /// First run's size: tall enough that most pages show whole rather than
 /// scrolling. A dialog never grows past the window it's shown on.
@@ -46,6 +53,7 @@ pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::Pref
             built.add(&shortcut_group(ari, host));
             built.add(&language_group(settings));
             built.add(&web_group(settings));
+            built.add(&backup::group(settings, ari, host));
             built
         }
         SettingsPage::Devices => match ari.devices.get() {
@@ -61,14 +69,31 @@ pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::Pref
         SettingsPage::Calendar => calendar_page::page(ari, host),
         SettingsPage::WakeWord => wake_page(settings, ari, host),
         SettingsPage::Voice => page_of(&voice_group(settings, ari)),
-        SettingsPage::Conversation => page_of(&conversation_group(settings)),
+        SettingsPage::Conversation => {
+            let built = adw::PreferencesPage::new();
+            built.add(&barge_in_group(settings, ari));
+            built.add(&personality_group(settings));
+            built.add(&conversation_group(settings));
+            built
+        }
         SettingsPage::SpeechToText => {
             let built = adw::PreferencesPage::new();
             add_recognition(&built, settings, ari, host);
             built
         }
         SettingsPage::Assistant => assistant_page(settings, ari, host, false),
-        SettingsPage::Developer => page_of(&recordings::group(settings)),
+        SettingsPage::Developer => {
+            let built = page_of(&recordings::group(settings));
+            for group in crate::sharing::groups(settings, host) {
+                built.add(&group);
+            }
+            built
+        }
+        SettingsPage::Debug => {
+            let built = page_of(&computer_group(settings, ari, host));
+            built.add(&samples_group(ari, host));
+            built
+        }
     }
 }
 
@@ -79,7 +104,7 @@ fn page_of(group: &adw::PreferencesGroup) -> adw::PreferencesPage {
 }
 
 /// Run `changed` when setting `key` changes, for as long as `widget` lasts.
-fn on_setting_changed(
+pub(crate) fn on_setting_changed(
     settings: &gio::Settings,
     key: &str,
     widget: &impl IsA<gtk4::Widget>,
@@ -142,6 +167,179 @@ pub fn language_group(settings: &gio::Settings) -> adw::PreferencesGroup {
 }
 
 const LENGTHS: [&str; 3] = ["short", "medium", "long"];
+
+/// The way to the wake word sample recorder, as on Android's Debug page.
+fn samples_group(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesGroup {
+    let row = adw::ActionRow::builder()
+        .title(gettext("Record Wake Word Samples"))
+        .subtitle(gettext(
+            "Record someone saying the wake phrase, so Ari can be tested against real voices rather than synthetic ones. Recordings stay on this computer until you export them.",
+        ))
+        .activatable(true)
+        .build();
+    row.add_suffix(&gtk4::Image::from_icon_name("go-next-symbolic"));
+    row.connect_activated(glib::clone!(
+        #[weak]
+        ari,
+        #[strong]
+        host,
+        move |_| host.push(&crate::wake_samples::page(&ari))
+    ));
+    let group = adw::PreferencesGroup::new();
+    group.add(&row);
+    group
+}
+
+/// This computer's details for a bug report, with Copy, as on Android's
+/// Debug page.
+fn computer_group(
+    settings: &gio::Settings,
+    ari: &Rc<Ari>,
+    host: &SettingsHost,
+) -> adw::PreferencesGroup {
+    let details = Diagnostics::collect(ari, settings);
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("This Computer"))
+        .build();
+    let copy = gtk4::Button::builder()
+        .label(gettext("Copy"))
+        .valign(gtk4::Align::Center)
+        .css_classes(["flat"])
+        .build();
+    let text = details.to_text();
+    let copied = gettext("Computer details copied");
+    copy.connect_clicked(glib::clone!(
+        #[strong]
+        host,
+        move |button| {
+            button.clipboard().set_text(&text);
+            host.toast(&copied);
+        }
+    ));
+    group.set_header_suffix(Some(&copy));
+    for (label, value) in details.rows() {
+        let row = adw::ActionRow::builder()
+            .title(label)
+            .subtitle(value)
+            .subtitle_selectable(true)
+            .css_classes(["property"])
+            .build();
+        group.add(&row);
+    }
+    group
+}
+
+/// Talking over Ari to cut it off, as on Android's Conversation page. It
+/// needs an echo canceller, or Ari would hear itself, so without one the
+/// switch says so and can't be used, until one starts.
+fn barge_in_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
+    let row = adw::SwitchRow::builder()
+        .title(gettext("Let Me Interrupt While Ari Is Speaking"))
+        .build();
+    settings.bind(BARGE_IN, &row, "active").build();
+    let (usable, missing) = (
+        gettext("During a conversation, start talking to cut Ari off and take your turn."),
+        gettext(
+            "Needs PipeWire's echo canceller, which isn't running, so Ari would hear itself. Most Linux systems leave it off.",
+        ),
+    );
+    let mut present = ari.echo_present.subscribe();
+    let show = move |row: &adw::SwitchRow, present: bool| {
+        row.set_sensitive(present);
+        row.set_subtitle(if present { &usable } else { &missing });
+    };
+    show(&row, *present.borrow_and_update());
+    let weak = row.downgrade();
+    let following = glib::spawn_future_local(async move {
+        while present.changed().await.is_ok() {
+            let Some(row) = weak.upgrade() else { break };
+            show(&row, *present.borrow_and_update());
+        }
+    });
+    row.connect_destroy(move |_| following.abort());
+    let group = adw::PreferencesGroup::new();
+    group.add(&row);
+    group
+}
+
+/// How Ari should talk, in the user's words, as on Android's Conversation
+/// page. The engine puts it in the assistant's instructions.
+fn personality_group(settings: &gio::Settings) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Personality"))
+        .description(gettext(
+            "Describe how Ari should talk. This shapes answers from your AI assistant; skills such as timers and weather keep their own words.",
+        ))
+        .build();
+    let buffer = gtk4::TextBuffer::new(None);
+    buffer.set_text(&settings.string(PERSONALITY));
+    let view = gtk4::TextView::builder()
+        .buffer(&buffer)
+        .wrap_mode(gtk4::WrapMode::WordChar)
+        .accepts_tab(false)
+        .top_margin(12)
+        .bottom_margin(12)
+        .left_margin(12)
+        .right_margin(12)
+        .height_request(96)
+        .build();
+    let placeholder = gtk4::Label::builder()
+        .label(gettext("For example: warm and chatty, with the odd joke."))
+        .xalign(0.0)
+        .yalign(0.0)
+        .wrap(true)
+        .margin_top(12)
+        .margin_start(12)
+        .margin_end(12)
+        .can_target(false)
+        .css_classes(["dim-label"])
+        .build();
+    let overlay = gtk4::Overlay::builder().child(&view).build();
+    overlay.add_overlay(&placeholder);
+    let frame = gtk4::Frame::builder().child(&overlay).build();
+    let count = gtk4::Label::builder()
+        .xalign(1.0)
+        .margin_top(6)
+        .css_classes(["caption", "dim-label"])
+        .build();
+    group.add(&frame);
+    group.add(&count);
+    // Translated out here because xgettext doesn't look inside glib::clone!.
+    let of_max = gettext("{count} / {max}");
+    let show = glib::clone!(
+        #[weak]
+        placeholder,
+        #[weak]
+        count,
+        move |chars: usize| {
+            placeholder.set_visible(chars == 0);
+            count.set_label(
+                &of_max
+                    .replace("{count}", &chars.to_string())
+                    .replace("{max}", &MAX_PERSONALITY_CHARS.to_string()),
+            );
+        }
+    );
+    show(settings.string(PERSONALITY).chars().count());
+    buffer.connect_changed(glib::clone!(
+        #[weak]
+        settings,
+        move |buffer| {
+            let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
+            let chars = text.chars().count();
+            if chars > MAX_PERSONALITY_CHARS {
+                // A paste that runs past the limit loses its end; deleting
+                // calls this again with the text that's left.
+                let mut cut = buffer.iter_at_offset(MAX_PERSONALITY_CHARS as i32);
+                buffer.delete(&mut cut, &mut buffer.end_iter());
+                return;
+            }
+            show(chars);
+            let _ = settings.set_string(PERSONALITY, &text);
+        }
+    ));
+    group
+}
 
 fn conversation_group(settings: &gio::Settings) -> adw::PreferencesGroup {
     let memory = adw::SwitchRow::builder()
@@ -370,11 +568,74 @@ fn wake_page(settings: &gio::Settings, ari: &Rc<Ari>, host: &SettingsHost) -> ad
     tuning.add(&tune);
     tuning.add(&during_use);
 
+    let speech_check = adw::SwitchRow::builder()
+        .title(gettext("Ignore Wakes with No Speech"))
+        .subtitle(gettext(
+            "Ari only opens if it heard a voice just before. This stops knocks, buzzes and hums from waking it. Turn it off if Ari stops hearing you.",
+        ))
+        .build();
+    settings
+        .bind("wake-speech-check", &speech_check, "active")
+        .build();
+    let sensitivity = sensitivity_group(settings);
+    sensitivity.add(&speech_check);
+
     let page = adw::PreferencesPage::new();
     page.add(&listen);
-    page.add(&sensitivity_group(settings));
+    page.add(&phrase_group(settings));
+    page.add(&sensitivity);
     page.add(&tuning);
     page
+}
+
+/// The phrases Ari can listen for, Hey Ari first as the one recommended.
+fn phrase_group(settings: &gio::Settings) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Wake Phrase"))
+        .description(gettext(
+            "The phrase Ari listens for. “Hey Jarvis” is the original microWakeWord model and is included as a fallback.",
+        ))
+        .build();
+    let default = ari_voice::wake_model::default_model().id;
+    let picked = settings.string("wake-phrase");
+    let picked = if picked.is_empty() {
+        default.clone()
+    } else {
+        picked.to_string()
+    };
+    let mut first: Option<gtk4::CheckButton> = None;
+    for model in ari_voice::wake_model::all() {
+        let check = gtk4::CheckButton::builder()
+            .active(model.id == picked)
+            .valign(gtk4::Align::Center)
+            .build();
+        match &first {
+            Some(first) => check.set_group(Some(first)),
+            None => first = Some(check.clone()),
+        }
+        let id = model.id.clone();
+        check.connect_toggled(glib::clone!(
+            #[weak]
+            settings,
+            move |check| {
+                if check.is_active() {
+                    let _ = settings.set_string("wake-phrase", &id);
+                }
+            }
+        ));
+        let title = if model.id == default {
+            recommended(0, model.display_name)
+        } else {
+            model.display_name
+        };
+        let row = adw::ActionRow::builder()
+            .title(title)
+            .activatable_widget(&check)
+            .build();
+        row.add_prefix(&check);
+        group.add(&row);
+    }
+    group
 }
 
 /// How readily Ari wakes, each choice with what it's for. Tuning changes it
@@ -430,7 +691,7 @@ fn sensitivity_group(settings: &gio::Settings) -> adw::PreferencesGroup {
 
 pub fn wake_switch(settings: &gio::Settings) -> adw::SwitchRow {
     let listen = adw::SwitchRow::builder()
-        .title(gettext("Listen for “Hey Ari”"))
+        .title(gettext("Listen for the Wake Word"))
         .subtitle(gettext(
             "The microphone stays on while Ari listens for its name, which it does on this computer.",
         ))
@@ -468,6 +729,11 @@ fn model_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup
             ari,
             model.id,
             speech_models::downloaded(&model, &speech_models::dir(&model)),
+            None,
+            Some((
+                speech_models::describe(&model).0,
+                Rc::new(move |ari: &Ari| ari.delete_speech_model(model)),
+            )),
             move |ari| ari.download_speech(model),
         ));
         group.add(&row);
@@ -513,6 +779,8 @@ pub fn voice_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesG
             ari,
             voice.id,
             voices::downloaded(&voice, &voices::dir(&voice)),
+            None,
+            None,
             move |ari| ari.download_voice(voice),
         ));
         group.add(&row);
@@ -543,6 +811,24 @@ fn pick_row(
     (title, subtitle): (String, String),
     first: &mut Option<gtk4::CheckButton>,
 ) -> adw::ActionRow {
+    let check = pick_check(settings, (key, value), active, first);
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .subtitle(subtitle)
+        .activatable_widget(&check)
+        .build();
+    row.add_prefix(&check);
+    row
+}
+
+/// A radio button that sets `key` to `value` when picked, among those sharing
+/// `first`'s group: the first one's.
+fn pick_check(
+    settings: &gio::Settings,
+    (key, value): (&'static str, &'static str),
+    active: bool,
+    first: &mut Option<gtk4::CheckButton>,
+) -> gtk4::CheckButton {
     let check = gtk4::CheckButton::builder()
         .active(active)
         .valign(gtk4::Align::Center)
@@ -560,21 +846,21 @@ fn pick_row(
             }
         }
     ));
-    let row = adw::ActionRow::builder()
-        .title(title)
-        .subtitle(subtitle)
-        .activatable_widget(&check)
-        .build();
-    row.add_prefix(&check);
-    row
+    check
 }
 
-/// A row's download: a button to start it, its progress, then "Downloaded",
-/// or a button to try again. It follows a download already under way.
+/// A row's download: a button to start it, its progress with a button to
+/// cancel it, then "Downloaded", or a button to try again. It follows a
+/// download already under way. With `ask`, a heading and text, Download asks
+/// before it starts, as Android does for a model that's a squeeze. With
+/// `delete`, what it's called and how to delete it, a downloaded one can be
+/// deleted.
 fn download_state(
     ari: &Rc<Ari>,
-    id: &str,
+    id: &'static str,
     downloaded: bool,
+    ask: Option<(String, String)>,
+    delete: Option<(String, Delete)>,
     start: impl Fn(&Rc<Ari>) -> tokio::sync::watch::Receiver<Download> + 'static,
 ) -> gtk4::Stack {
     let state = gtk4::Stack::builder().valign(gtk4::Align::Center).build();
@@ -582,17 +868,43 @@ fn download_state(
         .label(gettext("Download"))
         .css_classes(["pill"])
         .build();
-    let progress = gtk4::ProgressBar::builder().width_request(120).build();
-    let done = gtk4::Label::builder()
-        .label(gettext("Downloaded"))
-        .css_classes(["dim-label"])
+    let progress = gtk4::ProgressBar::builder()
+        .width_request(160)
+        .valign(gtk4::Align::Center)
+        .show_text(true)
         .build();
+    let cancel = gtk4::Button::builder()
+        .icon_name("process-stop-symbolic")
+        .tooltip_text(gettext("Cancel"))
+        .valign(gtk4::Align::Center)
+        .css_classes(["flat", "circular"])
+        .build();
+    cancel.connect_clicked(glib::clone!(
+        #[weak]
+        ari,
+        move |_| ari.stop_download(id)
+    ));
+    let running = gtk4::Box::builder().spacing(6).build();
+    running.append(&progress);
+    running.append(&cancel);
+    // Translated out here because xgettext doesn't look inside glib::clone!.
+    let of_total = gettext("{done} / {total}");
+    let done = gtk4::Box::builder().spacing(6).build();
+    done.append(
+        &gtk4::Label::builder()
+            .label(gettext("Downloaded"))
+            .css_classes(["dim-label"])
+            .build(),
+    );
+    if let Some((name, delete)) = delete {
+        done.append(&delete_button(ari, &state, name, delete));
+    }
     let failed = gtk4::Button::builder()
         .label(gettext("Try Again"))
         .css_classes(["pill"])
         .build();
     state.add_named(&download, Some("download"));
-    state.add_named(&progress, Some("progress"));
+    state.add_named(&running, Some("progress"));
     state.add_named(&done, Some("downloaded"));
     state.add_named(&failed, Some("failed"));
     state.set_visible_child_name(if downloaded { "downloaded" } else { "download" });
@@ -604,6 +916,7 @@ fn download_state(
         #[weak]
         failed,
         move |mut changes: tokio::sync::watch::Receiver<Download>| {
+            let of_total = of_total.clone();
             glib::spawn_future_local(glib::clone!(
                 #[weak]
                 state,
@@ -618,6 +931,11 @@ fn download_state(
                             Download::Running(done, total) => {
                                 state.set_visible_child_name("progress");
                                 progress.set_fraction(done as f64 / total.max(1) as f64);
+                                progress.set_text(Some(
+                                    &of_total
+                                        .replace("{done}", &glib::format_size(done))
+                                        .replace("{total}", &glib::format_size(total)),
+                                ));
                             }
                             Download::Done => {
                                 state.set_visible_child_name("downloaded");
@@ -626,6 +944,10 @@ fn download_state(
                             Download::Failed(error) => {
                                 state.set_visible_child_name("failed");
                                 failed.set_tooltip_text(Some(&error));
+                                return;
+                            }
+                            Download::Stopped => {
+                                state.set_visible_child_name("download");
                                 return;
                             }
                         }
@@ -650,37 +972,100 @@ fn download_state(
             follow,
             #[strong]
             start,
-            move |_| follow(start(&ari))
+            #[strong]
+            ask,
+            move |button| match &ask {
+                None => follow(start(&ari)),
+                Some((heading, body)) => {
+                    let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+                    dialog.add_responses(&[
+                        ("cancel", &gettext("Cancel")),
+                        ("download", &gettext("Download Anyway")),
+                    ]);
+                    dialog.set_response_appearance("download", adw::ResponseAppearance::Suggested);
+                    dialog.set_close_response("cancel");
+                    dialog.connect_response(
+                        Some("download"),
+                        glib::clone!(
+                            #[weak]
+                            ari,
+                            #[strong]
+                            follow,
+                            #[strong]
+                            start,
+                            move |_, _| follow(start(&ari))
+                        ),
+                    );
+                    dialog.present(Some(button));
+                }
+            }
         ));
     }
     state
 }
 
-/// The cloud transcription key, kept in the keyring. A saved key shows as
-/// dots, which typing replaces.
+/// How to delete what a row downloaded.
+type Delete = Rc<dyn Fn(&Ari)>;
+
+/// A downloaded model's Delete, which asks first, deletes it with `delete`,
+/// then shows `state`'s Download again.
+fn delete_button(ari: &Rc<Ari>, state: &gtk4::Stack, name: String, delete: Delete) -> gtk4::Button {
+    let button = gtk4::Button::builder()
+        .icon_name("user-trash-symbolic")
+        .tooltip_text(gettext("Delete"))
+        .valign(gtk4::Align::Center)
+        .css_classes(["flat", "circular"])
+        .build();
+    // Translated out here because xgettext doesn't look inside glib::clone!.
+    let heading = gettext("Delete {}?").replace("{}", &name);
+    let body = gettext("It frees the room it takes. You can download it again later.");
+    button.connect_clicked(glib::clone!(
+        #[weak]
+        ari,
+        #[weak]
+        state,
+        move |button| {
+            let dialog = adw::AlertDialog::new(Some(&heading), Some(&body));
+            dialog.add_responses(&[
+                ("cancel", &gettext("Cancel")),
+                ("delete", &gettext("Delete")),
+            ]);
+            dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
+            dialog.set_close_response("cancel");
+            let delete = delete.clone();
+            dialog.connect_response(
+                Some("delete"),
+                glib::clone!(
+                    #[weak]
+                    ari,
+                    #[weak]
+                    state,
+                    move |_, _| {
+                        delete(&ari);
+                        state.set_visible_child_name("download");
+                    }
+                ),
+            );
+            dialog.present(Some(button));
+        }
+    ));
+    button
+}
+
+/// The cloud transcription key, kept in the keyring. A saved key says so,
+/// and typing a new one replaces it.
 fn speech_key(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PasswordEntryRow {
-    const SAVED: &str = "••••••••";
     let (skill, key) = SPEECH_KEY;
     let entry = adw::PasswordEntryRow::builder()
         .title(gettext("API Key"))
+        .show_apply_button(true)
         .build();
     let saved = ari
         .engine
         .settings
         .get(skill, key)
         .is_some_and(|k| !k.is_empty());
-    if saved {
-        entry.set_text(SAVED);
-        entry.connect_changed(|entry| {
-            let text = entry.text();
-            if text != SAVED && text.contains(SAVED) {
-                entry.set_text(&text.replace(SAVED, ""));
-                entry.set_position(-1);
-            }
-        });
-    }
-    // After the text is set, so the dots don't count as an edit.
-    entry.set_show_apply_button(true);
+    fields::saved_secret(&entry, saved);
     entry.connect_apply(glib::clone!(
         #[weak]
         ari,
@@ -688,7 +1073,8 @@ fn speech_key(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PasswordEntryRow {
         host,
         move |entry| {
             let text = entry.text().trim().to_string();
-            if text == SAVED {
+            // An empty field keeps the saved key.
+            if text.is_empty() {
                 return;
             }
             let host = host.clone();
@@ -736,7 +1122,9 @@ pub fn assistant_page(
         .bind_property("visible", &handoff, "visible")
         .sync_create()
         .build();
+    let nudge = cloud_nudge(ari);
     page.add(&choices);
+    page.add(&nudge);
     page.add(&models);
     page.add(&handoff);
     page.add(&config);
@@ -753,11 +1141,16 @@ pub fn assistant_page(
         .into_iter()
         .filter(|a| a.provider == "api")
         .collect();
-    if assistants.is_empty() && !offer_cloud {
-        choices.set_description(Some(&gettext(
-            "Install an assistant such as ChatGPT from the Skills page to have it answer.",
-        )));
-    }
+    // First run offers Cloud as a choice of its own instead.
+    nudge.set_visible(
+        !offer_cloud
+            && !ari
+                .engine
+                .assistants
+                .list_assistants()
+                .iter()
+                .any(|a| a.privacy == "cloud"),
+    );
     let active = settings.string("assistant").to_string();
 
     let none = choice_row(
@@ -860,31 +1253,174 @@ pub fn assistant_page(
 /// The on-device assistant's models, the recommended one first, each to pick
 /// and download.
 fn on_device_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
+    let mut description = gettext(
+        "The model that answers. Each downloads once, then works offline. Larger models get more right but take longer.",
+    );
+    let memory = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|meminfo| llm_models::memory_gb(&meminfo));
+    if let Some(gb) = memory {
+        description.push(' ');
+        description.push_str(
+            &gettext("This computer has {} GB of memory.").replace("{}", &gb.to_string()),
+        );
+    }
     let group = adw::PreferencesGroup::builder()
         .title(gettext("On-Device Model"))
-        .description(gettext(
-            "The model that answers. Each downloads once, then works offline. Larger models get more right but take longer.",
-        ))
+        .description(description)
         .build();
     let picked = settings.string("assistant-model");
+    // The most capable that fits, or the largest when the memory is unknown.
+    let best = match memory {
+        Some(gb) => COMPUTER.recommended(gb).map(|m| m.id),
+        None => ari_core::llm_models::ALL.last().map(|m| m.id),
+    };
+    // The key to the facts' icons, once above the models as on Android.
+    let legend = model_facts::legend();
+    legend.set_margin_start(12);
+    legend.set_margin_end(12);
+    legend.set_margin_top(10);
+    legend.set_margin_bottom(10);
+    group.add(
+        &adw::PreferencesRow::builder()
+            .activatable(false)
+            .child(&legend)
+            .build(),
+    );
     let mut first = None;
-    for (index, model) in ari_core::llm_models::ALL.into_iter().rev().enumerate() {
-        let (name, description) = llm_models::describe(&model);
-        let row = pick_row(
+    for model in ari_core::llm_models::ALL.into_iter().rev() {
+        let name = llm_models::name(&model);
+        let name = if best == Some(model.id) {
+            recommended(0, name)
+        } else {
+            name
+        };
+        let fit = memory.map(|gb| COMPUTER.fit(&model, gb));
+        // As on Android: a squeeze asks first, and too big can't download.
+        let ask = (fit == Some(MemoryFit::Tight)).then(|| {
+            (
+                gettext("Download {}?").replace("{}", &name),
+                gettext(
+                    "{model} uses about {memory} of this computer's {gb} GB of memory while it answers. Other apps may slow down, and answers may be slow.",
+                )
+                .replace("{model}", &name)
+                .replace("{memory}", &glib::format_size(model.runtime_bytes))
+                .replace("{gb}", &memory.unwrap_or_default().to_string()),
+            )
+        });
+        let check = pick_check(
             settings,
             ("assistant-model", model.id),
             model.id == picked.as_str(),
-            (recommended(index, name), description),
             &mut first,
         );
-        row.add_suffix(&download_state(
+        let downloaded = llm_models::downloaded(&model);
+        let delete: Delete = Rc::new(move |ari| ari.delete_on_device_model(model));
+        let state = download_state(
             ari,
             model.id,
-            llm_models::downloaded(&model),
+            downloaded,
+            ask,
+            Some((llm_models::name(&model), delete)),
             move |ari| ari.download_on_device_model(model),
-        ));
-        group.add(&row);
+        );
+        if fit == Some(MemoryFit::TooBig) {
+            state.set_sensitive(downloaded);
+        }
+        model_row(&group, &check, &name, &model, memory, &state);
     }
+    group
+}
+
+/// A model to pick in `group`: its name, what it's good for and its facts
+/// beside `check`, with `state`, its download, at the end. Picking the row
+/// picks the model, as an action row does.
+fn model_row(
+    group: &adw::PreferencesGroup,
+    check: &gtk4::CheckButton,
+    name: &str,
+    model: &ari_core::llm_models::LlmModel,
+    memory_gb: Option<u32>,
+    state: &gtk4::Stack,
+) {
+    let title = gtk4::Label::builder()
+        .label(name)
+        .xalign(0.0)
+        .wrap(true)
+        .build();
+    let blurb = gtk4::Label::builder()
+        .label(llm_models::blurb(model))
+        .xalign(0.0)
+        .wrap(true)
+        .css_classes(["subtitle"])
+        .build();
+    let text = gtk4::Box::builder()
+        .orientation(gtk4::Orientation::Vertical)
+        .spacing(2)
+        .hexpand(true)
+        .valign(gtk4::Align::Center)
+        .build();
+    text.append(&title);
+    text.append(&blurb);
+    text.append(&model_facts::facts(model, memory_gb));
+    check.update_relation(&[
+        gtk4::accessible::Relation::LabelledBy(&[title.upcast_ref()]),
+        gtk4::accessible::Relation::DescribedBy(&[blurb.upcast_ref()]),
+    ]);
+    let content = gtk4::Box::builder()
+        .spacing(12)
+        .margin_start(12)
+        .margin_end(12)
+        .margin_top(10)
+        .margin_bottom(10)
+        .build();
+    content.append(check);
+    content.append(&text);
+    content.append(state);
+    let row = adw::PreferencesRow::builder()
+        .title(name)
+        .use_markup(false)
+        .activatable(true)
+        .child(&content)
+        .build();
+    group.add(&row);
+    // A list tells its row it was clicked through the list, not the row.
+    if let Some(list) = row.parent().and_downcast::<gtk4::ListBox>() {
+        list.connect_row_activated(glib::clone!(
+            #[weak]
+            row,
+            #[weak]
+            check,
+            move |_, activated| {
+                if activated == row.upcast_ref::<gtk4::ListBoxRow>() {
+                    check.set_active(true);
+                }
+            }
+        ));
+    }
+}
+
+/// Android's "Want a cloud assistant?" card, for while none is installed.
+fn cloud_nudge(ari: &Rc<Ari>) -> adw::PreferencesGroup {
+    let browse = gtk4::Button::builder()
+        .label(gettext("Browse Skills"))
+        .valign(gtk4::Align::Center)
+        .css_classes(["pill", "suggested-action"])
+        .build();
+    browse.connect_clicked(glib::clone!(
+        #[weak]
+        ari,
+        move |_| ari.browse_assistants()
+    ));
+    let row = adw::ActionRow::builder()
+        .title(gettext("Want a Cloud Assistant?"))
+        .subtitle(gettext(
+            "Install a cloud assistant skill (ChatGPT, Claude, Gemini, etc.) from the skill browser to add it as an option here.",
+        ))
+        .build();
+    row.add_suffix(&browse);
+    let group = adw::PreferencesGroup::new();
+    group.add(&row);
     group
 }
 

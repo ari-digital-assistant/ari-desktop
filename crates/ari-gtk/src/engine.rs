@@ -29,7 +29,7 @@ use ari_voice::session::{
 };
 use ari_voice::stt_models;
 use ari_voice::wake_log::WakeLog;
-use ari_voice::wake_model::{self, WakeSensitivity};
+use ari_voice::wake_model::{WakeSensitivity, WakeWordModel};
 use gettextrs::gettext;
 use gtk4::gio;
 use tokio::runtime::Handle;
@@ -170,6 +170,10 @@ pub struct Setup<'a> {
     pub language: String,
     pub conversation_memory: bool,
     pub conversation_length: ConversationLength,
+    /// How assistant answers should sound, in the user's words.
+    pub personality: String,
+    /// Whether the user may talk over Ari in a conversation.
+    pub barge_in: bool,
     /// Whether the on-device assistant offers to ask a cloud assistant.
     pub handoff: bool,
     /// The cloud assistant that answered last, which that offer names first.
@@ -275,6 +279,7 @@ impl Engine {
             engine.set_remembered_facts(setup.facts);
             engine.set_conversation_memory_enabled(setup.conversation_memory);
             engine.set_conversation_length(setup.conversation_length);
+            engine.set_personality(&setup.personality);
             engine.set_handoff_enabled(setup.handoff);
             engine.set_last_cloud_assistant(setup.last_cloud_assistant);
             engine.set_skill_suggestions_path(skills.index_cache_path(), host_capabilities());
@@ -319,7 +324,7 @@ impl Engine {
         pipeline.attach_session_host(host.clone());
         pipeline.attach_engine(runtime.clone());
         let session = SessionConfig {
-            barge_in_enabled: true,
+            barge_in_enabled: setup.barge_in,
             captures_dir: Some(setup.recordings),
             ..SessionConfig::default()
         };
@@ -442,6 +447,10 @@ impl Engine {
         self.off_main(move |runtime| runtime.engine().set_conversation_length(length));
     }
 
+    pub fn set_personality(&self, personality: String) {
+        self.off_main(move |runtime| runtime.engine().set_personality(&personality));
+    }
+
     pub fn set_handoff_enabled(&self, enabled: bool) {
         self.off_main(move |runtime| runtime.engine().set_handoff_enabled(enabled));
     }
@@ -522,6 +531,14 @@ impl Engine {
         *self.host.speech.write().expect("speech lock poisoned") = speech;
     }
 
+    /// Let go of speech model `id` if it's the one loaded, as its files are
+    /// deleted.
+    pub fn unload_speech_model(&self, id: &str) {
+        if self.pipeline.stt_model_id().as_deref() == Some(id) {
+            self.pipeline.unload_stt();
+        }
+    }
+
     /// Load the on-device speech model for Ari's language, if it's been
     /// downloaded, so the first voice turn doesn't wait for it.
     pub fn warm_speech(&self) -> gio::JoinHandle<bool> {
@@ -550,6 +567,12 @@ impl Engine {
         self.configure_session(|session| session.echo_canceller = present);
     }
 
+    /// Whether the user may talk over Ari in a conversation, which also
+    /// needs an echo canceller.
+    pub fn set_barge_in(&self, enabled: bool) {
+        self.configure_session(|session| session.barge_in_enabled = enabled);
+    }
+
     /// Keep the recordings `keep` says from the next voice turn on.
     pub fn keep_audio(&self, keep: KeepAudio) {
         self.configure_session(|session| {
@@ -568,21 +591,24 @@ impl Engine {
             .unwrap_or(false)
     }
 
-    /// Ready the wake word for the microphone: Hey Ari at `sensitivity`, on
-    /// the ladder tuned to this household if there is one, a wake with no
-    /// speech before it dropped, and a wake's turn hidden until it hears the
-    /// name. Replaces the one listening. Loads the models off the main loop.
+    /// Ready the wake word for the microphone: `model` at `sensitivity`, on
+    /// the ladder tuned to this household if there is one for it, a wake
+    /// with no speech before it dropped when `speech_check` says, and a
+    /// wake's turn hidden until it hears the name. Replaces the one
+    /// listening. Loads the models off the main loop.
     pub async fn configure_wake(
         &self,
+        model: WakeWordModel,
         sensitivity: WakeSensitivity,
         ladder: Option<TunedLadder>,
+        speech_check: bool,
     ) -> Result<(), String> {
         let pipeline = self.pipeline.clone();
         gio::spawn_blocking(move || {
             pipeline.configure_wake(WakeConfig {
-                model: wake_model::default_model().with_ladder(ladder.as_ref()),
+                model: model.with_ladder(ladder.as_ref()),
                 sensitivity,
-                speech_check: true,
+                speech_check,
                 quiet_wake: true,
             })
         })
@@ -930,6 +956,8 @@ mod tests {
             language: "en".into(),
             conversation_memory: true,
             conversation_length: ConversationLength::Short,
+            personality: String::new(),
+            barge_in: true,
             handoff: false,
             last_cloud_assistant: None,
             music_services: HashMap::new(),

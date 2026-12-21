@@ -5,7 +5,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ari_runtime::skills::{BrowseEntry, SkillManifest, SkillRegistry, SkillRegistryError};
+use ari_runtime::skills::{
+    BrowseEntry, InstalledSkill, SkillManifest, SkillRegistry, SkillRegistryError,
+};
 use gettextrs::{gettext, ngettext};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
@@ -428,7 +430,9 @@ impl SkillsPage {
         row.connect_activated(glib::clone!(
             #[weak(rename_to = page)]
             self,
-            move |_| page.open(&skill)
+            move |_| {
+                page.open(&skill);
+            }
         ));
         row
     }
@@ -519,16 +523,78 @@ impl SkillsPage {
     fn start_install(self: &Rc<Self>, skill: &Skill, busy: &gtk4::Widget) {
         let id = skill.id.clone();
         let done = gettext("{} installed").replace("{}", &skill.name);
-        let then = skill.assistant.then(|| {
-            let (id, name) = (skill.id.clone(), skill.name.clone());
-            Box::new(move |page: &Rc<Self>| page.offer_assistant(&id, &name)) as AfterChange
-        });
+        let (installed_id, name, assistant) =
+            (skill.id.clone(), skill.name.clone(), skill.assistant);
+        let then: AfterChange =
+            Box::new(move |page: &Rc<Self>| page.set_up(installed_id, name, assistant));
         self.change(
             move |registry| registry.install_skill_by_id(&id).map(|_| ()),
             done,
             busy,
-            then,
+            Some(then),
         );
+    }
+
+    /// A newly installed skill: its settings open when it can't work until
+    /// they're filled in. An assistant is offered the job afterwards, once
+    /// it has what it needs.
+    fn set_up(self: &Rc<Self>, id: String, name: String, assistant: bool) {
+        let registry = self.ari.engine.skills.clone();
+        let locale = self.ari.engine.language();
+        let lookup = id.clone();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = page)]
+            self,
+            async move {
+                let unset = gio::spawn_blocking(move || {
+                    registry
+                        .needs_setup(&lookup)
+                        .then(|| just_installed(&registry, &lookup, &locale))
+                        .flatten()
+                })
+                .await
+                .ok()
+                .flatten();
+                let Some(skill) = unset else {
+                    if assistant {
+                        page.offer_assistant(&id, &name);
+                    }
+                    return;
+                };
+                let dialog = page.open(&skill);
+                if !assistant {
+                    return;
+                }
+                let offer = Cell::new(Some((id, name)));
+                dialog.connect_closed(glib::clone!(
+                    #[weak]
+                    page,
+                    move |_| {
+                        if let Some((id, name)) = offer.take() {
+                            page.offer_when_set_up(id, name);
+                        }
+                    }
+                ));
+            }
+        ));
+    }
+
+    /// Offer assistant `id` the job, if its settings now have what it needs.
+    fn offer_when_set_up(self: &Rc<Self>, id: String, name: String) {
+        let registry = self.ari.engine.skills.clone();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = page)]
+            self,
+            async move {
+                let lookup = id.clone();
+                let unset = gio::spawn_blocking(move || registry.needs_setup(&lookup))
+                    .await
+                    .unwrap_or(true);
+                if !unset {
+                    page.offer_assistant(&id, &name);
+                }
+            }
+        ));
     }
 
     /// A newly installed assistant, when none answers yet: offer it the job.
@@ -680,7 +746,7 @@ impl SkillsPage {
     /// what this computer supplies for it, with what it is folded away below;
     /// one in the registry shows what it is. Then the buttons to install,
     /// update or remove it.
-    fn open(self: &Rc<Self>, skill: &Skill) {
+    fn open(self: &Rc<Self>, skill: &Skill) -> adw::PreferencesDialog {
         let dialog = adw::PreferencesDialog::builder()
             .title(&skill.name)
             .content_width(560)
@@ -799,6 +865,7 @@ impl SkillsPage {
         if !skill.installed {
             dialog.present(self.root.root().as_ref());
         }
+        dialog
     }
 
     /// What this computer supplies for the skill, where Android has a setting
@@ -1288,7 +1355,7 @@ fn cider_key_row(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::Passwor
         .build();
     let (skill, key) = cider::KEY;
     let saved = ari.engine.settings.get(skill, key);
-    calendar_page::show_saved(&row, saved.is_some_and(|key| !key.is_empty()));
+    fields::saved_secret(&row, saved.is_some_and(|key| !key.is_empty()));
     row.connect_apply(glib::clone!(
         #[weak]
         ari,
@@ -1302,7 +1369,8 @@ fn cider_key_row(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog) -> adw::Passwor
 /// Keep the key typed in `row`, then say whether Cider takes it.
 fn apply_cider_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog, row: &adw::PasswordEntryRow) {
     let typed = row.text().trim().to_string();
-    if typed == calendar_page::SAVED {
+    // An empty field keeps the saved key.
+    if typed.is_empty() {
         return;
     }
     let (ari, dialog) = (ari.clone(), dialog.clone());
@@ -1310,9 +1378,6 @@ fn apply_cider_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog, row: &adw::Pa
         let (skill, key) = cider::KEY;
         if let Err(error) = ari.engine.settings.set(skill, key, &typed, true).await {
             dialog.add_toast(adw::Toast::new(&saving_failed(&error)));
-            return;
-        }
-        if typed.is_empty() {
             return;
         }
         let checked = gio::spawn_blocking(move || Cider::new(Some(typed))?.check())
@@ -1360,38 +1425,59 @@ fn installed(
         .list_installed()
         .into_iter()
         .map(|installed| {
-            let manifest = registry.read_installed_manifest(&installed.id, locale);
-            if let Err(error) = &manifest {
-                warn!(%error, id = installed.id, "couldn't read an installed skill's manifest");
-            }
-            let manifest = manifest.ok();
-            Skill {
-                name: manifest
-                    .as_ref()
-                    .map_or_else(|| installed.id.clone(), |m| m.display_name.clone()),
-                description: manifest
-                    .as_ref()
-                    .map(|m| m.description.clone())
-                    .unwrap_or_default(),
-                update: updates.get(&installed.id).cloned(),
-                version: installed.version,
-                installed: true,
-                missing: Vec::new(),
-                languages: installed.languages.clone(),
-                assistant: false,
-                author: manifest.as_ref().and_then(|m| m.author.clone()),
-                homepage: manifest.as_ref().and_then(|m| m.homepage.clone()),
-                license: manifest.as_ref().and_then(|m| m.license.clone()),
-                capabilities: manifest
-                    .as_ref()
-                    .map(|m| m.capabilities.clone())
-                    .unwrap_or_default(),
-                body: manifest.map(|m: SkillManifest| m.body),
-                id: installed.id,
-            }
+            let update = updates.get(&installed.id).cloned();
+            installed_skill(registry, installed, locale, update)
         })
         .collect();
     Ok((skills, note))
+}
+
+/// Installed skill `id`, without asking the registry for updates.
+fn just_installed(registry: &SkillRegistry, id: &str, locale: &str) -> Option<Skill> {
+    let installed = registry
+        .list_installed()
+        .into_iter()
+        .find(|installed| installed.id == id)?;
+    Some(installed_skill(registry, installed, locale, None))
+}
+
+/// `installed` as the page lists it, with the registry's newer version
+/// when there's an `update`.
+fn installed_skill(
+    registry: &SkillRegistry,
+    installed: InstalledSkill,
+    locale: &str,
+    update: Option<String>,
+) -> Skill {
+    let manifest = registry.read_installed_manifest(&installed.id, locale);
+    if let Err(error) = &manifest {
+        warn!(%error, id = installed.id, "couldn't read an installed skill's manifest");
+    }
+    let manifest = manifest.ok();
+    Skill {
+        name: manifest
+            .as_ref()
+            .map_or_else(|| installed.id.clone(), |m| m.display_name.clone()),
+        description: manifest
+            .as_ref()
+            .map(|m| m.description.clone())
+            .unwrap_or_default(),
+        update,
+        version: installed.version,
+        installed: true,
+        missing: Vec::new(),
+        languages: installed.languages.clone(),
+        assistant: false,
+        author: manifest.as_ref().and_then(|m| m.author.clone()),
+        homepage: manifest.as_ref().and_then(|m| m.homepage.clone()),
+        license: manifest.as_ref().and_then(|m| m.license.clone()),
+        capabilities: manifest
+            .as_ref()
+            .map(|m| m.capabilities.clone())
+            .unwrap_or_default(),
+        body: manifest.map(|m: SkillManifest| m.body),
+        id: installed.id,
+    }
 }
 
 fn browse(
@@ -1462,6 +1548,9 @@ pub fn describe(error: &SkillRegistryError) -> String {
         }
         SkillRegistryError::Store { message } => {
             gettext("Couldn't change the installed skills: {}").replace("{}", message)
+        }
+        SkillRegistryError::UnsupportedEngine { .. } => {
+            gettext("This skill needs a newer version of Ari.")
         }
     }
 }

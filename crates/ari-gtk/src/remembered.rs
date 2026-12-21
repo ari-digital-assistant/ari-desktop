@@ -1,5 +1,5 @@
-//! The facts Ari was asked to remember, each with a button to delete it: a
-//! group on the Conversation settings page.
+//! The facts Ari was asked to remember, each with a button to delete it and
+//! one to forget them all: a group on the Conversation settings page.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,16 +14,22 @@ pub struct Remembered {
     facts: RefCell<Vec<String>>,
     /// The list on the settings page showing now, if one is.
     shown: glib::WeakRef<gtk4::ListBox>,
+    /// Its Forget All button, shown while there's something to forget.
+    forget_all_button: glib::WeakRef<gtk4::Button>,
     delete: Rc<dyn Fn(String)>,
+    forget_all: Rc<dyn Fn()>,
 }
 
 impl Remembered {
-    /// `delete` gets the fact whose delete button was pressed.
-    pub fn new(delete: impl Fn(String) + 'static) -> Self {
+    /// `delete` gets the fact whose delete button was pressed; `forget_all`
+    /// runs on Forget All.
+    pub fn new(delete: impl Fn(String) + 'static, forget_all: impl Fn() + 'static) -> Self {
         Self {
             facts: RefCell::default(),
             shown: glib::WeakRef::new(),
+            forget_all_button: glib::WeakRef::new(),
             delete: Rc::new(delete),
+            forget_all: Rc::new(forget_all),
         }
     }
 
@@ -50,8 +56,17 @@ impl Remembered {
                 "Ari only remembers things when you ask it to: say “remember that…”. These are kept until you delete them.",
             ))
             .build();
+        let forget_all_button = gtk4::Button::builder()
+            .label(gettext("Forget All"))
+            .valign(gtk4::Align::Center)
+            .css_classes(["flat"])
+            .build();
+        let forget_all = self.forget_all.clone();
+        forget_all_button.connect_clicked(move |_| forget_all());
+        group.set_header_suffix(Some(&forget_all_button));
         group.add(&list);
         self.shown.set(Some(&list));
+        self.forget_all_button.set(Some(&forget_all_button));
         self.fill(&list);
         group
     }
@@ -65,6 +80,9 @@ impl Remembered {
 
     fn fill(&self, list: &gtk4::ListBox) {
         list.remove_all();
+        if let Some(button) = self.forget_all_button.upgrade() {
+            button.set_visible(!self.facts.borrow().is_empty());
+        }
         for fact in self.facts.borrow().iter() {
             let button = gtk4::Button::builder()
                 .icon_name("user-trash-symbolic")

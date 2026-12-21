@@ -74,7 +74,7 @@ pub fn group(settings: &gio::Settings) -> adw::PreferencesGroup {
         (
             "keep-wake-audio",
             gettext("Keep Wakes"),
-            gettext("When Ari wakes because someone said “Hey Ari”, keep that moment."),
+            gettext("When Ari wakes because someone called it, keep that moment."),
         ),
         (
             "keep-command-audio",

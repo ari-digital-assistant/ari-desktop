@@ -37,11 +37,12 @@ pub enum SettingsPage {
     SpeechToText,
     Assistant,
     Developer,
+    Debug,
 }
 
 impl SettingsPage {
     /// In the order the sidebar lists them.
-    pub const ALL: [SettingsPage; 9] = [
+    pub const ALL: [SettingsPage; 10] = [
         SettingsPage::General,
         SettingsPage::Devices,
         SettingsPage::Calendar,
@@ -51,6 +52,7 @@ impl SettingsPage {
         SettingsPage::SpeechToText,
         SettingsPage::Assistant,
         SettingsPage::Developer,
+        SettingsPage::Debug,
     ];
 
     pub fn section(self) -> Section {
@@ -60,7 +62,7 @@ impl SettingsPage {
                 Section::Listening
             }
             SettingsPage::SpeechToText | SettingsPage::Assistant => Section::Ai,
-            SettingsPage::Developer => Section::Debug,
+            SettingsPage::Developer | SettingsPage::Debug => Section::Debug,
         }
     }
 
@@ -75,6 +77,7 @@ impl SettingsPage {
             SettingsPage::SpeechToText => gettext("Speech to Text"),
             SettingsPage::Assistant => gettext("Assistant"),
             SettingsPage::Developer => gettext("Developer"),
+            SettingsPage::Debug => gettext("Debug"),
         }
     }
 
@@ -89,6 +92,7 @@ impl SettingsPage {
             SettingsPage::SpeechToText => "media-view-subtitles-symbolic",
             SettingsPage::Assistant => "starred-symbolic",
             SettingsPage::Developer => "applications-engineering-symbolic",
+            SettingsPage::Debug => "dialog-information-symbolic",
         }
     }
 }

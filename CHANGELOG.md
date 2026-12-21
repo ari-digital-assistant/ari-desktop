@@ -198,3 +198,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when the on-device assistant doesn't know, or a question needs live information, Ari
   offers to ask the cloud assistant you last used. It needs a cloud assistant with an API
   key, and is off until you switch it on.
+- Personality, on Settings, Conversation, as on Android: describe how Ari should talk, in
+  up to 500 characters, and your AI assistant's answers take that tone. Skills such as
+  timers and weather keep their own words.
+- Forget All beside the remembered facts, as on Android, shown while there's something to
+  forget.
+- Let Me Interrupt While Ari Is Speaking, on Settings, Conversation, as on Android. It's on
+  by default, and talking over Ari still needs PipeWire's echo canceller: without one
+  running, the switch is greyed out and says so.
+- Wake Phrase on Settings, Wake Word: Hey Ari, OK Ari or Hey Jarvis, as on Android. Tuning
+  and the false-wake offer follow the phrase you pick, and Listen for the Wake Word no
+  longer names Hey Ari.
+- Ignore Wakes with No Speech, on by default, for when Ari stops hearing you.
+- The on-device models list Android's facts, laid out as on Android: an icon beside the
+  download and installed size and beside the memory while answering, five-step bars for
+  speed and accuracy, and a key to the icons above the models. The memory line turns
+  amber for a squeeze and red for too big, and the list says how much memory this
+  computer has. A download shows how much has come of how much.
+- "Want a Cloud Assistant?" on Settings, Assistant, while no cloud assistant is installed,
+  with Browse Skills.
+- A Debug page in Settings lists this computer's details, its system, memory and
+  processor, Ari's and the engine's versions and how Ari is set up, with Copy for pasting
+  into a bug report.
+- Each on-device model says whether it suits this computer's memory, as on Android, and
+  the one recommended is the most capable that fits. One that's a squeeze asks before it
+  downloads, and one too big can't be downloaded.
+- Back Up Settings on Settings, General, as on Android: export your settings and skills to
+  a file, or import one. It's the same file Android writes, so a phone's backup loads
+  here. API keys and sign-ins are left out, and a phone's file leaves this computer's own
+  settings, such as the CalDAV account and Reminder's task list, as they are. Importing
+  starts downloading the speech model, assistant model and voice the settings use, and a
+  skill's setting the file leaves out goes back to its default.
+- A model, voice or speech model downloading can be cancelled, and downloading it again
+  carries on where it stopped. Downloaded speech and assistant models can be deleted, as on
+  Android, to free the room they take.
+- Record Wake Word Samples on Settings, Debug, as on Android: name whose voice it is, say
+  where you're standing and what's making noise, then record the phrase several times
+  from each spot. Ari counts the takes and warns when it's too quiet, and Open Folder
+  shows the recordings.
+- Share the recordings Ari keeps to help train it, on Settings, Developer, as on Android:
+  wakes, false wakes and what you say, each off until you switch it on. Only recordings
+  made after you agree are sent, every six hours, never on a metered connection or in
+  power saver. Your contributor code is shown to keep, an old one can be brought over, and
+  Delete My Shared Data erases what you've sent.
+- Installing a skill that can't work until something is filled in, such as ChatGPT's API
+  key or Home Assistant's server, opens its settings straight away. An assistant is
+  offered the job once it has what it needs.
+- A saved API key or password says "Saved" at the end of its field instead of showing
+  dots, which looked the same whether you showed them or not. Typing a new one replaces
+  it, and leaving the field empty keeps the saved one.
+- A skill that needs a newer Ari isn't offered in Browse or as an update, and installing
+  one says "This skill needs a newer version of Ari."
+  ([ari-android#59](https://github.com/ari-digital-assistant/ari-android/issues/59))

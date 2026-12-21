@@ -36,6 +36,26 @@
       <summary>How long Ari remembers</summary>
       <description>Short is five exchanges, forgotten after 90 seconds of quiet; medium ten after 5 minutes; long twenty after 15 minutes.</description>
     </key>
+    <key name="wake-phrase" type="s">
+      <default>''</default>
+      <summary>Wake phrase</summary>
+      <description>The id of the wake word model Ari listens for: hey_ari_oww, ok_ari or hey_jarvis. Empty for the default, Hey Ari.</description>
+    </key>
+    <key name="wake-speech-check" type="b">
+      <default>true</default>
+      <summary>Ignore wakes with no speech</summary>
+      <description>Whether a wake only counts when Ari heard a voice just before it, so knocks, buzzes and hums don't wake it.</description>
+    </key>
+    <key name="barge-in" type="b">
+      <default>true</default>
+      <summary>Let me interrupt while Ari is speaking</summary>
+      <description>Whether starting to talk during a conversation cuts Ari off. It only works through PipeWire's echo canceller.</description>
+    </key>
+    <key name="personality" type="s">
+      <default>''</default>
+      <summary>Personality</summary>
+      <description>How Ari should talk, in your words, for answers from your AI assistant. Empty for Ari's own voice. At most 500 characters.</description>
+    </key>
     <key name="search-engine" type="s">
       <choices>
         <choice value="duckduckgo"/>
@@ -157,6 +177,36 @@
       <default>false</default>
       <summary>Keep what is said to Ari</summary>
       <description>Whether the voice session keeps a recording of everything said to Ari, with what it heard.</description>
+    </key>
+    <key name="share-wake-audio" type="b">
+      <default>false</default>
+      <summary>Share wake recordings</summary>
+      <description>Whether the wake recordings kept are sent to help train Ari's wake word.</description>
+    </key>
+    <key name="share-false-wake-audio" type="b">
+      <default>false</default>
+      <summary>Share false wakes</summary>
+      <description>Whether the false wake recordings kept are sent to help train Ari's wake word.</description>
+    </key>
+    <key name="share-command-audio" type="b">
+      <default>false</default>
+      <summary>Share what is said to Ari</summary>
+      <description>Whether the recordings kept of what was said to Ari are sent to help train it.</description>
+    </key>
+    <key name="contributor-code" type="s">
+      <default>''</default>
+      <summary>Contributor code</summary>
+      <description>The anonymous code shared recordings are stored under, made the first time sharing is switched on. Empty until then.</description>
+    </key>
+    <key name="has-shared-recordings" type="b">
+      <default>false</default>
+      <summary>Recordings have been shared</summary>
+      <description>Whether anything has been shared under the contributor code, so there is something to delete.</description>
+    </key>
+    <key name="share-watermarks" type="a{ss}">
+      <default>{}</default>
+      <summary>Recordings already dealt with</summary>
+      <description>For each recordings folder, the newest recording already sent or set aside, so none is sent twice.</description>
     </key>
     <key name="assistant" type="s">
       <default>''</default>

@@ -114,11 +114,18 @@ impl Window {
             ari.offers(),
         );
         let timers = TimersPage::new(ari);
-        let remembered = Remembered::new(glib::clone!(
-            #[weak]
-            ari,
-            move |fact| ari.delete_fact(&fact)
-        ));
+        let remembered = Remembered::new(
+            glib::clone!(
+                #[weak]
+                ari,
+                move |fact| ari.delete_fact(&fact)
+            ),
+            glib::clone!(
+                #[weak]
+                ari,
+                move || ari.forget_all_facts()
+            ),
+        );
         let toasts = adw::ToastOverlay::new();
         let skills = SkillsPage::new(ari, &toasts);
 

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use ari_voice::false_wake;
 use ari_voice::ladder::{FalseWakeRemedy, LADDER_REVIEW_DELAY_HOURS};
-use ari_voice::wake_model::{self, WakeSensitivity};
+use ari_voice::wake_model::WakeSensitivity;
 use gettextrs::{gettext, ngettext};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
@@ -79,10 +79,8 @@ impl Ari {
         let (level, ladder) = self.wake_setting();
         // From the ladder in force, which may have been tuned or made
         // stricter before.
-        let remedy = FalseWakeRemedy::for_level(
-            level,
-            &wake_model::default_model().with_ladder(ladder.as_ref()),
-        );
+        let remedy =
+            FalseWakeRemedy::for_level(level, &self.wake_model().with_ladder(ladder.as_ref()));
         let woke = ngettext(
             "Ari woke up once in the last day when nobody was talking to it.",
             "Ari woke up {} times in the last day when nobody was talking to it.",
