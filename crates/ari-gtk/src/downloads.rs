@@ -1,16 +1,19 @@
 //! Downloading the models and voices Ari runs on this computer: each file by
 //! way of a `.part` file a stopped download resumes from, checked against its
-//! checksum where there is one.
+//! checksum where there is one. A model already there stays in use until all
+//! of the new one is in, and a record beside it says which version it is
+//! (`ari_core::model_updates`).
 
 use std::cell::RefCell;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use ari_core::model_manifest::ModelManifest;
+use ari_core::model_updates::{self, RECORD_FILE, UNKNOWN_VERSION};
 
 /// One file to fetch.
 pub struct Fetch {
@@ -35,6 +38,7 @@ pub fn client() -> Result<reqwest::blocking::Client, String> {
 pub fn manifest(client: &reqwest::blocking::Client, url: &str) -> Result<ModelManifest, String> {
     let text = client
         .get(url)
+        .timeout(Duration::from_secs(30))
         .send()
         .and_then(reqwest::blocking::Response::error_for_status)
         .and_then(reqwest::blocking::Response::text)
@@ -42,10 +46,52 @@ pub fn manifest(client: &reqwest::blocking::Client, url: &str) -> Result<ModelMa
     ModelManifest::parse(&text).map_err(|e| e.to_string())
 }
 
+/// Install `version` of a model, made of `fetches`, into `dir`, as
+/// [`fetch_all`] does, and record which version it is.
+pub fn install(
+    client: &reqwest::blocking::Client,
+    version: &str,
+    fetches: &[Fetch],
+    dir: &Path,
+    progress: &dyn Fn(u64, u64),
+) -> Result<(), String> {
+    fetch_all(client, fetches, 0, dir, progress)?;
+    record(dir, version, fetches)
+}
+
+/// Record that `dir` holds `version` of a model, made of `fetches`.
+pub fn record(dir: &Path, version: &str, fetches: &[Fetch]) -> Result<(), String> {
+    let files = fetches
+        .iter()
+        .map(|f| (f.name.as_str(), f.sha256.as_deref().unwrap_or_default()));
+    fs::write(dir.join(RECORD_FILE), model_updates::record(version, files))
+        .map_err(|e| e.to_string())
+}
+
+/// The version of the model in `dir`, as its record says.
+pub fn installed_version(dir: &Path) -> String {
+    let record = fs::read_to_string(dir.join(RECORD_FILE)).ok();
+    model_updates::installed_version(record.as_deref())
+}
+
+/// The version of the model in `dir`. One with no record, downloaded before
+/// Ari kept them, is `version` if its files are the `fetches` that make it,
+/// and gets its record. Blocking: that reads the files through.
+pub fn identify(dir: &Path, version: &str, fetches: &[Fetch]) -> Result<String, String> {
+    let installed = installed_version(dir);
+    let same = |fetch: &Fetch| is_fetched(fetch, &dir.join(&fetch.name));
+    if installed == UNKNOWN_VERSION && fetches.iter().all(same) {
+        record(dir, version, fetches)?;
+        return Ok(version.to_string());
+    }
+    Ok(installed)
+}
+
 /// Fetch each of `fetches` into `dir`, telling `progress` the bytes done of
 /// the whole, which is `total` unless every file's size is known. A file
-/// already there is kept if it's the one asked for: an older one of the same
-/// name is fetched again. Blocking: run it off the main loop.
+/// already there is kept if it's the one asked for. An older one of the same
+/// name is replaced once every file is in, so a download that stops halfway
+/// leaves the old model whole. Blocking: run it off the main loop.
 pub fn fetch_all(
     client: &reqwest::blocking::Client,
     fetches: &[Fetch],
@@ -60,26 +106,59 @@ pub fn fetch_all(
         .unwrap_or(total);
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let mut done = 0;
+    let mut fetched = Vec::new();
     for fetch in fetches {
         let path = dir.join(&fetch.name);
-        if path.is_file() && !is_fetched(fetch, &path) {
-            fs::remove_file(&path).map_err(|e| e.to_string())?;
-        }
-        if !path.is_file() {
-            fetch_file(client, fetch, &path, &mut |bytes| {
+        let here = if is_fetched(fetch, &path) {
+            path
+        } else {
+            let part = part_path(dir, fetch);
+            remove_other_parts(dir, fetch, &part)?;
+            fetch_file(client, fetch, &part, &mut |bytes| {
                 progress(done + bytes, total)
             })?;
-        }
-        done += fs::metadata(&path).map(|m| m.len()).unwrap_or_default();
+            fetched.push((part.clone(), path));
+            part
+        };
+        done += fs::metadata(&here).map(|m| m.len()).unwrap_or_default();
         progress(done, total);
+    }
+    for (part, path) in fetched {
+        fs::rename(&part, &path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Where `fetch` is downloaded to until it's whole: named for what it holds,
+/// so one version's half is never carried on into another's.
+fn part_path(dir: &Path, fetch: &Fetch) -> PathBuf {
+    let holds = fetch
+        .sha256
+        .as_deref()
+        .and_then(|sha256| sha256.get(..12))
+        .unwrap_or("unchecked");
+    dir.join(format!("{}.{holds}.part", fetch.name))
+}
+
+/// Delete what downloads of other versions of `fetch`'s file left in `dir`.
+fn remove_other_parts(dir: &Path, fetch: &Fetch, part: &Path) -> Result<(), String> {
+    for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with(&fetch.name) && name.ends_with(".part") && entry.path() != part {
+            fs::remove_file(entry.path()).map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }
 
 /// `path` is the file `fetch` names, as far as can be checked.
 fn is_fetched(fetch: &Fetch, path: &Path) -> bool {
-    let size = fs::metadata(path).map(|m| m.len()).ok();
-    if fetch.size.is_some_and(|wanted| size != Some(wanted)) {
+    let size = match fs::metadata(path) {
+        Ok(file) if file.is_file() => file.len(),
+        _ => return false,
+    };
+    if fetch.size.is_some_and(|wanted| size != wanted) {
         return false;
     }
     fetch
@@ -111,25 +190,55 @@ fn stopped() -> bool {
     })
 }
 
-/// Fetch `fetch` into `path`, by way of `path.part`, which a stopped
-/// download is resumed from.
+/// Fetch `fetch` into `part`, carrying on from what a stopped download left
+/// there, and check it.
 fn fetch_file(
     client: &reqwest::blocking::Client,
     fetch: &Fetch,
-    path: &Path,
+    part: &Path,
     progress: &mut dyn FnMut(u64),
 ) -> Result<(), String> {
-    let part = path.with_extension(path.extension().map_or("part".into(), |ext| {
-        format!("{}.part", ext.to_string_lossy())
-    }));
-    let have = fs::metadata(&part).map(|m| m.len()).unwrap_or_default();
+    let have = fs::metadata(part).map(|m| m.len()).unwrap_or_default();
+    // Whole already when the download stopped at a later file.
+    if have == 0 || fetch.size != Some(have) {
+        receive(client, fetch, part, have, progress)?;
+    }
+    let done = fs::metadata(part).map_err(|e| e.to_string())?.len();
+    if let Some(size) = fetch.size
+        && done != size
+    {
+        return Err(format!("{}: got {done} bytes of {size}", fetch.name));
+    }
+    if let Some(expected) = &fetch.sha256 {
+        let actual = sha256(part)?;
+        if !actual.eq_ignore_ascii_case(expected) {
+            // Start it again next time rather than resume a bad file.
+            let _ = fs::remove_file(part);
+            return Err(format!("{} didn't match its checksum", fetch.name));
+        }
+    }
+    Ok(())
+}
+
+/// Append to `part`, which has `have` bytes of `fetch`, the rest of it.
+fn receive(
+    client: &reqwest::blocking::Client,
+    fetch: &Fetch,
+    part: &Path,
+    have: u64,
+    progress: &mut dyn FnMut(u64),
+) -> Result<(), String> {
     let mut request = client.get(&fetch.url);
     if have > 0 {
         request = request.header(reqwest::header::RANGE, format!("bytes={have}-"));
     }
-    let mut response = request
-        .send()
-        .and_then(reqwest::blocking::Response::error_for_status)
+    let response = request.send().map_err(|e| format!("{}: {e}", fetch.name))?;
+    // Nothing comes after what's here: it's whole.
+    if have > 0 && response.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+        return Ok(());
+    }
+    let mut response = response
+        .error_for_status()
         .map_err(|e| format!("{}: {e}", fetch.name))?;
     // A server that ignores the range sends the whole file again.
     let resumed = response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
@@ -138,7 +247,7 @@ fn fetch_file(
         .write(true)
         .append(resumed)
         .truncate(!resumed)
-        .open(&part)
+        .open(part)
         .map_err(|e| e.to_string())?;
     let mut done = if resumed { have } else { 0 };
     let mut buffer = vec![0; 256 * 1024];
@@ -157,21 +266,7 @@ fn fetch_file(
             return Err(STOPPED.into());
         }
     }
-    file.flush().map_err(|e| e.to_string())?;
-    if let Some(size) = fetch.size
-        && done != size
-    {
-        return Err(format!("{}: got {done} bytes of {size}", fetch.name));
-    }
-    if let Some(expected) = &fetch.sha256 {
-        let actual = sha256(&part)?;
-        if !actual.eq_ignore_ascii_case(expected) {
-            // Start it again next time rather than resume a bad file.
-            let _ = fs::remove_file(&part);
-            return Err(format!("{} didn't match its checksum", fetch.name));
-        }
-    }
-    fs::rename(&part, path).map_err(|e| e.to_string())
+    file.flush().map_err(|e| e.to_string())
 }
 
 fn sha256(path: &Path) -> Result<String, String> {
@@ -258,24 +353,32 @@ mod tests {
         (url, head)
     }
 
-    fn resume(ranges: bool) -> (String, Vec<u8>, Vec<u64>) {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("tokens.txt");
-        fs::write(dir.path().join("tokens.txt.part"), &FILE[..4]).unwrap();
-        let (url, head) = serve(ranges);
-        let fetch = Fetch {
+    fn wanted(url: String) -> Fetch {
+        Fetch {
             name: "tokens.txt".into(),
             url,
             sha256: Some(sha256_of(FILE)),
             size: Some(FILE.len() as u64),
-        };
-        let mut seen = Vec::new();
-        fetch_file(&client().unwrap(), &fetch, &path, &mut |done| {
-            seen.push(done)
+        }
+    }
+
+    fn resume(ranges: bool) -> (String, Vec<u8>, Vec<u64>) {
+        let dir = tempfile::tempdir().unwrap();
+        let (url, head) = serve(ranges);
+        let fetch = wanted(url);
+        let part = part_path(dir.path(), &fetch);
+        fs::write(&part, &FILE[..4]).unwrap();
+        let seen = RefCell::new(Vec::new());
+        fetch_all(&client().unwrap(), &[fetch], 0, dir.path(), &|done, _| {
+            seen.borrow_mut().push(done)
         })
         .unwrap();
-        assert!(!dir.path().join("tokens.txt.part").exists());
-        (head.recv().unwrap(), fs::read(&path).unwrap(), seen)
+        assert!(!part.exists());
+        (
+            head.recv().unwrap(),
+            fs::read(dir.path().join("tokens.txt")).unwrap(),
+            seen.into_inner(),
+        )
     }
 
     fn sha256_of(bytes: &[u8]) -> String {
@@ -300,6 +403,78 @@ mod tests {
         assert!(head.contains("range: bytes=4-"), "{head}");
         assert_eq!(file, FILE);
         assert_eq!(seen.last(), Some(&10));
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn an_update_replaces_the_old_files_only_once_every_new_one_is_in() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["encoder.onnx", "tokens.txt"] {
+            fs::write(dir.path().join(name), b"old").unwrap();
+        }
+        let encoder = |url| Fetch {
+            name: "encoder.onnx".into(),
+            ..wanted(url)
+        };
+        let install =
+            |fetches: &[Fetch]| install(&client().unwrap(), "2", fetches, dir.path(), &|_, _| {});
+        let read = |name: &str| fs::read(dir.path().join(name)).unwrap();
+
+        // The second file can't be fetched: nothing listens on port 1.
+        let nowhere = || "http://127.0.0.1:1/tokens.txt".to_string();
+        install(&[encoder(serve(true).0), wanted(nowhere())]).unwrap_err();
+        assert_eq!(read("encoder.onnx"), b"old");
+        assert_eq!(read("tokens.txt"), b"old");
+        assert_eq!(installed_version(dir.path()), "unknown");
+
+        // The first is here already, so it isn't fetched again.
+        install(&[encoder(nowhere()), wanted(serve(true).0)]).unwrap();
+        assert_eq!(read("encoder.onnx"), FILE);
+        assert_eq!(read("tokens.txt"), FILE);
+        assert_eq!(installed_version(dir.path()), "2");
+        assert_eq!(
+            names(dir.path()),
+            ["encoder.onnx", "tokens.txt", RECORD_FILE]
+        );
+    }
+
+    #[test]
+    fn a_model_with_no_record_is_known_by_its_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let fetches = [wanted(String::new())];
+        let version = || identify(dir.path(), "2", &fetches).unwrap();
+        fs::write(dir.path().join("tokens.txt"), b"older file").unwrap();
+        assert_eq!(version(), "unknown");
+        fs::write(dir.path().join("tokens.txt"), FILE).unwrap();
+        assert_eq!(version(), "2");
+        assert_eq!(installed_version(dir.path()), "2");
+        // From then on the record says, whatever version is asked about.
+        assert_eq!(identify(dir.path(), "3", &fetches).unwrap(), "2");
+    }
+
+    #[test]
+    fn another_version_s_part_file_is_thrown_away() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("tokens.txt.0123456789ab.part"), b"zzzz").unwrap();
+        let (url, head) = serve(true);
+        fetch_all(
+            &client().unwrap(),
+            &[wanted(url)],
+            0,
+            dir.path(),
+            &|_, _| {},
+        )
+        .unwrap();
+        assert!(!head.recv().unwrap().contains("range:"));
+        assert_eq!(names(dir.path()), ["tokens.txt"]);
     }
 
     #[test]

@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use ari_core::llm_models::LlmModel;
+use ari_core::model_manifest::ModelManifest;
 use ari_core::model_memory::{COMPUTER, MemoryFit};
 use gettextrs::gettext;
 use tracing::warn;
@@ -99,35 +100,51 @@ pub fn memory_gb(meminfo: &str) -> Option<u32> {
     COMPUTER.sold_gb(kb * 1024)
 }
 
+/// The file `manifest` has for `model`, under the model's own name, whatever
+/// the manifest's link ends in.
+pub fn fetches(model: &LlmModel, manifest: &ModelManifest) -> Vec<Fetch> {
+    manifest
+        .files
+        .iter()
+        .take(1)
+        .map(|f| Fetch {
+            name: model.file_name.to_string(),
+            url: f.url.clone(),
+            sha256: Some(f.sha256.clone()),
+            size: Some(f.size_bytes),
+        })
+        .collect()
+}
+
 /// Download `model` by its manifest, telling `progress` the bytes done of
 /// the whole. Without the manifest the file comes straight from its source,
 /// unchecked. Blocking: run it off the main loop.
 pub fn download(model: &LlmModel, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
     let client = downloads::client()?;
-    // Under the model's own name, whatever the manifest's link ends in.
-    let fetch = match downloads::manifest(&client, model.manifest_url) {
-        Ok(manifest) => manifest.files.into_iter().next().map(|f| Fetch {
-            name: model.file_name.to_string(),
-            url: f.url,
-            sha256: Some(f.sha256),
-            size: Some(f.size_bytes),
-        }),
+    let dir = dir(model);
+    match downloads::manifest(&client, model.manifest_url) {
+        Ok(manifest) => downloads::install(
+            &client,
+            &manifest.version,
+            &fetches(model, &manifest),
+            &dir,
+            progress,
+        ),
         Err(error) => {
             warn!(
                 error,
                 model = model.id,
                 "no manifest, so the file goes unchecked"
             );
-            None
+            let fetch = Fetch {
+                name: model.file_name.to_string(),
+                url: model.download_url.to_string(),
+                sha256: None,
+                size: None,
+            };
+            downloads::fetch_all(&client, &[fetch], model.total_bytes, &dir, progress)
         }
     }
-    .unwrap_or_else(|| Fetch {
-        name: model.file_name.to_string(),
-        url: model.download_url.to_string(),
-        sha256: None,
-        size: None,
-    });
-    downloads::fetch_all(&client, &[fetch], model.total_bytes, &dir(model), progress)
 }
 
 #[cfg(test)]

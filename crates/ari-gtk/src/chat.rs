@@ -927,7 +927,7 @@ fn divider_label(at_ms: i64) -> gtk4::Label {
 }
 
 /// How long ago `at_ms` was, as a divider says it.
-fn ago(at_ms: i64) -> String {
+pub fn ago(at_ms: i64) -> String {
     match message_rows::elapsed(at_ms, crate::cards::now_ms()) {
         // Translators: a divider in the conversation, over what was just sent.
         Elapsed::Now => gettext("Now"),

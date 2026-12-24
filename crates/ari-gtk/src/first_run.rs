@@ -26,18 +26,20 @@ use crate::{preferences, shortcut, tuning};
 /// Set once first run has shown, or when the install was in use before it.
 const SET_UP: &str = "set-up";
 
-/// Show first run over `window` if it hasn't shown before. An install already
-/// in use, with a setting changed or something said to Ari, counts as set up.
-pub fn present_if_due(window: &impl IsA<gtk4::Widget>, ari: &Rc<Ari>) {
+/// Show first run over `window` if it hasn't shown before, and say whether it
+/// did. An install already in use, with a setting changed or something said to
+/// Ari, counts as set up.
+pub fn present_if_due(window: &impl IsA<gtk4::Widget>, ari: &Rc<Ari>) -> bool {
     let settings = &ari.settings;
     if settings.boolean(SET_UP) {
-        return;
+        return false;
     }
     let fresh = !changed(settings) && !ari.has_history();
     let _ = settings.set_boolean(SET_UP, true);
     if fresh {
         present(window, ari);
     }
+    fresh
 }
 
 fn changed(settings: &gio::Settings) -> bool {

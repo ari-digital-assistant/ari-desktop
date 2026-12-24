@@ -27,7 +27,7 @@ use super::Ari;
 use crate::alerts;
 use crate::echo_cancel::EchoCanceller;
 use crate::engine::{self, Speech};
-use crate::{speech_models, voices};
+use crate::{model_updates, speech_models, voices};
 
 /// Where the cloud transcription key is kept, as on the phone.
 pub use ari_runtime::settings::SPEECH_KEY;
@@ -415,7 +415,12 @@ impl Ari {
             gettext("Speech recognition model"),
             model.total_bytes,
             move |progress| speech_models::download(&model, &speech_models::dir(&model), progress),
-            Self::follow_speech,
+            move |ari| {
+                // An update replaces the files of the one loaded.
+                ari.engine.unload_speech_model(model.id);
+                ari.follow_speech();
+                model_updates::told(ari);
+            },
         )
     }
 
@@ -486,7 +491,7 @@ impl Ari {
         label: String,
         total: u64,
         fetch: impl FnOnce(&dyn Fn(u64, u64)) -> Result<(), String> + Send + 'static,
-        done: fn(&Self),
+        done: impl FnOnce(&Self) + 'static,
     ) -> watch::Receiver<Download> {
         if let Some((_, running)) = self.downloads.borrow().get(id) {
             return running.clone();

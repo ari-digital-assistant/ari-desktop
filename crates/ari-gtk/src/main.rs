@@ -41,6 +41,7 @@ mod location;
 mod markdown;
 mod mic;
 mod model_facts;
+mod model_updates;
 mod mpris;
 mod music;
 mod pairing;
@@ -63,6 +64,7 @@ mod timers;
 mod tuning;
 mod voices;
 mod wake_samples;
+mod whats_new;
 mod window;
 
 use std::cell::OnceCell;
@@ -76,6 +78,7 @@ use libadwaita as adw;
 use tracing::{error, warn};
 
 use crate::ari::Ari;
+use crate::settings::SettingsPage;
 
 pub const APP_ID: &str = "dev.heyari.Ari";
 
@@ -360,6 +363,13 @@ fn install_actions(app: &adw::Application, ari: &Rc<Ari>) {
         move |_, _| ari.update_skills()
     ));
     app.add_action(&update_skills);
+    let show_model_updates = gio::SimpleAction::new("show-model-updates", None);
+    show_model_updates.connect_activate(glib::clone!(
+        #[weak]
+        ari,
+        move |_, _| ari.open_settings_at(SettingsPage::AutoUpdate)
+    ));
+    app.add_action(&show_model_updates);
     let false_wakes = gio::SimpleAction::new("false-wakes", None);
     false_wakes.connect_activate(glib::clone!(
         #[weak]

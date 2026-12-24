@@ -219,8 +219,8 @@ The pages, as in the prototype:
 
 ### Updates and reports
 
-- [ ] **(engine?)** Downloaded speech and assistant models are never checked for newer versions, so they never update. Add model updates, as Android's Auto-update page has.
-- [ ] There's no What's New popup after an update. Add one, as Android has.
+- [x] **(engine?)** Downloaded speech and assistant models are never checked for newer versions, so they never update. Add model updates, as Android's Auto-update page has.
+- [x] There's no What's New popup after an update. Add one, as Android has.
 - [x] **(engine?)** The desktop has no way to report a bug, a wrong answer or a bad skill. Add Android's bug reports, My Reports, the "Ari crashed last time" prompt and the Report options on messages and skills (`docs/bug-reporting.md` in the Ari folder, ari-android's `bugreport/` and `ui/bugreport/`).
 
 ### Fixes

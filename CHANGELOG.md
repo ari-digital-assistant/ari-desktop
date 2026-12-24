@@ -229,6 +229,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   settings, such as the CalDAV account and Reminder's task list, as they are. Importing
   starts downloading the speech model, assistant model and voice the settings use, and a
   skill's setting the file leaves out goes back to its default.
+- Auto-Update in Settings, as on Android: once a day Ari looks for newer versions of the
+  speech and assistant models it uses, and a notification tells you when there's one.
+  Nothing downloads until you press Update, a version can be skipped, and the old model
+  keeps working until the whole of the new one is in. The two switches travel with the
+  settings backup.
+- What's New, shown once after an update with the main changes and a link to the full
+  changelog. A fresh install doesn't show it.
 - A model, voice or speech model downloading can be cancelled, and downloading it again
   carries on where it stopped. Downloaded speech and assistant models can be deleted, as on
   Android, to free the room they take.

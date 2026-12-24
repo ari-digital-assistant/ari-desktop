@@ -42,11 +42,15 @@ use crate::devices::{Devices, Told};
 use crate::echo_cancel::EchoCanceller;
 use crate::engine::{Engine, Event, KeepAudio, Setup, conversation_length};
 use crate::mic::Mic;
+use crate::model_updates::ModelUpdate;
 use crate::settings::SettingsPage;
 use crate::shortcut::{self, Shortcuts};
 use crate::speech_out::SpeechOut;
 use crate::window::{Page, Window};
-use crate::{first_run, llm_models, preferences, providers, recordings, sleep, store};
+use crate::{
+    first_run, llm_models, model_updates, preferences, providers, recordings, sleep, store,
+    whats_new,
+};
 use presentation::Pressed;
 
 /// The cloud assistant that answered last, kept for the next start.
@@ -131,6 +135,8 @@ pub struct Ari {
     downloads: RefCell<HashMap<&'static str, (String, tokio::sync::watch::Receiver<Download>)>>,
     /// What cancels each download under way.
     download_stops: RefCell<HashMap<&'static str, Arc<AtomicBool>>>,
+    /// The model updates the last look found.
+    pub model_updates: RefCell<Vec<ModelUpdate>>,
 }
 
 impl Ari {
@@ -232,6 +238,7 @@ impl Ari {
             preview: RefCell::default(),
             downloads: RefCell::default(),
             download_stops: RefCell::default(),
+            model_updates: RefCell::default(),
             devices: OnceCell::new(),
         });
         let weak = Rc::downgrade(&ari);
@@ -301,6 +308,7 @@ impl Ari {
             ),
         );
         ari.watch_updates();
+        model_updates::follow(&ari);
         Ok(ari)
     }
 
@@ -441,7 +449,10 @@ impl Ari {
             gettext("Assistant model"),
             model.total_bytes,
             move |progress| llm_models::download(&model, progress),
-            Self::follow_assistant,
+            |ari| {
+                ari.follow_assistant();
+                model_updates::told(ari);
+            },
         )
     }
 
@@ -473,7 +484,8 @@ impl Ari {
             window
         });
         window.present();
-        first_run::present_if_due(window.gtk(), self);
+        let fresh = first_run::present_if_due(window.gtk(), self);
+        whats_new::present_if_due(window.gtk(), &self.settings, fresh);
         crate::bug_report::crash::offer_report(window.gtk(), self);
         window
     }

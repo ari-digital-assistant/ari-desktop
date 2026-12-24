@@ -243,6 +243,36 @@
       <summary>Music services</summary>
       <description>The music services switched on or off on the Music skill's page, by id. One not here is on when its app is installed. One switched on without an app opens in the browser.</description>
     </key>
+    <key name="check-model-updates" type="b">
+      <default>true</default>
+      <summary>Look for model updates</summary>
+      <description>Whether Ari looks once a day for newer versions of the speech and assistant models it uses. It never downloads one by itself.</description>
+    </key>
+    <key name="check-model-updates-on-metered" type="b">
+      <default>false</default>
+      <summary>Look for model updates on metered connections</summary>
+      <description>Whether Ari looks for model updates on a metered connection too.</description>
+    </key>
+    <key name="model-updates-checked-at" type="x">
+      <default>0</default>
+      <summary>Model updates last looked for</summary>
+      <description>When Ari last looked for model updates, in milliseconds since 1970. 0 for never.</description>
+    </key>
+    <key name="model-updates-told" type="s">
+      <default>''</default>
+      <summary>Model updates already mentioned</summary>
+      <description>The model updates you have been told about, so no notification repeats them.</description>
+    </key>
+    <key name="skipped-model-versions" type="a{ss}">
+      <default>{}</default>
+      <summary>Skipped model versions</summary>
+      <description>For each model, the version you chose to skip. The one after it is offered again.</description>
+    </key>
+    <key name="whats-new-seen" type="s">
+      <default>''</default>
+      <summary>What's new last shown</summary>
+      <description>The version whose release notes have been shown, or passed over on a fresh install.</description>
+    </key>
     <key name="bug-report-install-id" type="s">
       <default>""</default>
       <summary>Bug report install id</summary>

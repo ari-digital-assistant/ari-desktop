@@ -13,3 +13,7 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Unoptimised, checking a 3.5 GB model's checksum takes over a minute.
+[profile.dev.package.sha2]
+opt-level = 3

@@ -26,8 +26,8 @@ use crate::settings::{SettingsHost, SettingsPage};
 use crate::shortcut;
 use crate::skills::saving_failed;
 use crate::{
-    autostart, calendar_page, hyprland, llm_models, model_facts, pairing, recordings,
-    speech_models, tuning, voices,
+    autostart, calendar_page, hyprland, llm_models, model_facts, model_updates, pairing,
+    recordings, speech_models, tuning, voices,
 };
 
 /// Cloud was picked as the assistant, and none is installed yet.
@@ -82,6 +82,7 @@ pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::Pref
             built
         }
         SettingsPage::Assistant => assistant_page(settings, ari, host, false),
+        SettingsPage::AutoUpdate => model_updates::page(ari, host),
         SettingsPage::Developer => {
             let built = page_of(&recordings::group(settings));
             for group in crate::sharing::groups(settings, host) {
@@ -732,6 +733,7 @@ fn model_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup
             ari,
             model.id,
             speech_models::downloaded(&model, &speech_models::dir(&model)),
+            gettext("Download"),
             None,
             Some((
                 speech_models::describe(&model).0,
@@ -782,6 +784,7 @@ pub fn voice_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesG
             ari,
             voice.id,
             voices::downloaded(&voice, &voices::dir(&voice)),
+            gettext("Download"),
             None,
             None,
             move |ari| ari.download_voice(voice),
@@ -852,23 +855,24 @@ fn pick_check(
     check
 }
 
-/// A row's download: a button to start it, its progress with a button to
-/// cancel it, then "Downloaded", or a button to try again. It follows a
+/// A row's download: a button named `label` to start it, its progress with a
+/// button to cancel it, then "Downloaded", or a button to try again. It follows a
 /// download already under way. With `ask`, a heading and text, Download asks
 /// before it starts, as Android does for a model that's a squeeze. With
 /// `delete`, what it's called and how to delete it, a downloaded one can be
 /// deleted.
-fn download_state(
+pub fn download_state(
     ari: &Rc<Ari>,
     id: &'static str,
     downloaded: bool,
+    label: String,
     ask: Option<(String, String)>,
     delete: Option<(String, Delete)>,
     start: impl Fn(&Rc<Ari>) -> tokio::sync::watch::Receiver<Download> + 'static,
 ) -> gtk4::Stack {
     let state = gtk4::Stack::builder().valign(gtk4::Align::Center).build();
     let download = gtk4::Button::builder()
-        .label(gettext("Download"))
+        .label(label)
         .css_classes(["pill"])
         .build();
     let progress = gtk4::ProgressBar::builder()
@@ -1323,6 +1327,7 @@ fn on_device_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesG
             ari,
             model.id,
             downloaded,
+            gettext("Download"),
             ask,
             Some((llm_models::name(&model), delete)),
             move |ari| ari.download_on_device_model(model),

@@ -36,13 +36,14 @@ pub enum SettingsPage {
     Conversation,
     SpeechToText,
     Assistant,
+    AutoUpdate,
     Developer,
     Debug,
 }
 
 impl SettingsPage {
     /// In the order the sidebar lists them.
-    pub const ALL: [SettingsPage; 10] = [
+    pub const ALL: [SettingsPage; 11] = [
         SettingsPage::General,
         SettingsPage::Devices,
         SettingsPage::Calendar,
@@ -51,6 +52,7 @@ impl SettingsPage {
         SettingsPage::Conversation,
         SettingsPage::SpeechToText,
         SettingsPage::Assistant,
+        SettingsPage::AutoUpdate,
         SettingsPage::Developer,
         SettingsPage::Debug,
     ];
@@ -61,7 +63,9 @@ impl SettingsPage {
             SettingsPage::WakeWord | SettingsPage::Voice | SettingsPage::Conversation => {
                 Section::Listening
             }
-            SettingsPage::SpeechToText | SettingsPage::Assistant => Section::Ai,
+            SettingsPage::SpeechToText | SettingsPage::Assistant | SettingsPage::AutoUpdate => {
+                Section::Ai
+            }
             SettingsPage::Developer | SettingsPage::Debug => Section::Debug,
         }
     }
@@ -76,6 +80,7 @@ impl SettingsPage {
             SettingsPage::Conversation => gettext("Conversation"),
             SettingsPage::SpeechToText => gettext("Speech to Text"),
             SettingsPage::Assistant => gettext("Assistant"),
+            SettingsPage::AutoUpdate => gettext("Auto-Update"),
             SettingsPage::Developer => gettext("Developer"),
             SettingsPage::Debug => gettext("Debug"),
         }
@@ -91,6 +96,7 @@ impl SettingsPage {
             SettingsPage::Conversation => "chat-message-new-symbolic",
             SettingsPage::SpeechToText => "media-view-subtitles-symbolic",
             SettingsPage::Assistant => "starred-symbolic",
+            SettingsPage::AutoUpdate => "software-update-available-symbolic",
             SettingsPage::Developer => "applications-engineering-symbolic",
             SettingsPage::Debug => "dialog-information-symbolic",
         }

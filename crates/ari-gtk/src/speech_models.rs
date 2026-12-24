@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use ari_core::model_manifest::ModelManifest;
 use ari_voice::stt_models::SttModel;
 use gettextrs::gettext;
 use tracing::warn;
@@ -43,29 +44,40 @@ pub fn describe(model: &SttModel) -> (String, String) {
     }
 }
 
+/// The files `manifest` has for a speech model.
+pub fn fetches(manifest: &ModelManifest) -> Vec<Fetch> {
+    manifest
+        .files
+        .iter()
+        .map(|f| Fetch {
+            name: f.name.clone(),
+            url: f.url.clone(),
+            sha256: Some(f.sha256.clone()),
+            size: Some(f.size_bytes),
+        })
+        .collect()
+}
+
 /// Download `model` into `dir` by its manifest, telling `progress` the
 /// bytes done of the whole. Without the manifest the files come straight
 /// from their source, unchecked. Blocking: run it off the main loop.
 pub fn download(model: &SttModel, dir: &Path, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
     let client = downloads::client()?;
-    let fetches = match downloads::manifest(&client, model.manifest_url) {
-        Ok(manifest) => manifest
-            .files
-            .into_iter()
-            .map(|f| Fetch {
-                name: f.name,
-                url: f.url,
-                sha256: Some(f.sha256),
-                size: Some(f.size_bytes),
-            })
-            .collect::<Vec<_>>(),
+    match downloads::manifest(&client, model.manifest_url) {
+        Ok(manifest) => downloads::install(
+            &client,
+            &manifest.version,
+            &fetches(&manifest),
+            dir,
+            progress,
+        ),
         Err(error) => {
             warn!(
                 error,
                 model = model.id,
                 "no manifest, so the files go unchecked"
             );
-            model
+            let fetches: Vec<Fetch> = model
                 .files()
                 .into_iter()
                 .map(|name| Fetch {
@@ -74,10 +86,10 @@ pub fn download(model: &SttModel, dir: &Path, progress: &dyn Fn(u64, u64)) -> Re
                     sha256: None,
                     size: None,
                 })
-                .collect()
+                .collect();
+            downloads::fetch_all(&client, &fetches, model.total_bytes, dir, progress)
         }
-    };
-    downloads::fetch_all(&client, &fetches, model.total_bytes, dir, progress)
+    }
 }
 
 #[cfg(test)]

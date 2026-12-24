@@ -23,7 +23,7 @@ use tracing::warn;
 use crate::ari::Ari;
 use crate::providers::LANGUAGES;
 use crate::settings::SettingsHost;
-use crate::{llm_models, speech_models, voices};
+use crate::{llm_models, model_updates, speech_models, voices};
 
 /// Desktop key and Android name, for settings that mean the same on both
 /// and hold the same values.
@@ -98,6 +98,10 @@ pub fn collect(
     skill_values: &BTreeMap<String, BTreeMap<String, String>>,
     skills: Vec<String>,
 ) -> Backup {
+    let switch = |key: &str| match get(key) {
+        Some(Setting::Switch(on)) => Some(on),
+        _ => None,
+    };
     let mut settings = BTreeMap::new();
     for (key, name) in SHARED {
         if let Some(value) = get(key) {
@@ -154,8 +158,8 @@ pub fn collect(
     }
     Backup {
         settings,
-        auto_update: None,
-        auto_update_on_metered: None,
+        auto_update: switch(model_updates::ENABLED),
+        auto_update_on_metered: switch(model_updates::ON_METERED),
         skills,
     }
 }
@@ -178,6 +182,16 @@ pub fn changes(backup: &Backup) -> Vec<Change> {
     for key in DESKTOP {
         if let Some(value) = backup.settings.get(&desktop_name(key)) {
             changes.push(Change::Set(key, value.clone()));
+        }
+    }
+    // The backup keeps these apart from the rest, and they stay as they are
+    // when it leaves them out, as on Android.
+    for (key, on) in [
+        (model_updates::ENABLED, backup.auto_update),
+        (model_updates::ON_METERED, backup.auto_update_on_metered),
+    ] {
+        if let Some(on) = on {
+            changes.push(Change::Set(key, Setting::Switch(on)));
         }
     }
     let mode = text(SPEECH.1).and_then(|android| {
@@ -551,6 +565,7 @@ mod tests {
             "wake-phrase" => Setting::Text("ok_ari".into()),
             "language" => Setting::Text(String::new()),
             "conversation-memory" => Setting::Switch(false),
+            "check-model-updates" => Setting::Switch(false),
             "caldav-server" => Setting::Text("https://nc.example".into()),
             _ => return None,
         })
@@ -591,6 +606,8 @@ mod tests {
             get("assistant_config_dev.heyari.weather_units"),
             Some(Setting::Text("metric".into()))
         );
+        assert_eq!(backup.auto_update, Some(false));
+        assert_eq!(backup.auto_update_on_metered, None);
         // Following the system's language is the absence of one.
         assert_eq!(get("active_locale"), None);
         assert_eq!(facts(&backup), ["the cat is called Bob"]);
@@ -613,6 +630,7 @@ mod tests {
             Setting::Text("https://nc.example".into())
         )));
         assert!(changes.contains(&Change::Reset("language")));
+        assert!(changes.contains(&Change::Set("check-model-updates", Setting::Switch(false))));
     }
 
     #[test]
@@ -631,6 +649,10 @@ mod tests {
         assert!(!changes.iter().any(|change| matches!(
             change,
             Change::Set("caldav-server", _) | Change::Reset("caldav-server")
+        )));
+        assert!(!changes.iter().any(|change| matches!(
+            change,
+            Change::Set("check-model-updates", _) | Change::Reset("check-model-updates")
         )));
         // Android's system speech service isn't the desktop's to have.
         assert!(changes.contains(&Change::Reset("speech-recognition")));

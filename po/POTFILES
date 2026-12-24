@@ -19,6 +19,7 @@ crates/ari-gtk/src/fields.rs
 crates/ari-gtk/src/first_run.rs
 crates/ari-gtk/src/llm_models.rs
 crates/ari-gtk/src/model_facts.rs
+crates/ari-gtk/src/model_updates.rs
 crates/ari-gtk/src/pairing.rs
 crates/ari-gtk/src/preferences.rs
 crates/ari-gtk/src/recordings.rs
@@ -34,6 +35,7 @@ crates/ari-gtk/src/timers.rs
 crates/ari-gtk/src/tuning.rs
 crates/ari-gtk/src/voices.rs
 crates/ari-gtk/src/wake_samples.rs
+crates/ari-gtk/src/whats_new.rs
 crates/ari-gtk/src/window.rs
 packaging/desktop/dev.heyari.Ari.desktop
 packaging/dev.heyari.Ari.metainfo.xml
