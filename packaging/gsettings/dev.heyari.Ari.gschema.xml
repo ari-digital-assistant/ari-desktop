@@ -49,7 +49,7 @@
     <key name="barge-in" type="b">
       <default>true</default>
       <summary>Let me interrupt while Ari is speaking</summary>
-      <description>Whether starting to talk during a conversation cuts Ari off. It only works through PipeWire's echo canceller.</description>
+      <description>Whether starting to talk during a conversation cuts Ari off.</description>
     </key>
     <key name="personality" type="s">
       <default>''</default>
@@ -242,6 +242,16 @@
       <default>{}</default>
       <summary>Music services</summary>
       <description>The music services switched on or off on the Music skill's page, by id. One not here is on when its app is installed. One switched on without an app opens in the browser.</description>
+    </key>
+    <key name="bug-report-install-id" type="s">
+      <default>""</default>
+      <summary>Bug report install id</summary>
+      <description>The anonymous id bug reports carry, so the server can count a day's reports. Minted the first time a report is sent.</description>
+    </key>
+    <key name="filed-bug-reports" type="s">
+      <default>""</default>
+      <summary>Filed bug reports</summary>
+      <description>The bug reports sent from this computer, with the tokens that can withdraw them, as Ari's engine stores them.</description>
     </key>
   </schema>
 </schemalist>

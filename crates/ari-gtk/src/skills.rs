@@ -1300,6 +1300,28 @@ fn fact_rows(skill: &Skill) -> Vec<adw::ActionRow> {
         });
         rows.push(row);
     }
+    // To the people who make Ari: Play's rule for AI content, kept on every
+    // Ari.
+    let report = adw::ActionRow::builder()
+        .title(if skill.assistant {
+            gettext("Report This Assistant")
+        } else {
+            gettext("Report This Skill")
+        })
+        .activatable(true)
+        .build();
+    report.add_suffix(&gtk4::Image::from_icon_name("go-next-symbolic"));
+    let (name, id) = (skill.name.clone(), skill.id.clone());
+    report.connect_activated(move |row| {
+        crate::content_report::open(
+            row,
+            ari_voice::content_report::ReportKind::Skill,
+            format!("{name} ({id})"),
+            None,
+            Some(id.clone()),
+        );
+    });
+    rows.push(report);
     rows
 }
 

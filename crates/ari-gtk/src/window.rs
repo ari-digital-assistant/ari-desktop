@@ -480,6 +480,9 @@ impl Window {
 fn sidebar_header(hide_sidebar: &gtk4::ToggleButton) -> adw::HeaderBar {
     let menu = gio::Menu::new();
     menu.append(Some(&gettext("_Set Up Ari")), Some("app.setup"));
+    if crate::bug_report::TESTING {
+        menu.append(Some(&gettext("_Report a Bug")), Some("app.report-bug"));
+    }
     menu.append(Some(&gettext("_About Ari")), Some("app.about"));
     let menu_button = gtk4::MenuButton::builder()
         .icon_name("open-menu-symbolic")

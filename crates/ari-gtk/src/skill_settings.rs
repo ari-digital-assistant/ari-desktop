@@ -2,7 +2,7 @@
 //! holds them in memory, so every value is written here too and put back at
 //! start: plain ones in a JSON file, secrets (API keys) in the keyring.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +21,8 @@ pub struct SkillSettings {
     store: Arc<SettingsStore>,
     path: PathBuf,
     plain: Mutex<Values>,
+    /// The secrets' skills and keys, as the keyring has them.
+    secrets: Mutex<BTreeSet<(String, String)>>,
     runtime: Handle,
     keyring: OnceCell<oo7::Keyring>,
 }
@@ -39,6 +41,7 @@ impl SkillSettings {
             store,
             path,
             plain: Mutex::new(plain),
+            secrets: Mutex::default(),
             runtime,
             keyring: OnceCell::new(),
         })
@@ -51,6 +54,30 @@ impl SkillSettings {
             .lock()
             .expect("skill settings lock poisoned")
             .clone()
+    }
+
+    /// Every setting, secrets included, as skill, key and value: what a bug
+    /// report's log must never show.
+    pub fn every_value(&self) -> Vec<(String, String, String)> {
+        let mut values: Vec<(String, String, String)> = self
+            .plain_values()
+            .into_iter()
+            .flat_map(|(skill, keys)| {
+                keys.into_iter()
+                    .map(move |(key, value)| (skill.clone(), key, value))
+            })
+            .collect();
+        let secrets = self
+            .secrets
+            .lock()
+            .expect("skill settings lock poisoned")
+            .clone();
+        for (skill, key) in secrets {
+            if let Some(value) = self.store.get_value(&skill, &key) {
+                values.push((skill, key, value));
+            }
+        }
+        values
     }
 
     /// The engine's store, for its rules about what's set.
@@ -87,6 +114,7 @@ impl SkillSettings {
             let secret = item.secret().await?;
             self.store
                 .set(skill, key, &String::from_utf8_lossy(secret.as_bytes()));
+            self.note_secret(skill, key, true);
             count += 1;
         }
         Ok(count)
@@ -147,7 +175,18 @@ impl SkillSettings {
         store::save(&self.path, &*plain).map_err(|error| error.to_string())
     }
 
+    fn note_secret(&self, skill: &str, key: &str, kept: bool) {
+        let mut secrets = self.secrets.lock().expect("skill settings lock poisoned");
+        let entry = (skill.to_string(), key.to_string());
+        if kept {
+            secrets.insert(entry);
+        } else {
+            secrets.remove(&entry);
+        }
+    }
+
     async fn keep_secret(&self, skill: &str, key: &str, value: &str) -> oo7::Result<()> {
+        self.note_secret(skill, key, !value.is_empty());
         let keyring = self.keyring().await?;
         keyring.unlock().await?;
         let attributes = HashMap::from([("application", APP_ID), ("skill", skill), ("key", key)]);

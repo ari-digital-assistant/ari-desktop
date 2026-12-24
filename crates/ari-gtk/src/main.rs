@@ -17,12 +17,14 @@ mod autostart;
 mod backup;
 mod bar;
 mod bluetooth;
+mod bug_report;
 mod caldav;
 mod calendar;
 mod calendar_page;
 mod cards;
 mod chat;
 mod cider;
+mod content_report;
 mod conversation;
 mod devices;
 mod diagnostics;
@@ -98,11 +100,7 @@ struct Args {
 }
 
 fn main() -> glib::ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+    start_logging();
 
     // Parsed here so that `--help`, `--version` and a mistyped flag are
     // answered on the terminal that ran this, before anything starts. The
@@ -153,11 +151,16 @@ fn main() -> glib::ExitCode {
             // Ari runs until the session ends, window or no window, so the
             // hold is never released.
             std::mem::forget(app.hold());
+            if bug_report::TESTING {
+                bug_report::crash::started();
+                bug_report::crash::quit_on_signals(app);
+            }
             autostart::follow(&settings);
             load_style();
             match Ari::start(&settings, tokio.clone()) {
                 Ok(started) => {
                     install_actions(app, &started);
+                    bug_report::filed::check_replies(app, &settings);
                     let _ = ari.set(started);
                 }
                 Err(error) => {
@@ -196,6 +199,8 @@ fn main() -> glib::ExitCode {
         }
     ));
 
+    app.connect_shutdown(|_| bug_report::crash::stopped());
+
     app.connect_activate(move |app| {
         if let Some(ari) = ari.get() {
             ari.present(app);
@@ -203,6 +208,36 @@ fn main() -> glib::ExitCode {
     });
 
     app.run()
+}
+
+/// The log, to the terminal, and in testing builds to a file a bug report
+/// can carry as well.
+fn start_logging() {
+    use tracing_subscriber::prelude::*;
+    let filter =
+        || tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
+    let file = bug_report::TESTING
+        .then(|| match bug_report::log_file::open() {
+            Ok(file) => Some(file),
+            Err(error) => {
+                eprintln!("Ari's log file couldn't be opened: {error}");
+                None
+            }
+        })
+        .flatten()
+        .map(|file| {
+            tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_writer(std::sync::Mutex::new(file))
+                .with_filter(filter())
+        });
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer().with_filter(filter()))
+        .with(file)
+        .init();
+    if bug_report::TESTING {
+        bug_report::crash::record_panics();
+    }
 }
 
 fn load_style() {
@@ -257,6 +292,16 @@ fn install_actions(app: &adw::Application, ari: &Rc<Ari>) {
     ));
     app.add_action(&about);
 
+    if bug_report::TESTING {
+        let report_bug = gio::SimpleAction::new("report-bug", None);
+        report_bug.connect_activate(glib::clone!(
+            #[weak]
+            ari,
+            move |_, _| bug_report::report(&ari)
+        ));
+        app.add_action(&report_bug);
+    }
+
     // The buttons on Ari's notifications.
     let with_text = |name: &str, run: Box<dyn Fn(&str)>| {
         let action = gio::SimpleAction::new(name, Some(glib::VariantTy::STRING));
@@ -286,6 +331,21 @@ fn install_actions(app: &adw::Application, ari: &Rc<Ari>) {
         )),
     );
     with_text("dismiss-notification", Box::new(ari::dismiss_notification));
+    // A notification's link, such as a bug report's issue.
+    with_text(
+        "open-url",
+        Box::new(|url| {
+            gtk4::UriLauncher::new(url).launch(
+                None::<&gtk4::Window>,
+                gio::Cancellable::NONE,
+                |result| {
+                    if let Err(error) = result {
+                        warn!(%error, "couldn't open a notification's link");
+                    }
+                },
+            );
+        }),
+    );
     let show_skills = gio::SimpleAction::new("show-skills", None);
     show_skills.connect_activate(glib::clone!(
         #[weak]

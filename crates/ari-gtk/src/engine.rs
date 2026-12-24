@@ -325,6 +325,9 @@ impl Engine {
         pipeline.attach_engine(runtime.clone());
         let session = SessionConfig {
             barge_in_enabled: setup.barge_in,
+            // PipeWire's, when the user runs it, or else the engine's, told
+            // what Ari plays.
+            echo_canceller: true,
             captures_dir: Some(setup.recordings),
             ..SessionConfig::default()
         };
@@ -525,6 +528,13 @@ impl Engine {
         move |id| pipeline.speech_finished(id)
     }
 
+    /// Where Ari's voice goes as it plays, 16 kHz mono, so the engine can
+    /// take it out of what the microphone hears.
+    pub fn speech_player(&self) -> impl Fn(&[i16]) + Send + Sync + 'static {
+        let pipeline = self.pipeline.clone();
+        move |samples| pipeline.push_playback(samples)
+    }
+
     /// Transcribe as `speech` says from the next listen on.
     pub fn set_speech(&self, speech: Speech) {
         self.pipeline.set_cloud_mode(speech.cloud.is_some());
@@ -561,14 +571,7 @@ impl Engine {
         self.pipeline.configure_session(session.clone());
     }
 
-    /// Whether there's an echo canceller to listen through while Ari speaks.
-    /// With one, the user can talk over Ari in a conversation.
-    pub fn set_echo_canceller(&self, present: bool) {
-        self.configure_session(|session| session.echo_canceller = present);
-    }
-
-    /// Whether the user may talk over Ari in a conversation, which also
-    /// needs an echo canceller.
+    /// Whether the user may talk over Ari in a conversation.
     pub fn set_barge_in(&self, enabled: bool) {
         self.configure_session(|session| session.barge_in_enabled = enabled);
     }

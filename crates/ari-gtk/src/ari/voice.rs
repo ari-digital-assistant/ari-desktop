@@ -237,10 +237,9 @@ impl Ari {
     }
 
     /// The turn's state for the window, and the microphone open only while
-    /// Ari listens, through a conversation with an echo canceller, or for the
-    /// wake word: without an echo canceller it would hear Ari's own voice. A
-    /// dictation's words go into the field instead, and a wake's turn shows
-    /// nothing until it hears Ari's name.
+    /// Ari listens, through a conversation the user can talk over Ari in, or
+    /// for the wake word. A dictation's words go into the field instead, and
+    /// a wake's turn shows nothing until it hears Ari's name.
     pub(super) fn voice_state(&self, state: SessionState) {
         let talking = !matches!(state, SessionState::Idle { .. } | SessionState::Error(_));
         if let Some(hidden) = self.hidden.borrow_mut().as_mut()
@@ -316,17 +315,10 @@ impl Ari {
         (spoke > listened).then_some(spoke)
     }
 
-    /// Tell the voice session whether there's an echo canceller, now and as
-    /// it comes and goes.
+    /// Watch for PipeWire's echo canceller, which a conversation listens
+    /// through when it's there.
     pub(super) fn watch_echo_canceller(self: &Rc<Self>) {
-        let weak = Rc::downgrade(self);
-        let watched = EchoCanceller::watch(move |present| {
-            info!(present, "echo canceller");
-            if let Some(ari) = weak.upgrade() {
-                ari.engine.set_echo_canceller(present);
-                ari.echo_present.send_replace(present);
-            }
-        });
+        let watched = EchoCanceller::watch(|present| info!(present, "echo canceller"));
         match watched {
             Ok(echo) => {
                 let _ = self.echo.set(echo);
@@ -336,15 +328,16 @@ impl Ari {
     }
 
     /// A conversation the user can talk over Ari in begins or ends. Through
-    /// it the microphone stays open on the echo canceller's source, and Ari
-    /// speaks into its sink so it knows what to take out.
+    /// it the microphone stays open, on PipeWire's echo canceller's source
+    /// if there is one, with Ari speaking into its sink so it knows what to
+    /// take out. Otherwise the engine takes Ari's voice out itself.
     pub(super) fn capture_mode(&self, mode: CaptureMode) {
         let conversation = mode == CaptureMode::Conversation;
         self.conversation.set(conversation);
         let echo = self.echo.get().filter(|_| conversation);
         self.speech_out
             .play_through(echo.and_then(EchoCanceller::sink));
-        // Opened again on the echo canceller. A conversation ends as the
+        // Opened again on the echo canceller, if any. A conversation ends as the
         // session goes idle, so after one it stays closed until Ari listens,
         // unless it listens for the wake word.
         self.mic.borrow_mut().take();

@@ -163,7 +163,7 @@ Tasks marked **(engine?)** may have a part that belongs in the engine: settle th
 - [x] The sidebar and the conversation run together into one block of colour, in dark and light themes alike. Give the sidebar its own shade and a dividing line, as other apps do (`crates/ari-gtk/src/window.rs`, `style.css`).
 - [x] There's no button to show or hide the sidebar. Add one to the header bar, so the conversation can use the whole window; it needs `adw::OverlaySplitView` in place of `adw::NavigationSplitView`.
 - [x] Timer cards, and probably some other cards, sit straight on the window background instead of in a card like on Android. Give every card the same card background (`crates/ari-gtk/src/cards.rs`).
-- [/] The main menu holds Set Up Ari, Report a Bug and About Ari. Preferences leaves it, along with Ctrl+, opening a separate window.
+- [x] The main menu holds Set Up Ari, Report a Bug and About Ari. Preferences leaves it, along with Ctrl+, opening a separate window.
 
 ### Settings in the sidebar
 
@@ -203,7 +203,6 @@ The pages, as in the prototype:
 - [x] The on-device assistant never offers to pass a hard question to a cloud assistant, because the desktop has no switch for it. Add Android's "Ask a cloud assistant" switch to the Assistant page.
 - [x] There's no Personality box for telling Ari how to talk. Add it, as in Android's Conversation settings.
 - [x] There's no "Let me interrupt while Ari is speaking" switch; the desktop decides by itself, and only when echo cancelling is available. Give the user the switch, as Android does.
-- [ ] **(engine?)** Talking over Ari only works with PipeWire's echo canceller, which almost no Linux system runs. Have Ari cancel its own echo from what it plays, as browsers do, so barge-in works everywhere.
 - [x] Only "Hey Ari" can wake the desktop, and there's no "Ignore wakes with no speech" switch. Offer the same wake phrases and switch as Android.
 - [x] Remembered facts can only be deleted one at a time. Add a "Forget All" button (`crates/ari-gtk/src/remembered.rs`).
 - [x] The on-device models show no download size, installed size, memory use, speed or accuracy, so there's no telling which one suits the computer. Show Android's model facts and download progress on the Assistant page (ari-android's `ui/components/LlmModelFacts.kt`).
@@ -222,7 +221,13 @@ The pages, as in the prototype:
 
 - [ ] **(engine?)** Downloaded speech and assistant models are never checked for newer versions, so they never update. Add model updates, as Android's Auto-update page has.
 - [ ] There's no What's New popup after an update. Add one, as Android has.
-- [ ] **(engine?)** The desktop has no way to report a bug, a wrong answer or a bad skill. Add Android's bug reports, My Reports, the "Ari crashed last time" prompt and the Report options on messages and skills (`docs/bug-reporting.md` in the Ari folder, ari-android's `bugreport/` and `ui/bugreport/`).
+- [x] **(engine?)** The desktop has no way to report a bug, a wrong answer or a bad skill. Add Android's bug reports, My Reports, the "Ari crashed last time" prompt and the Report options on messages and skills (`docs/bug-reporting.md` in the Ari folder, ari-android's `bugreport/` and `ui/bugreport/`).
+
+### Fixes
+
+- [x] The Debug page has no My Reports and no Crash Ari Now, as Android's has. Add them along with the bug reports above.
+- [x] The dev build has crashed 25 times with SIGSEGV (plus one SIGBUS) between 15 and 21 December 2026, and nobody has read the coredumps yet. Find out what crashes it (`coredumpctl list ari-gtk`).
+- [x] **(engine?)** Talking over Ari only works with PipeWire's echo canceller, which almost no Linux system runs. Have Ari cancel its own echo from what it plays, as browsers do, so barge-in works everywhere.
 
 ## Stage 11: Packaging and release
 

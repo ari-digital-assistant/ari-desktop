@@ -87,8 +87,6 @@ pub struct Ari {
     mic: RefCell<Option<Mic>>,
     /// PipeWire's echo canceller, watched for.
     echo: OnceCell<EchoCanceller>,
-    /// Whether there's one now, for Settings to say.
-    pub echo_present: tokio::sync::watch::Sender<bool>,
     /// In a conversation the user can talk over Ari in, which keeps the
     /// microphone open, listening through the echo canceller.
     conversation: Cell<bool>,
@@ -184,14 +182,17 @@ impl Ari {
         engine.set_assistant(assistant(settings, "assistant"), on_device_model(settings));
         let spoke_at = Rc::new(Cell::new(None));
         let finished = engine.speech_finisher();
-        let speech_out = SpeechOut::new(glib::clone!(
-            #[strong]
-            spoke_at,
-            move |id| {
-                spoke_at.set(Some(Instant::now()));
-                finished(id);
-            }
-        ));
+        let speech_out = SpeechOut::new(
+            glib::clone!(
+                #[strong]
+                spoke_at,
+                move |id| {
+                    spoke_at.set(Some(Instant::now()));
+                    finished(id);
+                }
+            ),
+            engine.speech_player(),
+        );
         let ari = Rc::new(Self {
             engine,
             settings: settings.clone(),
@@ -212,7 +213,6 @@ impl Ari {
             muted: Cell::default(),
             mic: RefCell::default(),
             echo: OnceCell::new(),
-            echo_present: tokio::sync::watch::Sender::new(false),
             conversation: Cell::default(),
             talking: Cell::default(),
             dictating: Cell::default(),
@@ -474,7 +474,46 @@ impl Ari {
         });
         window.present();
         first_run::present_if_due(window.gtk(), self);
+        crate::bug_report::crash::offer_report(window.gtk(), self);
         window
+    }
+
+    /// The conversation so far, for a bug report.
+    pub fn messages(&self) -> Vec<crate::conversation::Message> {
+        self.log.borrow().messages().to_vec()
+    }
+
+    /// The main window, when it's open.
+    pub fn window_widget(&self) -> Option<adw::ApplicationWindow> {
+        self.window().map(|window| window.gtk().clone())
+    }
+
+    /// Ask what's wrong with Ari's message `id`, with what the user said
+    /// just before it, and report it.
+    pub fn report_answer(&self, widget: &gtk4::Widget, id: u64) {
+        let log = self.log.borrow();
+        let messages = log.messages();
+        let Some(at) = messages.iter().position(|m| m.id == id) else {
+            return;
+        };
+        let text = messages[at].text.clone();
+        let prompt = messages[..at]
+            .last()
+            .filter(|m| m.from_user)
+            .map(|m| m.text.clone());
+        drop(log);
+        crate::content_report::open(
+            widget,
+            ari_voice::content_report::ReportKind::Response,
+            text,
+            prompt,
+            None,
+        );
+    }
+
+    /// Whether the microphone is open for the wake word.
+    pub fn wake_listening(&self) -> bool {
+        self.wake.get()
     }
 
     /// Something has been said to Ari, or it was asked to remember something.

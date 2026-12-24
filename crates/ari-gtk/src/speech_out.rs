@@ -3,6 +3,9 @@
 //! sentence is made. One answer plays at a time and the next waits its turn;
 //! a flush or a stop cuts off what's playing and what's waiting. Each answer
 //! is reported finished once it has played, been cut off, or couldn't start.
+//! What plays is handed on as it plays, for the engine to take out of what
+//! the microphone hears, except into PipeWire's echo canceller, which does
+//! that itself.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -19,7 +22,15 @@ use gstreamer_app as gst_app;
 use gtk4::{gio, glib};
 use tracing::{info, warn};
 
-const PIPELINE: &str = "appsrc name=src format=time ! audioconvert ! audioresample name=resample";
+const PIPELINE: &str = "appsrc name=src format=time ! tee name=split ! queue ! audioconvert ! audioresample name=resample";
+
+/// What the speakers play, handed on as they play it: the sink keeps time.
+const HEARD: &str = " split. ! queue ! audioconvert ! audioresample \
+    ! audio/x-raw,format=S16LE,rate=16000,channels=1,layout=interleaved \
+    ! appsink name=heard sync=true";
+
+/// Hears what the speakers play, as they play it.
+type Played = Arc<dyn Fn(&[i16]) + Send + Sync>;
 
 /// The voice loaded. Its speaker is held by the thread voicing an answer
 /// while it does; the rest is for the main loop.
@@ -42,6 +53,7 @@ struct Inner {
     /// Tells one pipeline's end from another's.
     plays: Cell<u64>,
     finished: Box<dyn Fn(u64)>,
+    played: Played,
 }
 
 /// An answer being voiced and played.
@@ -64,8 +76,12 @@ impl Drop for Playing {
 }
 
 impl SpeechOut {
-    /// `finished` hears each answer's id once it's over.
-    pub fn new(finished: impl Fn(u64) + 'static) -> Self {
+    /// `finished` hears each answer's id once it's over, and `played` what
+    /// plays as it does, 16 kHz mono, on GStreamer's thread.
+    pub fn new(
+        finished: impl Fn(u64) + 'static,
+        played: impl Fn(&[i16]) + Send + Sync + 'static,
+    ) -> Self {
         Self {
             inner: Rc::new(Inner {
                 loaded: RefCell::default(),
@@ -74,6 +90,7 @@ impl SpeechOut {
                 sink: RefCell::default(),
                 plays: Cell::default(),
                 finished: Box::new(finished),
+                played: Arc::new(played),
             }),
         }
     }
@@ -178,7 +195,13 @@ impl Inner {
         let loaded = this.loaded.borrow().clone().ok_or("no voice is loaded")?;
         let rate = loaded.rate;
         gst::init().map_err(|e| e.to_string())?;
-        let pipeline = gst::parse::launch(PIPELINE)
+        let cancelled = this.sink.borrow().is_some();
+        let description = if cancelled {
+            PIPELINE.to_owned()
+        } else {
+            format!("{PIPELINE}{HEARD}")
+        };
+        let pipeline = gst::parse::launch(&description)
             .map_err(|e| e.to_string())?
             .downcast::<gst::Pipeline>()
             .map_err(|_| "not a pipeline")?;
@@ -196,6 +219,30 @@ impl Inner {
             .by_name("src")
             .and_then(|src| src.downcast::<gst_app::AppSrc>().ok())
             .ok_or("no appsrc")?;
+        if !cancelled {
+            let heard = pipeline
+                .by_name("heard")
+                .and_then(|sink| sink.downcast::<gst_app::AppSink>().ok())
+                .ok_or("no appsink")?;
+            let played = this.played.clone();
+            heard.set_callbacks(
+                gst_app::AppSinkCallbacks::builder()
+                    .new_sample(move |sink| {
+                        let sample = sink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
+                        let buffer = sample.buffer().ok_or(gst::FlowError::Error)?;
+                        let bytes = buffer.map_readable().map_err(|_| gst::FlowError::Error)?;
+                        let samples: Vec<i16> = bytes
+                            .as_chunks::<2>()
+                            .0
+                            .iter()
+                            .map(|pair| i16::from_le_bytes(*pair))
+                            .collect();
+                        played(&samples);
+                        Ok(gst::FlowSuccess::Ok)
+                    })
+                    .build(),
+            );
+        }
         src.set_caps(Some(
             &gst::Caps::builder("audio/x-raw")
                 .field("format", "F32LE")
@@ -236,13 +283,18 @@ impl Inner {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
             let mut at = 0u64;
+            // 20 ms a buffer: a sentence in one would reach the echo
+            // canceller all at once, as its first sample plays.
+            let piece = rate as usize / 50;
             let voiced = speaker.speak(&text, &mut |samples| {
                 if stop.load(Ordering::Relaxed) {
                     return false;
                 }
-                let start = at;
-                at += samples.len() as u64;
-                push(&src, &samples, start, at, rate)
+                samples.chunks(piece).all(|part| {
+                    let start = at;
+                    at += part.len() as u64;
+                    push(&src, part, start, at, rate)
+                })
             });
             if let Err(error) = voiced {
                 warn!(error, "the voice couldn't say it");

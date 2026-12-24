@@ -73,10 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Elsewhere, bind `ari-gtk --listen` to a key in your desktop's settings.
 - A cloud assistant answers a typed question at more length, with lists and bold text
   where they help; a spoken answer stays one short sentence.
-- Talk over Ari in a conversation ("let's talk") to cut it off, where PipeWire's echo
-  canceller (its echo-cancel module) is set up: Ari listens through it while speaking,
-  and plays its voice into it so it knows what to take out. Without one, Ari finishes
-  speaking before it listens, as before. Ari notices the echo canceller come and go.
+- Talk over Ari in a conversation ("let's talk") to cut it off. Ari takes its own voice
+  out of what the microphone hears, so it doesn't answer itself or wake itself saying its
+  wake phrase. Where PipeWire's echo canceller (its echo-cancel module) is set up, a
+  conversation listens through that instead, with Ari playing its voice into it so it
+  knows what to take out. Ari notices the echo canceller come and go.
 - Dictate into the conversation's text field with the button inside it: what you say is
   typed after what's there, for you to edit and send.
 - The wake word: switch on "Listen for “Hey Ari”" in Preferences, Speech, and saying
@@ -203,9 +204,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   timers and weather keep their own words.
 - Forget All beside the remembered facts, as on Android, shown while there's something to
   forget.
-- Let Me Interrupt While Ari Is Speaking, on Settings, Conversation, as on Android. It's on
-  by default, and talking over Ari still needs PipeWire's echo canceller: without one
-  running, the switch is greyed out and says so.
+- Let Me Interrupt While Ari Is Speaking, on Settings, Conversation, as on Android, on by
+  default.
 - Wake Phrase on Settings, Wake Word: Hey Ari, OK Ari or Hey Jarvis, as on Android. Tuning
   and the false-wake offer follow the phrase you pick, and Listen for the Wake Word no
   longer names Hey Ari.
@@ -250,3 +250,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A skill that needs a newer Ari isn't offered in Browse or as an update, and installing
   one says "This skill needs a newer version of Ari."
   ([ari-android#59](https://github.com/ari-digital-assistant/ari-android/issues/59))
+- Report a Bug in the main menu of testing builds, as on Android. Describe what happened,
+  tick which diagnostic files go with it (a log with keys and addresses taken out, a
+  screenshot, the conversation, recordings), see exactly what will leave your computer,
+  and it's filed as an issue on GitHub. The files are kept privately for 90 days. After a
+  crash, the next start offers to report it; Crash Ari Now on the Debug page tries that
+  out.
+- My Reports on the Debug page lists the bug reports sent from this computer, to open on
+  GitHub or withdraw. Ari tells you when someone replies to one.
+- Report… on Ari's answers, and Report This Skill on a skill's page, tell the people who
+  make Ari about an answer or a skill that's wrong, harmful or offensive.

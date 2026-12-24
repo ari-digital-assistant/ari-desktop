@@ -43,6 +43,11 @@ impl Ari {
                 self,
                 move |text: &str| ari.read_aloud(text)
             )),
+            report: Rc::new(glib::clone!(
+                #[weak(rename_to = ari)]
+                self,
+                move |widget: &gtk4::Widget, id: u64| ari.report_answer(widget, id)
+            )),
             open_settings: Rc::new(glib::clone!(
                 #[weak(rename_to = ari)]
                 self,

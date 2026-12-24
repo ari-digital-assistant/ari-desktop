@@ -22,6 +22,9 @@ use crate::settings::SettingsPage;
 /// A card drawn as it is now, by its id, or None once it has gone.
 pub type CardWidget = Box<dyn Fn(&str) -> Option<gtk4::Widget>>;
 
+/// Report one of Ari's answers, by its message id, from over a widget.
+pub type ReportAnswer = Rc<dyn Fn(&gtk4::Widget, u64)>;
+
 /// Where the conversation sends the user besides Ari.
 pub struct Offers {
     /// Ask for the empty conversation's welcome, which comes back through
@@ -33,6 +36,8 @@ pub struct Offers {
     pub commands: Rc<dyn Fn() -> Vec<Command>>,
     /// Say a message's words in Ari's voice, cutting off what's playing.
     pub read_aloud: Rc<dyn Fn(&str)>,
+    /// Report one of Ari's answers, by its message id, from over `widget`.
+    pub report: ReportAnswer,
     /// Show a page of Settings, for a key a notice asks for.
     pub open_settings: Rc<dyn Fn(SettingsPage)>,
 }
@@ -536,7 +541,7 @@ impl ChatPage {
 
     /// Right-clicking message `id`, or pressing and holding it, opens its
     /// menu: Copy, Copy as Markdown when the assistant wrote some, and on
-    /// Ari's, Read Aloud.
+    /// Ari's, Read Aloud and Report.
     fn add_menu(&self, content: &gtk4::Box, id: u64, from_ari: bool) {
         let actions = gio::SimpleActionGroup::new();
         let words = self.words.clone();
@@ -576,9 +581,17 @@ impl ChatPage {
                 }
             }
         ));
+        let report_answer = self.offers.report.clone();
+        let report = gio::SimpleAction::new("report", None);
+        report.connect_activate(glib::clone!(
+            #[weak]
+            content,
+            move |_, _| report_answer(content.upcast_ref(), id)
+        ));
         actions.add_action(&copy);
         actions.add_action(&copy_markdown);
         actions.add_action(&read);
+        actions.add_action(&report);
         content.insert_action_group("message", Some(&actions));
 
         let open = Rc::new(glib::clone!(
@@ -1190,6 +1203,7 @@ fn message_menu(markdown: bool, from_ari: bool) -> gio::Menu {
     }
     if from_ari {
         menu.append(Some(&gettext("Read Aloud")), Some("message.read-aloud"));
+        menu.append(Some(&gettext("Report…")), Some("message.report"));
     }
     menu
 }

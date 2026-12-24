@@ -71,7 +71,7 @@ pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::Pref
         SettingsPage::Voice => page_of(&voice_group(settings, ari)),
         SettingsPage::Conversation => {
             let built = adw::PreferencesPage::new();
-            built.add(&barge_in_group(settings, ari));
+            built.add(&barge_in_group(settings));
             built.add(&personality_group(settings));
             built.add(&conversation_group(settings));
             built
@@ -91,7 +91,11 @@ pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::Pref
         }
         SettingsPage::Debug => {
             let built = page_of(&computer_group(settings, ari, host));
+            built.add(&crate::bug_report::filed::group(settings, host));
             built.add(&samples_group(ari, host));
+            if crate::bug_report::TESTING {
+                built.add(&crash_group());
+            }
             built
         }
     }
@@ -229,34 +233,33 @@ fn computer_group(
     group
 }
 
-/// Talking over Ari to cut it off, as on Android's Conversation page. It
-/// needs an echo canceller, or Ari would hear itself, so without one the
-/// switch says so and can't be used, until one starts.
-fn barge_in_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup {
+/// Crash Ari Now, in testing builds, to try the crash prompt.
+fn crash_group() -> adw::PreferencesGroup {
+    let button = gtk4::Button::builder()
+        .label(gettext("Crash Ari Now"))
+        .halign(gtk4::Align::Center)
+        .css_classes(["pill", "destructive-action"])
+        .build();
+    button.connect_clicked(|_| crate::bug_report::crash::crash_now());
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Crash Reports"))
+        .description(gettext(
+            "Crash Ari on purpose, to try the crash report. Ari closes at once and offers to report it the next time it opens. Nothing you've saved is lost.",
+        ))
+        .build();
+    group.add(&button);
+    group
+}
+
+/// Talking over Ari to cut it off, as on Android's Conversation page.
+fn barge_in_group(settings: &gio::Settings) -> adw::PreferencesGroup {
     let row = adw::SwitchRow::builder()
         .title(gettext("Let Me Interrupt While Ari Is Speaking"))
+        .subtitle(gettext(
+            "During a conversation, start talking to cut Ari off and take your turn.",
+        ))
         .build();
     settings.bind(BARGE_IN, &row, "active").build();
-    let (usable, missing) = (
-        gettext("During a conversation, start talking to cut Ari off and take your turn."),
-        gettext(
-            "Needs PipeWire's echo canceller, which isn't running, so Ari would hear itself. Most Linux systems leave it off.",
-        ),
-    );
-    let mut present = ari.echo_present.subscribe();
-    let show = move |row: &adw::SwitchRow, present: bool| {
-        row.set_sensitive(present);
-        row.set_subtitle(if present { &usable } else { &missing });
-    };
-    show(&row, *present.borrow_and_update());
-    let weak = row.downgrade();
-    let following = glib::spawn_future_local(async move {
-        while present.changed().await.is_ok() {
-            let Some(row) = weak.upgrade() else { break };
-            show(&row, *present.borrow_and_update());
-        }
-    });
-    row.connect_destroy(move |_| following.abort());
     let group = adw::PreferencesGroup::new();
     group.add(&row);
     group
