@@ -463,7 +463,7 @@ impl Ari {
             gettext("Ari's voice"),
             voice.total_bytes(),
             move |progress| voices::download(&voice, &voices::dir(&voice), progress),
-            Self::follow_voice,
+            |ari| ari.follow_voice(),
         )
     }
 
@@ -491,7 +491,7 @@ impl Ari {
         label: String,
         total: u64,
         fetch: impl FnOnce(&dyn Fn(u64, u64)) -> Result<(), String> + Send + 'static,
-        done: impl FnOnce(&Self) + 'static,
+        done: impl FnOnce(&Rc<Self>) + 'static,
     ) -> watch::Receiver<Download> {
         if let Some((_, running)) = self.downloads.borrow().get(id) {
             return running.clone();

@@ -404,7 +404,11 @@ impl Engine {
     /// Choose the assistant that answers when no skill does, or none. The
     /// on-device one answers with `model` once it's downloaded, loading it
     /// when it's first asked; until then nobody answers.
-    pub fn set_assistant(&self, id: Option<String>, model: Option<LlmModel>) {
+    pub fn set_assistant(
+        &self,
+        id: Option<String>,
+        model: Option<LlmModel>,
+    ) -> gio::JoinHandle<()> {
         let on_device = id.is_some() && id == self.builtin;
         self.assistants.set_active_assistant(id);
         let (assistants, config, builtin) = (
@@ -426,7 +430,14 @@ impl Engine {
                 }
             }
             assistants.apply_to(runtime);
-        });
+        })
+    }
+
+    /// Whether the chosen assistant can answer now. Waits for any answer in
+    /// progress.
+    pub fn can_answer(&self) -> gio::JoinHandle<bool> {
+        let assistants = self.assistants.clone();
+        self.off_main(move |runtime| assistants.can_answer(runtime))
     }
 
     /// The on-device assistant's id.

@@ -708,8 +708,9 @@ impl ChatPage {
     }
 
     /// Draw the empty conversation's `welcome`. Bare, it says so and offers
-    /// the skills; ready, it greets the user and offers things to ask.
-    pub fn show_welcome(&self, welcome: &Welcome) {
+    /// the skills, and to chat while `can_chat`; ready, it greets the user and
+    /// offers things to ask.
+    pub fn show_welcome(&self, welcome: &Welcome, can_chat: bool) {
         while let Some(child) = self.empty.first_child() {
             self.empty.remove(&child);
         }
@@ -741,10 +742,12 @@ impl ChatPage {
                 let open = self.offers.browse_skills.clone();
                 browse.connect_clicked(move |_| open());
                 self.empty.append(&browse);
-                self.empty.append(&centred(
-                    &gettext("…or just type below. I can chat and answer questions right away."),
-                    "dim-label",
-                ));
+                let line = if can_chat {
+                    gettext("…or just type below. I can chat and answer questions right away.")
+                } else {
+                    gettext("…or just type below.")
+                };
+                self.empty.append(&centred(&line, "dim-label"));
             }
             Face::Ready => {
                 let chips = gtk4::FlowBox::builder()

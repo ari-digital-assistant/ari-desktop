@@ -422,7 +422,7 @@ impl Ari {
 
     /// Delete on-device model `model`'s files, to free the room they take.
     /// The assistant stops answering with it.
-    pub fn delete_on_device_model(&self, model: LlmModel) {
+    pub fn delete_on_device_model(self: &Rc<Self>, model: LlmModel) {
         if let Err(error) = std::fs::remove_dir_all(llm_models::dir(&model)) {
             warn!(%error, id = model.id, "couldn't delete an on-device model");
         }
@@ -430,12 +430,25 @@ impl Ari {
     }
 
     /// Hand the engine the assistant Settings picks, and the on-device
-    /// model if it's that one.
-    fn follow_assistant(&self) {
-        self.engine.set_assistant(
+    /// model if it's that one. An empty conversation on screen says whether
+    /// Ari can chat, so it's drawn again.
+    fn follow_assistant(self: &Rc<Self>) {
+        let set = self.engine.set_assistant(
             assistant(&self.settings, "assistant"),
             on_device_model(&self.settings),
         );
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = ari)]
+            self,
+            async move {
+                if set.await.is_err() {
+                    warn!("choosing the assistant panicked");
+                }
+                if ari.window().is_some_and(|w| w.chat.welcome_showing()) {
+                    ari.welcome();
+                }
+            }
+        ));
     }
 
     /// Download the on-device assistant's `model`, as

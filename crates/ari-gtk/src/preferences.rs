@@ -737,7 +737,7 @@ fn model_group(settings: &gio::Settings, ari: &Rc<Ari>) -> adw::PreferencesGroup
             None,
             Some((
                 speech_models::describe(&model).0,
-                Rc::new(move |ari: &Ari| ari.delete_speech_model(model)),
+                Rc::new(move |ari: &Rc<Ari>| ari.delete_speech_model(model)),
             )),
             move |ari| ari.download_speech(model),
         ));
@@ -1012,7 +1012,7 @@ pub fn download_state(
 }
 
 /// How to delete what a row downloaded.
-type Delete = Rc<dyn Fn(&Ari)>;
+type Delete = Rc<dyn Fn(&Rc<Ari>)>;
 
 /// A downloaded model's Delete, which asks first, deletes it with `delete`,
 /// then shows `state`'s Download again.
