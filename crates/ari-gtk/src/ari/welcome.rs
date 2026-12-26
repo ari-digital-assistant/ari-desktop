@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use ari_engine::slash_command::SlashCommand;
-use ari_engine::welcome::{self, Face, Skill};
+use ari_engine::welcome::{self, Skill};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use tracing::warn;
@@ -99,9 +99,7 @@ impl Ari {
                     return;
                 };
                 let shown = welcome::welcome(&skills, &assistants, &facts, hour, seed);
-                // Only the bare welcome says whether Ari can chat.
-                let can_chat =
-                    shown.face == Face::Bare && ari.engine.can_answer().await.unwrap_or(false);
+                let can_chat = ari.engine.can_answer().await.unwrap_or(false);
                 if let Some(window) = ari.window() {
                     window.chat.show_welcome(&shown, can_chat);
                 }

@@ -159,9 +159,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conversation reminds you until an assistant is picked. Set Up Ari in the main menu runs
   the pages again.
 - An empty conversation, as on Android: with no skills but assistants, Ari says it's bare
-  and offers the skills, and to chat once an assistant is set up and ready; with some, it
-  greets you, by name once it knows it, and offers
+  and offers the skills; with some, it greets you, by name once it knows it, and offers
   "Remember my name" and a phrase from each of a few skills, a different few each time.
+  It offers to chat once an assistant is set up and ready.
   Remembered and Skills say what goes there, Skills with a button to browse the registry,
   and say so when the registry can't be reached.
 - Update All on Skills, Installed, in a bar saying how many skills can be updated and,

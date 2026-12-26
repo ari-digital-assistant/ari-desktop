@@ -708,8 +708,8 @@ impl ChatPage {
     }
 
     /// Draw the empty conversation's `welcome`. Bare, it says so and offers
-    /// the skills, and to chat while `can_chat`; ready, it greets the user and
-    /// offers things to ask.
+    /// the skills; ready, it greets the user and offers things to ask. Either
+    /// offers to chat only while `can_chat`.
     pub fn show_welcome(&self, welcome: &Welcome, can_chat: bool) {
         while let Some(child) = self.empty.first_child() {
             self.empty.remove(&child);
@@ -728,7 +728,15 @@ impl ChatPage {
                     "I'm pretty bare-bones right now. Add a few skills and I'll actually be useful.",
                 ),
             ),
-            Face::Ready => (greeting(welcome), gettext("Ask me anything, or try…")),
+            Face::Ready => (
+                greeting(welcome),
+                if can_chat {
+                    gettext("Ask me anything, or try…")
+                } else {
+                    // Translators: phrases to say or click follow it.
+                    gettext("Try saying…")
+                },
+            ),
         };
         self.empty.append(&centred(&title, "title-1"));
         self.empty.append(&centred(&line, "dim-label"));
