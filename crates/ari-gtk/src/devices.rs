@@ -8,9 +8,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, mpsc};
 
+use ari_core::envelope::MessageAction;
 use ari_devices::handoff::Exchange;
 use ari_devices::standby::{Due, Item};
 use ari_devices::{Device, DeviceId, Error, Host, Invite, Kind, Member, Network};
+use ari_runtime::messages::{self, Delivery};
 use gtk4::{gio, glib};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -119,6 +121,15 @@ impl Devices {
     pub fn card_cancelled(&self, id: String) {
         let network = self.network.clone();
         gio::spawn_blocking(move || network.card_cancelled(&id));
+    }
+
+    /// Have a paired phone send `message`, which may take it some seconds.
+    /// None when sending panicked: nobody can say whether it went.
+    pub async fn send(&self, message: MessageAction) -> Option<Delivery> {
+        let network = self.network.clone();
+        gio::spawn_blocking(move || messages::send(&network, &message))
+            .await
+            .ok()
     }
 
     pub fn name(&self) -> String {

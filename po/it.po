@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-27 09:53+0000\n"
+"POT-Creation-Date: 2026-12-27 12:14+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -195,115 +195,179 @@ msgstr "Media"
 msgid "Low"
 msgstr "Bassa"
 
-#: crates/ari-gtk/src/ari/presentation.rs:100
+#: crates/ari-gtk/src/ari/presentation.rs:102
 msgid "I couldn't understand that action."
 msgstr "Non ho capito questa azione."
 
-#: crates/ari-gtk/src/ari/presentation.rs:104
+#: crates/ari-gtk/src/ari/presentation.rs:106
 msgid "I can't open apps on this computer."
 msgstr "Non posso aprire app su questo computer."
 
-#: crates/ari-gtk/src/ari/presentation.rs:108
+#: crates/ari-gtk/src/ari/presentation.rs:110
 msgid "What would you like me to search for?"
 msgstr "Cosa devo cercare?"
 
-#: crates/ari-gtk/src/ari/presentation.rs:113
+#: crates/ari-gtk/src/ari/presentation.rs:115
 msgid "I couldn't open the search."
 msgstr "Non riesco ad aprire la ricerca."
 
-#: crates/ari-gtk/src/ari/presentation.rs:115
+#: crates/ari-gtk/src/ari/presentation.rs:117
 #, rust-format
 msgid "Searching for {}."
 msgstr "Cerco {}."
 
-#: crates/ari-gtk/src/ari/presentation.rs:119
+#: crates/ari-gtk/src/ari/presentation.rs:121
 msgid "I couldn't open that link."
 msgstr "Non riesco ad aprire il link."
 
-#: crates/ari-gtk/src/ari/presentation.rs:120
+#: crates/ari-gtk/src/ari/presentation.rs:122
 msgid "Opening that link."
 msgstr "Apro il link."
 
-#: crates/ari-gtk/src/ari/presentation.rs:136
-#: crates/ari-gtk/src/ari/presentation.rs:218
+#: crates/ari-gtk/src/ari/presentation.rs:138
+#: crates/ari-gtk/src/ari/presentation.rs:223
 msgid "I couldn't open the map."
 msgstr "Non riesco ad aprire la mappa."
 
-#: crates/ari-gtk/src/ari/presentation.rs:146
+#: crates/ari-gtk/src/ari/presentation.rs:151
+#: crates/ari-gtk/src/ari/presentation.rs:242
+#: crates/ari-gtk/src/ari/presentation.rs:261
 msgid "I can't send that message from this computer."
 msgstr "Non posso inviare quel messaggio da questo computer."
 
-#: crates/ari-gtk/src/ari/presentation.rs:236
+#: crates/ari-gtk/src/ari/presentation.rs:248
+msgid ""
+"I couldn't confirm your message went. Check your phone before asking again, "
+"because it may still go."
+msgstr ""
+"Non so se il tuo messaggio è partito. Controlla il telefono prima di "
+"richiedermelo, perché potrebbe ancora partire."
+
+#: crates/ari-gtk/src/ari/presentation.rs:252
+#, rust-format
+msgid "I can't reach {}, so your message hasn't gone."
+msgstr "Non riesco a raggiungere {}, quindi il tuo messaggio non è partito."
+
+#: crates/ari-gtk/src/ari/presentation.rs:257
+msgid ""
+"Your phone has to send that one. Pair it with this computer in Settings, "
+"under Devices."
+msgstr ""
+"Quel messaggio deve inviarlo il telefono. Associalo a questo computer in "
+"Impostazioni, sotto Dispositivi."
+
+#: crates/ari-gtk/src/ari/presentation.rs:266
+#, rust-format
+msgid "Sent your message to {}."
+msgstr "Ho inviato il tuo messaggio a {}."
+
+#: crates/ari-gtk/src/ari/presentation.rs:267
+msgid "Sent your message."
+msgstr "Ho inviato il tuo messaggio."
+
+#: crates/ari-gtk/src/ari/presentation.rs:271
+#, rust-format
+msgid "Your message is ready in {app} on {phone}. Press send there."
+msgstr "Il tuo messaggio è pronto in {app} su {phone}. Premi invia lì."
+
+#: crates/ari-gtk/src/ari/presentation.rs:276
+#, rust-format
+msgid "Your message is ready in {app} on {phone}. Choose who it's for there."
+msgstr ""
+"Il tuo messaggio è pronto in {app} su {phone}. Scegli lì a chi inviarlo."
+
+#: crates/ari-gtk/src/ari/presentation.rs:281
+#, rust-format
+msgid "Your message is ready on {}. Choose where to send it there."
+msgstr "Il tuo messaggio è pronto su {}. Scegli lì dove inviarlo."
+
+#: crates/ari-gtk/src/ari/presentation.rs:285
+#, rust-format
+msgid "Your message is waiting on {}. Tap its notification to finish it."
+msgstr "Il tuo messaggio ti aspetta su {}. Tocca la notifica per completarlo."
+
+#: crates/ari-gtk/src/ari/presentation.rs:289
+#, rust-format
+msgid "{app} isn't on {phone}, so your message hasn't gone."
+msgstr ""
+"{app} non è installata su {phone}, quindi il tuo messaggio non è partito."
+
+#: crates/ari-gtk/src/ari/presentation.rs:294
+#, rust-format
+msgid "{} couldn't get your message ready."
+msgstr "{} non è riuscito a preparare il tuo messaggio."
+
+#: crates/ari-gtk/src/ari/presentation.rs:302
 msgid "What would you like me to play?"
 msgstr "Cosa devo riprodurre?"
 
-#: crates/ari-gtk/src/ari/presentation.rs:240
+#: crates/ari-gtk/src/ari/presentation.rs:306
 msgid "I can't play music by name on this computer."
 msgstr "Su questo computer non posso riprodurre musica per nome."
 
-#: crates/ari-gtk/src/ari/presentation.rs:248
+#: crates/ari-gtk/src/ari/presentation.rs:314
 msgid "Paused."
 msgstr "In pausa."
 
-#: crates/ari-gtk/src/ari/presentation.rs:249
+#: crates/ari-gtk/src/ari/presentation.rs:315
 msgid "Resumed."
 msgstr "Riprendo."
 
-#: crates/ari-gtk/src/ari/presentation.rs:250
+#: crates/ari-gtk/src/ari/presentation.rs:316
 msgid "Skipped."
 msgstr "Vado avanti."
 
-#: crates/ari-gtk/src/ari/presentation.rs:251
+#: crates/ari-gtk/src/ari/presentation.rs:317
 msgid "Going back."
 msgstr "Torno indietro."
 
-#: crates/ari-gtk/src/ari/presentation.rs:252
+#: crates/ari-gtk/src/ari/presentation.rs:318
 msgid "Stopped."
 msgstr "Ho fermato la musica."
 
-#: crates/ari-gtk/src/ari/presentation.rs:253
+#: crates/ari-gtk/src/ari/presentation.rs:319
 msgid "Muted."
 msgstr "Audio disattivato."
 
-#: crates/ari-gtk/src/ari/presentation.rs:254
+#: crates/ari-gtk/src/ari/presentation.rs:320
 msgid "Unmuted."
 msgstr "Audio riattivato."
 
-#: crates/ari-gtk/src/ari/presentation.rs:257
+#: crates/ari-gtk/src/ari/presentation.rs:323
 #, rust-format
 msgid "Volume set to {}%."
 msgstr "Volume impostato al {}%."
 
-#: crates/ari-gtk/src/ari/presentation.rs:259
+#: crates/ari-gtk/src/ari/presentation.rs:325
 msgid "Nothing's playing right now."
 msgstr "Non c'è niente in riproduzione."
 
-#: crates/ari-gtk/src/ari/presentation.rs:262
+#: crates/ari-gtk/src/ari/presentation.rs:328
 msgid "The media player didn't answer."
 msgstr "Il lettore multimediale non risponde."
 
-#: crates/ari-gtk/src/ari/presentation.rs:281
-#: crates/ari-gtk/src/ari/presentation.rs:319
+#: crates/ari-gtk/src/ari/presentation.rs:347
+#: crates/ari-gtk/src/ari/presentation.rs:385
 msgid "Cider couldn't play that."
 msgstr "Cider non è riuscito a riprodurlo."
 
-#: crates/ari-gtk/src/ari/presentation.rs:293
+#: crates/ari-gtk/src/ari/presentation.rs:359
 msgid "I couldn't start Cider."
 msgstr "Non sono riuscita ad avviare Cider."
 
 #. Translators: a song now playing, by name and singer.
-#: crates/ari-gtk/src/ari/presentation.rs:304
+#: crates/ari-gtk/src/ari/presentation.rs:370
 #, rust-format
 msgid "Playing {title} by {artist} on Apple Music."
 msgstr "Riproduco {title} di {artist} su Apple Music."
 
-#: crates/ari-gtk/src/ari/presentation.rs:308
+#: crates/ari-gtk/src/ari/presentation.rs:374
 msgid "Cider didn't answer. Check that its API is on in Cider's settings."
 msgstr ""
 "Cider non ha risposto. Controlla che la sua API sia attiva nelle "
 "impostazioni di Cider."
 
-#: crates/ari-gtk/src/ari/presentation.rs:311
+#: crates/ari-gtk/src/ari/presentation.rs:377
 msgid ""
 "Cider turned down Ari's access key. Make a new one in Cider and add it on "
 "the Music skill's page."
@@ -311,7 +375,7 @@ msgstr ""
 "Cider ha rifiutato la chiave di accesso di Ari. Creane una nuova in Cider e "
 "aggiungila nella pagina della skill Musica."
 
-#: crates/ari-gtk/src/ari/presentation.rs:314
+#: crates/ari-gtk/src/ari/presentation.rs:380
 msgid ""
 "Cider wants an access key. Make one in Cider and add it on the Music skill's "
 "page."
@@ -319,28 +383,28 @@ msgstr ""
 "Cider chiede una chiave di accesso. Creane una in Cider e aggiungila nella "
 "pagina della skill Musica."
 
-#: crates/ari-gtk/src/ari/presentation.rs:316
+#: crates/ari-gtk/src/ari/presentation.rs:382
 msgid "I couldn't find that on Apple Music."
 msgstr "Non l'ho trovato su Apple Music."
 
-#: crates/ari-gtk/src/ari/presentation.rs:329
-#: crates/ari-gtk/src/ari/presentation.rs:331
-#: crates/ari-gtk/src/ari/presentation.rs:345
+#: crates/ari-gtk/src/ari/presentation.rs:395
+#: crates/ari-gtk/src/ari/presentation.rs:397
+#: crates/ari-gtk/src/ari/presentation.rs:411
 msgid "I couldn't set that alarm."
 msgstr "Non riesco a impostare la sveglia."
 
-#: crates/ari-gtk/src/ari/presentation.rs:577
-#: crates/ari-gtk/src/ari/presentation.rs:881
-#: crates/ari-gtk/src/ari/presentation.rs:904
-#: crates/ari-gtk/src/ari/presentation.rs:934
+#: crates/ari-gtk/src/ari/presentation.rs:643
+#: crates/ari-gtk/src/ari/presentation.rs:947
+#: crates/ari-gtk/src/ari/presentation.rs:970
+#: crates/ari-gtk/src/ari/presentation.rs:1000
 msgid "Stop"
 msgstr "Ferma"
 
-#: crates/ari-gtk/src/ari/presentation.rs:885 crates/ari-gtk/src/timers.rs:79
+#: crates/ari-gtk/src/ari/presentation.rs:951 crates/ari-gtk/src/timers.rs:79
 msgid "Alarm"
 msgstr "Sveglia"
 
-#: crates/ari-gtk/src/ari/presentation.rs:922
+#: crates/ari-gtk/src/ari/presentation.rs:988
 #: crates/ari-gtk/src/calendar_page.rs:252
 #: crates/ari-gtk/src/content_report.rs:131 crates/ari-gtk/src/pairing.rs:167
 #: crates/ari-gtk/src/preferences.rs:885 crates/ari-gtk/src/recordings.rs:147
@@ -352,7 +416,7 @@ msgstr "Sveglia"
 msgid "Cancel"
 msgstr "Annulla"
 
-#: crates/ari-gtk/src/ari/presentation.rs:1001
+#: crates/ari-gtk/src/ari/presentation.rs:1067
 msgid "Missed while your computer was off or asleep."
 msgstr "Persa mentre il computer era spento o in sospensione."
 
@@ -1290,11 +1354,11 @@ msgstr "Riconoscimento vocale"
 msgid "Wake Word"
 msgstr "Parola di attivazione"
 
-#: crates/ari-gtk/src/engine.rs:815
+#: crates/ari-gtk/src/engine.rs:823
 msgid "One moment…"
 msgstr "Un momento…"
 
-#: crates/ari-gtk/src/engine.rs:816
+#: crates/ari-gtk/src/engine.rs:824
 msgid "Sorry, what was that?"
 msgstr "Scusa, cosa hai detto?"
 

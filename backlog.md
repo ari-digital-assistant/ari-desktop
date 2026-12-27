@@ -217,7 +217,7 @@ The pages, as in the prototype:
 - [x] Browsing skills has no search, no "Hide installed", no screenshots, and no full description for skills not yet installed. Match Android's Browse tab and skill page (`crates/ari-gtk/src/skills.rs`).
 - [x] The Messages skill can't be installed on the desktop: it needs to send messages, look up contacts and reply to live chats, and the desktop offers none of them. Offer all three, so it installs and Matrix works as on the phone.
 - [x] **(engine)** The desktop has no address book. Ask Ari on the paired phone for a person's numbers and addresses, by name only and never the whole list.
-- [ ] **(engine)** SMS and Signal go through the paired phone, as do WhatsApp, Telegram, Slack and Messenger when Loft isn't there. The phone sends the SMS or opens the app with the message ready, and Ari says where to finish it.
+- [x] **(engine)** SMS and Signal go through the paired phone, as do WhatsApp, Telegram, Slack and Messenger when Loft isn't there. The phone sends the SMS or opens the app with the message ready, and Ari says where to finish it.
 - [ ] WhatsApp, Telegram, Slack and Messenger go through Loft's Connected Apps when Loft is installed and paired, with nobody pressing send. Settings get a place for Loft's pairing code (`docs/ari-messaging-reply.md` in the Loft folder).
 - [ ] Matrix is sent by the skill itself, which can't write to encrypted chats. Offer Loft's Element as the other route.
 - [ ] Email opens the mail app with the address and message filled in. The address comes from the skill's remembered list, then the phone, then from asking; "Remember addresses", off by default, saves what the user gives (ari-skills).

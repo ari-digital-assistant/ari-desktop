@@ -271,8 +271,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browse on the Skills page has a search field, and Hide Installed leaves out what you
   already have. A skill's page shows its screenshots, the languages it speaks and what it
   uses on this computer, and its full description before you install it.
-- The Messages skill installs, and sends on Matrix to chats that aren't encrypted. For any
-  other service Ari says it can't send that message from this computer.
+- The Messages skill installs, and sends on Matrix to chats that aren't encrypted.
+- Your paired phone sends the texts you ask for here. A message for WhatsApp, Telegram,
+  Signal, Slack or Messenger opens in its app on the phone, or waits in a notification there
+  if you aren't using it, and Ari says where to finish it. Ari can't write email from the
+  computer yet.
 - Skills find people in your paired phone's contacts, so "text Gail" knows which Gail and
   her number. Ari asks the phone for the name you said, never for the whole list, and only
   if Ari on the phone may see your contacts.

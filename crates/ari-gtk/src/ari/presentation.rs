@@ -7,9 +7,11 @@ use std::time::Duration;
 
 use ari_core::envelope::{
     AlarmAction, AlertAction, AlertSpec, ButtonStyle, Card, CardAction, CardPress, Importance,
-    MediaAction, NotificationSpec, PresentationEnvelope, Urgency,
+    MediaAction, MessageAction, NotificationSpec, PresentationEnvelope, Urgency,
 };
+use ari_devices::sending::DraftOutcome;
 use ari_devices::standby::{Due, Item, ItemKind};
+use ari_runtime::messages::Delivery;
 use ari_runtime::{Reply, standby};
 use ari_skill_loader::platform_capabilities::{LocationProvider, LocationStatus};
 use ari_voice::session::{AlertTarget, CardButton, CardTarget, InterceptTargets};
@@ -142,7 +144,10 @@ impl Ari {
                 );
             }
         }
-        if envelope.message.is_some() || envelope.reply.is_some() {
+        if let Some(message) = &envelope.message {
+            said = Some(self.message(message).await);
+        }
+        if envelope.reply.is_some() {
             said = Some(gettext("I can't send that message from this computer."));
         }
         if let Some(text) = &envelope.clipboard_text
@@ -228,6 +233,67 @@ impl Ari {
             .await
             .ok()?;
         (fix.status == LocationStatus::Ok).then_some((fix.lat, fix.lon))
+    }
+
+    /// Send `message` through a paired phone. What to say, going by what the
+    /// phone did rather than what the skill asked for.
+    async fn message(&self, message: &MessageAction) -> String {
+        let Some(devices) = self.devices.get() else {
+            return gettext("I can't send that message from this computer.");
+        };
+        let (phone, outcome) = match devices.send(message.clone()).await {
+            Some(Delivery::OnPhone { phone, outcome }) => (phone, outcome),
+            Some(Delivery::Unconfirmed) | None => {
+                return gettext(
+                    "I couldn't confirm your message went. Check your phone before asking again, because it may still go.",
+                );
+            }
+            Some(Delivery::OutOfTouch { phone }) => {
+                return gettext("I can't reach {}, so your message hasn't gone.")
+                    .replace("{}", &phone);
+            }
+            Some(Delivery::NoPhone) => {
+                return gettext(
+                    "Your phone has to send that one. Pair it with this computer in Settings, under Devices.",
+                );
+            }
+            Some(Delivery::NotByPhone) => {
+                return gettext("I can't send that message from this computer.");
+            }
+        };
+        match outcome {
+            DraftOutcome::Sent => match &message.recipient_label {
+                Some(name) => gettext("Sent your message to {}.").replace("{}", name),
+                None => gettext("Sent your message."),
+            },
+            // Translators: {app} is a messaging app, {phone} the user's phone.
+            DraftOutcome::Ready { app } => {
+                gettext("Your message is ready in {app} on {phone}. Press send there.")
+                    .replace("{app}", &app)
+                    .replace("{phone}", &phone)
+            }
+            DraftOutcome::Pick { app: Some(app) } => {
+                gettext("Your message is ready in {app} on {phone}. Choose who it's for there.")
+                    .replace("{app}", &app)
+                    .replace("{phone}", &phone)
+            }
+            DraftOutcome::Pick { app: None } => {
+                gettext("Your message is ready on {}. Choose where to send it there.")
+                    .replace("{}", &phone)
+            }
+            DraftOutcome::Waiting => {
+                gettext("Your message is waiting on {}. Tap its notification to finish it.")
+                    .replace("{}", &phone)
+            }
+            DraftOutcome::NotInstalled { app } => {
+                gettext("{app} isn't on {phone}, so your message hasn't gone.")
+                    .replace("{app}", &app)
+                    .replace("{phone}", &phone)
+            }
+            DraftOutcome::Failed => {
+                gettext("{} couldn't get your message ready.").replace("{}", &phone)
+            }
+        }
     }
 
     async fn media(&self, media: &MediaAction) -> String {
