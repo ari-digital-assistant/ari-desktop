@@ -220,7 +220,7 @@ The pages, as in the prototype:
 - [x] **(engine)** SMS and Signal go through the paired phone, as do WhatsApp, Telegram, Slack and Messenger when Loft isn't there. The phone sends the SMS or opens the app with the message ready, and Ari says where to finish it.
 - [ ] WhatsApp, Telegram, Slack and Messenger go through Loft's Connected Apps when Loft is installed and paired, with nobody pressing send. Settings get a place for Loft's pairing code (`docs/ari-messaging-reply.md` in the Loft folder).
 - [ ] Matrix is sent by the skill itself, which can't write to encrypted chats. Offer Loft's Element as the other route.
-- [ ] Email opens the mail app with the address and message filled in. The address comes from the skill's remembered list, then the phone, then from asking; "Remember addresses", off by default, saves what the user gives (ari-skills).
+- [x] Email opens the mail app with the address and message filled in. The address comes from the skill's remembered list, then the phone, then from asking; "Remember addresses", off by default, saves what the user types (ari-skills).
 - [ ] With neither Loft nor a paired phone, Ari says which of the two the message needs. It says so before asking whether to send, not after you've said yes.
 - [x] Check whether a Matrix message fails once Ari can see contacts: the skill looks the person up there first, and no contact has a Matrix entry (ari-skills, read from the code and not run).
 

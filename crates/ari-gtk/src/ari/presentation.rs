@@ -11,7 +11,7 @@ use ari_core::envelope::{
 };
 use ari_devices::sending::DraftOutcome;
 use ari_devices::standby::{Due, Item, ItemKind};
-use ari_runtime::messages::Delivery;
+use ari_runtime::messages::{self, Delivery};
 use ari_runtime::{Reply, standby};
 use ari_skill_loader::platform_capabilities::{LocationProvider, LocationStatus};
 use ari_voice::session::{AlertTarget, CardButton, CardTarget, InterceptTargets};
@@ -191,7 +191,9 @@ impl Ari {
                     if error.matches(gtk4::DialogError::Dismissed) {
                         return;
                     }
-                    warn!(%error, url, "couldn't open a link");
+                    // Not the whole of it: an email's holds the message.
+                    let scheme = url.split(':').next();
+                    warn!(%error, scheme, "couldn't open a link");
                     ari.add(false, failed, None);
                     ari.log.borrow().save();
                 }
@@ -235,9 +237,14 @@ impl Ari {
         (fix.status == LocationStatus::Ok).then_some((fix.lat, fix.lon))
     }
 
-    /// Send `message` through a paired phone. What to say, going by what the
-    /// phone did rather than what the skill asked for.
-    async fn message(&self, message: &MessageAction) -> String {
+    /// Open `message` in the mail app if it's an email, or send it through a
+    /// paired phone. What to say, going by what the phone did rather than what
+    /// the skill asked for.
+    async fn message(self: &Rc<Self>, message: &MessageAction) -> String {
+        if let Some(link) = messages::email_link(message) {
+            self.open(link, gettext("I couldn't open your mail app."));
+            return gettext("Your email is ready in your mail app. Press send there.");
+        }
         let Some(devices) = self.devices.get() else {
             return gettext("I can't send that message from this computer.");
         };
@@ -256,9 +263,6 @@ impl Ari {
                 return gettext(
                     "Your phone has to send that one. Pair it with this computer in Settings, under Devices.",
                 );
-            }
-            Some(Delivery::NotByPhone) => {
-                return gettext("I can't send that message from this computer.");
             }
         };
         match outcome {

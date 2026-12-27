@@ -14,6 +14,7 @@ impl Ari {
     /// it comes forward, listening again if the turn is over.
     pub fn open_bar(self: &Rc<Self>) {
         let open = self.bar.borrow().clone();
+        let was_open = open.is_some();
         let bar = match open {
             Some(bar) => bar,
             None => {
@@ -25,7 +26,7 @@ impl Ari {
         };
         bar.present();
         if !self.talking.get() {
-            self.talk();
+            self.talk(was_open);
         }
     }
 

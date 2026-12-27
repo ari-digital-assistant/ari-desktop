@@ -33,8 +33,9 @@ use crate::{model_updates, speech_models, voices};
 pub use ari_runtime::settings::SPEECH_KEY;
 
 impl Ari {
-    /// Listen for a spoken turn, or stop the one under way.
-    pub fn talk(self: &Rc<Self>) {
+    /// Listen for a spoken turn, or stop the one under way. `continues` as
+    /// [`crate::engine::Engine::start_turn`] has it.
+    pub fn talk(self: &Rc<Self>, continues: bool) {
         if self.talking.get() {
             self.engine.dismiss();
             return;
@@ -44,7 +45,7 @@ impl Ari {
         }
         let ari = self.clone();
         glib::spawn_future_local(async move {
-            if !ari.engine.start_turn().await {
+            if !ari.engine.start_turn(continues).await {
                 warn!("a voice turn is already under way");
             }
         });

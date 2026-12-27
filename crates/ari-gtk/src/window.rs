@@ -103,7 +103,7 @@ impl Window {
             glib::clone!(
                 #[weak]
                 ari,
-                move || ari.talk()
+                move || ari.talk(true)
             ),
             glib::clone!(
                 #[weak]

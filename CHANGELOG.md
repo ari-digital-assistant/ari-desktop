@@ -274,8 +274,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Messages skill installs, and sends on Matrix to chats that aren't encrypted.
 - Your paired phone sends the texts you ask for here. A message for WhatsApp, Telegram,
   Signal, Slack or Messenger opens in its app on the phone, or waits in a notification there
-  if you aren't using it, and Ari says where to finish it. Ari can't write email from the
-  computer yet.
+  if you aren't using it, and Ari says where to finish it.
+- "Send an email to Gail saying…" opens your mail app with her address and your words
+  filled in, ready to send. Ari finds the address in your paired phone's contacts, or asks
+  you for it.
 - Skills find people in your paired phone's contacts, so "text Gail" knows which Gail and
   her number. Ari asks the phone for the name you said, never for the whole list, and only
   if Ari on the phone may see your contacts.

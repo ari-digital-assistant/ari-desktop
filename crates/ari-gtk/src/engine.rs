@@ -610,12 +610,19 @@ impl Engine {
     }
 
     /// Begin a voice turn, which says where it is through [`Event::State`].
-    /// False when one is already running.
-    pub async fn start_turn(&self) -> bool {
+    /// One that `continues` the conversation on screen can answer a question
+    /// Ari asked there. False when one is already running.
+    pub async fn start_turn(&self, continues: bool) -> bool {
         let pipeline = self.pipeline.clone();
-        gio::spawn_blocking(move || pipeline.start_turn(false, false))
-            .await
-            .unwrap_or(false)
+        gio::spawn_blocking(move || {
+            if continues {
+                pipeline.continue_by_voice()
+            } else {
+                pipeline.start_turn(false, false)
+            }
+        })
+        .await
+        .unwrap_or(false)
     }
 
     /// Ready the wake word for the microphone: `model` at `sensitivity`, on
