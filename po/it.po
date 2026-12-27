@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-26 22:27+0000\n"
+"POT-Creation-Date: 2026-12-27 07:56+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -40,7 +40,7 @@ msgstr "Per uso personale e non commerciale"
 msgid "Skill Updates"
 msgstr "Aggiornamenti delle skill"
 
-#: crates/ari-gtk/src/ari.rs:352 crates/ari-gtk/src/skills.rs:334
+#: crates/ari-gtk/src/ari.rs:352 crates/ari-gtk/src/skills.rs:377
 #, rust-format
 msgid "{} skill can be updated."
 msgid_plural "{} skills can be updated."
@@ -51,8 +51,8 @@ msgstr[1] "{} skill possono essere aggiornate."
 msgid "Show Skills"
 msgstr "Mostra le skill"
 
-#: crates/ari-gtk/src/ari.rs:361 crates/ari-gtk/src/skills.rs:155
-#: crates/ari-gtk/src/skills.rs:670
+#: crates/ari-gtk/src/ari.rs:361 crates/ari-gtk/src/skills.rs:177
+#: crates/ari-gtk/src/skills.rs:741
 msgid "Update All"
 msgstr "Aggiorna tutte"
 
@@ -341,8 +341,8 @@ msgstr "Sveglia"
 #: crates/ari-gtk/src/content_report.rs:131 crates/ari-gtk/src/pairing.rs:167
 #: crates/ari-gtk/src/preferences.rs:885 crates/ari-gtk/src/recordings.rs:147
 #: crates/ari-gtk/src/sharing.rs:426 crates/ari-gtk/src/sharing.rs:475
-#: crates/ari-gtk/src/signin.rs:190 crates/ari-gtk/src/skills.rs:502
-#: crates/ari-gtk/src/skills.rs:714 crates/ari-gtk/src/timers.rs:73
+#: crates/ari-gtk/src/signin.rs:190 crates/ari-gtk/src/skills.rs:573
+#: crates/ari-gtk/src/skills.rs:785 crates/ari-gtk/src/timers.rs:73
 #: crates/ari-gtk/src/wake_samples.rs:413
 #: crates/ari-gtk/src/wake_samples.rs:592
 msgid "Cancel"
@@ -525,7 +525,7 @@ msgstr ""
 "Inviare una segnalazione è il modo più rapido per farlo correggere. Prima "
 "che parta qualcosa vedrai esattamente cosa contiene."
 
-#: crates/ari-gtk/src/bug_report/crash.rs:149 crates/ari-gtk/src/skills.rs:625
+#: crates/ari-gtk/src/bug_report/crash.rs:149 crates/ari-gtk/src/skills.rs:696
 msgid "Not Now"
 msgstr "Non ora"
 
@@ -835,11 +835,11 @@ msgstr ""
 "Controlla la connessione e riprova."
 
 #: crates/ari-gtk/src/calendar_page.rs:39 crates/ari-gtk/src/settings.rs:77
-#: crates/ari-gtk/src/skills.rs:1081
+#: crates/ari-gtk/src/skills.rs:1231
 msgid "Calendar & Tasks"
 msgstr "Calendario e attività"
 
-#: crates/ari-gtk/src/calendar_page.rs:43 crates/ari-gtk/src/skills.rs:1076
+#: crates/ari-gtk/src/calendar_page.rs:43 crates/ari-gtk/src/skills.rs:1226
 msgid "Calendar Account"
 msgstr "Account del calendario"
 
@@ -901,8 +901,8 @@ msgstr ""
 
 #: crates/ari-gtk/src/calendar_page.rs:253 crates/ari-gtk/src/pairing.rs:135
 #: crates/ari-gtk/src/pairing.rs:168 crates/ari-gtk/src/preferences.rs:1663
-#: crates/ari-gtk/src/preferences.rs:1747 crates/ari-gtk/src/skills.rs:715
-#: crates/ari-gtk/src/skills.rs:848
+#: crates/ari-gtk/src/preferences.rs:1747 crates/ari-gtk/src/skills.rs:786
+#: crates/ari-gtk/src/skills.rs:927
 msgid "Remove"
 msgstr "Rimuovi"
 
@@ -1001,7 +1001,7 @@ msgid "Try saying…"
 msgstr "Prova a dire…"
 
 #: crates/ari-gtk/src/chat.rs:746 crates/ari-gtk/src/preferences.rs:1414
-#: crates/ari-gtk/src/skills.rs:359
+#: crates/ari-gtk/src/skills.rs:408
 msgid "Browse Skills"
 msgstr "Sfoglia le skill"
 
@@ -1195,7 +1195,7 @@ msgstr "Altro"
 msgid "Report This Answer"
 msgstr "Segnala questa risposta"
 
-#: crates/ari-gtk/src/content_report.rs:50 crates/ari-gtk/src/skills.rs:1309
+#: crates/ari-gtk/src/content_report.rs:50 crates/ari-gtk/src/skills.rs:1441
 msgid "Report This Skill"
 msgstr "Segnala questa skill"
 
@@ -1270,7 +1270,7 @@ msgid "Assistant"
 msgstr "Assistente"
 
 #: crates/ari-gtk/src/diagnostics.rs:156 crates/ari-gtk/src/preferences.rs:456
-#: crates/ari-gtk/src/preferences.rs:1172 crates/ari-gtk/src/skills.rs:885
+#: crates/ari-gtk/src/preferences.rs:1172 crates/ari-gtk/src/skills.rs:1035
 msgid "On This Computer"
 msgstr "Su questo computer"
 
@@ -1564,8 +1564,8 @@ msgstr "{size}, pubblicato il {date}"
 msgid "Skip This Version"
 msgstr "Salta questa versione"
 
-#: crates/ari-gtk/src/model_updates.rs:496 crates/ari-gtk/src/skills.rs:393
-#: crates/ari-gtk/src/skills.rs:831
+#: crates/ari-gtk/src/model_updates.rs:496 crates/ari-gtk/src/skills.rs:464
+#: crates/ari-gtk/src/skills.rs:910
 msgid "Update"
 msgstr "Aggiorna"
 
@@ -1632,7 +1632,7 @@ msgstr "Ancora nessun dispositivo associato."
 msgid "Phone"
 msgstr "Telefono"
 
-#: crates/ari-gtk/src/pairing.rs:159 crates/ari-gtk/src/skills.rs:708
+#: crates/ari-gtk/src/pairing.rs:159 crates/ari-gtk/src/skills.rs:779
 #, rust-format
 msgid "Remove {}?"
 msgstr "Rimuovere {}?"
@@ -2023,7 +2023,7 @@ msgstr "{done} / {total}"
 msgid "Downloaded"
 msgstr "Scaricato"
 
-#: crates/ari-gtk/src/preferences.rs:910 crates/ari-gtk/src/skills.rs:353
+#: crates/ari-gtk/src/preferences.rs:910 crates/ari-gtk/src/skills.rs:429
 msgid "Try Again"
 msgstr "Riprova"
 
@@ -2321,6 +2321,11 @@ msgstr "Dimentica tutto"
 msgid "Delete “{}”"
 msgstr "Elimina «{}»"
 
+#: crates/ari-gtk/src/screenshots.rs:43
+#, rust-format
+msgid "Screenshot of {}"
+msgstr "Screenshot di {}"
+
 #: crates/ari-gtk/src/settings.rs:21
 msgid "App Settings"
 msgstr "Impostazioni app"
@@ -2507,52 +2512,76 @@ msgid ""
 "Ari opened your browser. Sign in there, and Ari carries on when you're done."
 msgstr "Ari ha aperto il browser. Accedi lì, e Ari continua quando hai finito."
 
-#: crates/ari-gtk/src/skills.rs:89 crates/ari-gtk/src/skills.rs:406
+#: crates/ari-gtk/src/skills.rs:97 crates/ari-gtk/src/skills.rs:477
 msgid "Installed"
 msgstr "Installate"
 
-#: crates/ari-gtk/src/skills.rs:93
+#: crates/ari-gtk/src/skills.rs:101
 msgid "Browse"
 msgstr "Sfoglia"
 
-#: crates/ari-gtk/src/skills.rs:151
+#: crates/ari-gtk/src/skills.rs:112 crates/ari-gtk/src/skills.rs:115
+msgid "Search Skills"
+msgstr "Cerca skill"
+
+#: crates/ari-gtk/src/skills.rs:116
+msgid "Hide Installed"
+msgstr "Nascondi installate"
+
+#: crates/ari-gtk/src/skills.rs:173
 msgid "Showing assistants only"
 msgstr "Solo gli assistenti"
 
-#: crates/ari-gtk/src/skills.rs:152
+#: crates/ari-gtk/src/skills.rs:174
 msgid "Show All"
 msgstr "Mostra tutto"
 
-#: crates/ari-gtk/src/skills.rs:314
+#: crates/ari-gtk/src/skills.rs:355
 msgid "Registry Unavailable"
 msgstr "Registro non disponibile"
 
-#: crates/ari-gtk/src/skills.rs:351
-msgid "No Skills Yet"
-msgstr "Ancora nessuna skill"
-
-#: crates/ari-gtk/src/skills.rs:352
-msgid "The registry has none to offer."
-msgstr "Il registro non ne ha da offrire."
-
-#: crates/ari-gtk/src/skills.rs:357
+#: crates/ari-gtk/src/skills.rs:406
 msgid "No Skills Installed"
 msgstr "Nessuna skill installata"
 
-#: crates/ari-gtk/src/skills.rs:358
+#: crates/ari-gtk/src/skills.rs:407
 msgid "Skills teach Ari new things, such as timers, the weather and music."
 msgstr ""
 "Le skill insegnano ad Ari cose nuove, come i timer, il meteo e la musica."
 
-#: crates/ari-gtk/src/skills.rs:415 crates/ari-gtk/src/skills.rs:813
+#: crates/ari-gtk/src/skills.rs:413
+msgid "Nothing Left to Install"
+msgstr "Niente altro da installare"
+
+#: crates/ari-gtk/src/skills.rs:414
+msgid "Every skill that matches is already installed."
+msgstr "Tutte le skill corrispondenti sono già installate."
+
+#: crates/ari-gtk/src/skills.rs:420
+msgid "No Skills Found"
+msgstr "Nessuna skill trovata"
+
+#: crates/ari-gtk/src/skills.rs:421
+msgid "No skills match your search."
+msgstr "Nessuna skill corrisponde alla tua ricerca."
+
+#: crates/ari-gtk/src/skills.rs:427
+msgid "No Skills Yet"
+msgstr "Ancora nessuna skill"
+
+#: crates/ari-gtk/src/skills.rs:428
+msgid "The registry has none to offer."
+msgstr "Il registro non ne ha da offrire."
+
+#: crates/ari-gtk/src/skills.rs:486 crates/ari-gtk/src/skills.rs:892
 msgid "Install"
 msgstr "Installa"
 
-#: crates/ari-gtk/src/skills.rs:491
+#: crates/ari-gtk/src/skills.rs:562
 msgid "Language Not Supported"
 msgstr "Lingua non supportata"
 
-#: crates/ari-gtk/src/skills.rs:493
+#: crates/ari-gtk/src/skills.rs:564
 #, rust-format
 msgid ""
 "{skill} isn't available in {language}. It speaks {languages}, and answers in "
@@ -2561,21 +2590,21 @@ msgstr ""
 "{skill} non è disponibile in {language}. Parla {languages} e risponde in "
 "quella lingua. Installarla comunque?"
 
-#: crates/ari-gtk/src/skills.rs:503
+#: crates/ari-gtk/src/skills.rs:574
 msgid "Install Anyway"
 msgstr "Installa comunque"
 
-#: crates/ari-gtk/src/skills.rs:525
+#: crates/ari-gtk/src/skills.rs:596
 #, rust-format
 msgid "{} installed"
 msgstr "{} installata"
 
-#: crates/ari-gtk/src/skills.rs:614
+#: crates/ari-gtk/src/skills.rs:685
 #, rust-format
 msgid "Use {} as Your Assistant?"
 msgstr "Usare {} come assistente?"
 
-#: crates/ari-gtk/src/skills.rs:617
+#: crates/ari-gtk/src/skills.rs:688
 #, rust-format
 msgid ""
 "{} can answer whatever no skill does. You can change this in Settings, under "
@@ -2584,51 +2613,51 @@ msgstr ""
 "{} può rispondere a tutto ciò che nessuna skill gestisce. Puoi cambiarlo "
 "nelle Impostazioni, sotto Assistente."
 
-#: crates/ari-gtk/src/skills.rs:626
+#: crates/ari-gtk/src/skills.rs:697
 #, rust-format
 msgid "Use {}"
 msgstr "Usa {}"
 
-#: crates/ari-gtk/src/skills.rs:647
+#: crates/ari-gtk/src/skills.rs:718
 #, rust-format
 msgid "{} updated"
 msgstr "{} aggiornata"
 
-#: crates/ari-gtk/src/skills.rs:667
+#: crates/ari-gtk/src/skills.rs:738
 #, rust-format
 msgid "Updating {skill} ({done} of {total})…"
 msgstr "Aggiornamento di {skill} ({done} di {total})…"
 
-#: crates/ari-gtk/src/skills.rs:668
+#: crates/ari-gtk/src/skills.rs:739
 #, rust-format
 msgid "{} skill updated"
 msgid_plural "{} skills updated"
 msgstr[0] "{} skill aggiornata"
 msgstr[1] "{} skill aggiornate"
 
-#: crates/ari-gtk/src/skills.rs:709
+#: crates/ari-gtk/src/skills.rs:780
 msgid "Its settings and anything it stored go with it."
 msgstr "Le sue impostazioni e tutto ciò che ha salvato verranno eliminati."
 
-#: crates/ari-gtk/src/skills.rs:719
+#: crates/ari-gtk/src/skills.rs:790
 #, rust-format
 msgid "{} removed"
 msgstr "{} rimossa"
 
-#: crates/ari-gtk/src/skills.rs:762 crates/ari-gtk/src/window.rs:192
+#: crates/ari-gtk/src/skills.rs:837 crates/ari-gtk/src/window.rs:192
 #: crates/ari-gtk/src/window.rs:213
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: crates/ari-gtk/src/skills.rs:782
+#: crates/ari-gtk/src/skills.rs:857 crates/ari-gtk/src/skills.rs:953
 msgid "About This Skill"
 msgstr "Informazioni sulla skill"
 
-#: crates/ari-gtk/src/skills.rs:893
+#: crates/ari-gtk/src/skills.rs:1043
 msgid "Map"
 msgstr "Mappa"
 
-#: crates/ari-gtk/src/skills.rs:895
+#: crates/ari-gtk/src/skills.rs:1045
 msgid ""
 "Routes open on this map, and so do places when no app on this computer shows "
 "them."
@@ -2636,7 +2665,7 @@ msgstr ""
 "I percorsi si aprono su questa mappa, e così i luoghi quando nessuna app su "
 "questo computer li mostra."
 
-#: crates/ari-gtk/src/skills.rs:920
+#: crates/ari-gtk/src/skills.rs:1070
 msgid ""
 "Switch on the music services you use. One without an app on this computer "
 "opens in your browser."
@@ -2644,7 +2673,7 @@ msgstr ""
 "Attiva i servizi musicali che usi. Quelli senza un'app su questo computer si "
 "aprono nel browser."
 
-#: crates/ari-gtk/src/skills.rs:923
+#: crates/ari-gtk/src/skills.rs:1073
 msgid ""
 "Switch on the music services you use. One without an app on this computer "
 "opens in your browser. Apple Music plays through Cider: in Cider, make an "
@@ -2656,187 +2685,199 @@ msgstr ""
 "chiave di accesso in Impostazioni, Connettività, Manage External Application "
 "Access to Cider, e incollala qui sotto."
 
-#: crates/ari-gtk/src/skills.rs:1225
+#: crates/ari-gtk/src/skills.rs:1375
 #, rust-format
 msgid "{username} on {server}"
 msgstr "{username} su {server}"
 
-#: crates/ari-gtk/src/skills.rs:1229
+#: crates/ari-gtk/src/skills.rs:1379
 msgid "Not set up"
 msgstr "Non configurato"
 
-#: crates/ari-gtk/src/skills.rs:1264
+#: crates/ari-gtk/src/skills.rs:1391
 msgid "Version"
 msgstr "Versione"
 
-#: crates/ari-gtk/src/skills.rs:1265
+#: crates/ari-gtk/src/skills.rs:1392
 msgid "Author"
 msgstr "Autore"
 
-#: crates/ari-gtk/src/skills.rs:1266
+#: crates/ari-gtk/src/skills.rs:1393
 msgid "Licence"
 msgstr "Licenza"
 
-#: crates/ari-gtk/src/skills.rs:1283
+#: crates/ari-gtk/src/skills.rs:1394
+msgid "Languages"
+msgstr "Lingue"
+
+#: crates/ari-gtk/src/skills.rs:1396
+msgid "Uses"
+msgstr "Usa"
+
+#: crates/ari-gtk/src/skills.rs:1397
+msgid "Nothing on this computer"
+msgstr "Niente su questo computer"
+
+#: crates/ari-gtk/src/skills.rs:1415
 msgid "Website"
 msgstr "Sito web"
 
-#: crates/ari-gtk/src/skills.rs:1307
+#: crates/ari-gtk/src/skills.rs:1439
 msgid "Report This Assistant"
 msgstr "Segnala questo assistente"
 
-#: crates/ari-gtk/src/skills.rs:1375
+#: crates/ari-gtk/src/skills.rs:1507
 msgid "Cider Access Key"
 msgstr "Chiave di accesso di Cider"
 
-#: crates/ari-gtk/src/skills.rs:1409
+#: crates/ari-gtk/src/skills.rs:1541
 msgid "Cider took the key."
 msgstr "Cider ha accettato la chiave."
 
-#: crates/ari-gtk/src/skills.rs:1410
+#: crates/ari-gtk/src/skills.rs:1542
 msgid "Cider turned that key down."
 msgstr "Cider ha rifiutato la chiave."
 
-#: crates/ari-gtk/src/skills.rs:1412
+#: crates/ari-gtk/src/skills.rs:1544
 msgid "Key saved. Open Cider to check that it works."
 msgstr "Chiave salvata. Apri Cider per controllare che funzioni."
 
-#: crates/ari-gtk/src/skills.rs:1416
+#: crates/ari-gtk/src/skills.rs:1548
 msgid "Key saved, but Cider didn't answer as expected."
 msgstr "Chiave salvata, ma Cider non ha risposto come previsto."
 
-#: crates/ari-gtk/src/skills.rs:1424
+#: crates/ari-gtk/src/skills.rs:1556
 #, rust-format
 msgid "Couldn't save this: {}"
 msgstr "Impossibile salvare: {}"
 
-#: crates/ari-gtk/src/skills.rs:1443
+#: crates/ari-gtk/src/skills.rs:1575
 #, rust-format
 msgid "Couldn't check for updates: {}"
 msgstr "Impossibile cercare aggiornamenti: {}"
 
-#: crates/ari-gtk/src/skills.rs:1551
+#: crates/ari-gtk/src/skills.rs:1697
 msgid "Couldn't reach the skill registry. Check your connection."
 msgstr ""
 "Impossibile raggiungere il registro delle skill. Controlla la connessione."
 
-#: crates/ari-gtk/src/skills.rs:1554
+#: crates/ari-gtk/src/skills.rs:1700
 msgid "The skill registry isn't available right now. Try again later."
 msgstr ""
 "Il registro delle skill non è disponibile al momento. Riprova più tardi."
 
-#: crates/ari-gtk/src/skills.rs:1556
+#: crates/ari-gtk/src/skills.rs:1702
 msgid "This skill is too large to install."
 msgstr "Questa skill è troppo grande per essere installata."
 
-#: crates/ari-gtk/src/skills.rs:1558
+#: crates/ari-gtk/src/skills.rs:1704
 msgid "This skill couldn't be verified, so it wasn't installed."
 msgstr ""
 "Non è stato possibile verificare questa skill, quindi non è stata installata."
 
-#: crates/ari-gtk/src/skills.rs:1561
+#: crates/ari-gtk/src/skills.rs:1707
 msgid "Couldn't read the skill registry. Try again."
 msgstr "Impossibile leggere il registro delle skill. Riprova."
 
-#: crates/ari-gtk/src/skills.rs:1563
+#: crates/ari-gtk/src/skills.rs:1709
 msgid "The registry no longer has that skill."
 msgstr "Il registro non ha più quella skill."
 
-#: crates/ari-gtk/src/skills.rs:1564
+#: crates/ari-gtk/src/skills.rs:1710
 msgid "That skill isn't installed."
 msgstr "Quella skill non è installata."
 
-#: crates/ari-gtk/src/skills.rs:1566
+#: crates/ari-gtk/src/skills.rs:1712
 msgid "Couldn't read the skill's description."
 msgstr "Impossibile leggere la descrizione della skill."
 
-#: crates/ari-gtk/src/skills.rs:1569
+#: crates/ari-gtk/src/skills.rs:1715
 msgid "Ari's signing key is damaged. Reinstall Ari."
 msgstr "La chiave di firma di Ari è danneggiata. Reinstalla Ari."
 
-#: crates/ari-gtk/src/skills.rs:1572
+#: crates/ari-gtk/src/skills.rs:1718
 #, rust-format
 msgid "Couldn't change the installed skills: {}"
 msgstr "Impossibile modificare le skill installate: {}"
 
-#: crates/ari-gtk/src/skills.rs:1575
+#: crates/ari-gtk/src/skills.rs:1721
 msgid "This skill needs a newer version of Ari."
 msgstr "Questa skill richiede una versione più recente di Ari."
 
-#: crates/ari-gtk/src/skills.rs:1583
+#: crates/ari-gtk/src/skills.rs:1729
 #, rust-format
 msgid "Not available in Ari for Linux. Needs {}."
 msgstr "Non disponibile in Ari per Linux. Richiede {}."
 
-#: crates/ari-gtk/src/skills.rs:1588
+#: crates/ari-gtk/src/skills.rs:1734
 msgid "the internet"
 msgstr "internet"
 
-#: crates/ari-gtk/src/skills.rs:1589
+#: crates/ari-gtk/src/skills.rs:1735
 msgid "your location"
 msgstr "la tua posizione"
 
-#: crates/ari-gtk/src/skills.rs:1590
+#: crates/ari-gtk/src/skills.rs:1736
 msgid "notifications"
 msgstr "le notifiche"
 
-#: crates/ari-gtk/src/skills.rs:1591
+#: crates/ari-gtk/src/skills.rs:1737
 msgid "opening apps"
 msgstr "l'apertura di app"
 
-#: crates/ari-gtk/src/skills.rs:1592
+#: crates/ari-gtk/src/skills.rs:1738
 msgid "the clipboard"
 msgstr "gli appunti"
 
-#: crates/ari-gtk/src/skills.rs:1593
+#: crates/ari-gtk/src/skills.rs:1739
 msgid "speaking aloud"
 msgstr "la lettura ad alta voce"
 
-#: crates/ari-gtk/src/skills.rs:1594
+#: crates/ari-gtk/src/skills.rs:1740
 msgid "storage"
 msgstr "lo spazio di archiviazione"
 
-#: crates/ari-gtk/src/skills.rs:1595
+#: crates/ari-gtk/src/skills.rs:1741
 msgid "your calendar"
 msgstr "il tuo calendario"
 
-#: crates/ari-gtk/src/skills.rs:1596
+#: crates/ari-gtk/src/skills.rs:1742
 msgid "your task lists"
 msgstr "i tuoi elenchi di attività"
 
-#: crates/ari-gtk/src/skills.rs:1597
+#: crates/ari-gtk/src/skills.rs:1743
 msgid "signing in to an account"
 msgstr "l'accesso a un account"
 
-#: crates/ari-gtk/src/skills.rs:1598
+#: crates/ari-gtk/src/skills.rs:1744
 msgid "media controls"
 msgstr "i controlli multimediali"
 
-#: crates/ari-gtk/src/skills.rs:1599
+#: crates/ari-gtk/src/skills.rs:1745
 msgid "music services"
 msgstr "i servizi musicali"
 
-#: crates/ari-gtk/src/skills.rs:1600
+#: crates/ari-gtk/src/skills.rs:1746
 msgid "alerts that ring"
 msgstr "gli avvisi sonori"
 
-#: crates/ari-gtk/src/skills.rs:1601
+#: crates/ari-gtk/src/skills.rs:1747
 msgid "alarms"
 msgstr "le sveglie"
 
-#: crates/ari-gtk/src/skills.rs:1602
+#: crates/ari-gtk/src/skills.rs:1748
 msgid "directions"
 msgstr "le indicazioni stradali"
 
-#: crates/ari-gtk/src/skills.rs:1603
+#: crates/ari-gtk/src/skills.rs:1749
 msgid "sending messages"
 msgstr "l'invio di messaggi"
 
-#: crates/ari-gtk/src/skills.rs:1604
+#: crates/ari-gtk/src/skills.rs:1750
 msgid "your contacts"
 msgstr "i tuoi contatti"
 
-#: crates/ari-gtk/src/skills.rs:1605
+#: crates/ari-gtk/src/skills.rs:1751
 msgid "replying to messages"
 msgstr "la risposta ai messaggi"
 
@@ -3933,10 +3974,19 @@ msgstr ""
 "viene proposta di nuovo."
 
 #: packaging/gsettings/dev.heyari.Ari.gschema.xml:273
+msgid "Hide installed skills"
+msgstr "Nascondi le skill installate"
+
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:274
+msgid ""
+"Whether Browse on the Skills page leaves out the skills you have installed."
+msgstr "Se Sfoglia, nella pagina Skill, tralascia le skill che hai installato."
+
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:278
 msgid "What's new last shown"
 msgstr "Ultime novità mostrate"
 
-#: packaging/gsettings/dev.heyari.Ari.gschema.xml:274
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:279
 msgid ""
 "The version whose release notes have been shown, or passed over on a fresh "
 "install."
@@ -3944,11 +3994,11 @@ msgstr ""
 "La versione le cui novità sono state mostrate, o tralasciate su una nuova "
 "installazione."
 
-#: packaging/gsettings/dev.heyari.Ari.gschema.xml:278
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:283
 msgid "Bug report install id"
 msgstr "Id di installazione per le segnalazioni"
 
-#: packaging/gsettings/dev.heyari.Ari.gschema.xml:279
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:284
 msgid ""
 "The anonymous id bug reports carry, so the server can count a day's reports. "
 "Minted the first time a report is sent."
@@ -3956,11 +4006,11 @@ msgstr ""
 "L'id anonimo che accompagna le segnalazioni, perché il server possa contare "
 "quelle di un giorno. Viene creato al primo invio di una segnalazione."
 
-#: packaging/gsettings/dev.heyari.Ari.gschema.xml:283
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:288
 msgid "Filed bug reports"
 msgstr "Segnalazioni inviate"
 
-#: packaging/gsettings/dev.heyari.Ari.gschema.xml:284
+#: packaging/gsettings/dev.heyari.Ari.gschema.xml:289
 msgid ""
 "The bug reports sent from this computer, with the tokens that can withdraw "
 "them, as Ari's engine stores them."

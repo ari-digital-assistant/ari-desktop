@@ -50,6 +50,7 @@ mod presence;
 mod providers;
 mod recordings;
 mod remembered;
+mod screenshots;
 mod settings;
 mod sharing;
 mod shortcut;

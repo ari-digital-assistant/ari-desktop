@@ -268,6 +268,11 @@
       <summary>Skipped model versions</summary>
       <description>For each model, the version you chose to skip. The one after it is offered again.</description>
     </key>
+    <key name="hide-installed-skills" type="b">
+      <default>false</default>
+      <summary>Hide installed skills</summary>
+      <description>Whether Browse on the Skills page leaves out the skills you have installed.</description>
+    </key>
     <key name="whats-new-seen" type="s">
       <default>''</default>
       <summary>What's new last shown</summary>

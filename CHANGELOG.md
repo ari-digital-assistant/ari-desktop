@@ -268,3 +268,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   GitHub or withdraw. Ari tells you when someone replies to one.
 - Report… on Ari's answers, and Report This Skill on a skill's page, tell the people who
   make Ari about an answer or a skill that's wrong, harmful or offensive.
+- Browse on the Skills page has a search field, and Hide Installed leaves out what you
+  already have. A skill's page shows its screenshots, the languages it speaks and what it
+  uses on this computer, and its full description before you install it.

@@ -24,6 +24,7 @@ crates/ari-gtk/src/pairing.rs
 crates/ari-gtk/src/preferences.rs
 crates/ari-gtk/src/recordings.rs
 crates/ari-gtk/src/remembered.rs
+crates/ari-gtk/src/screenshots.rs
 crates/ari-gtk/src/settings.rs
 crates/ari-gtk/src/sharing.rs
 crates/ari-gtk/src/shortcut.rs

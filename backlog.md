@@ -214,7 +214,7 @@ The pages, as in the prototype:
 
 ### Skills
 
-- [ ] Browsing skills has no search, no "Hide installed", no screenshots, and no full description for skills not yet installed. Match Android's Browse tab and skill page (`crates/ari-gtk/src/skills.rs`).
+- [x] Browsing skills has no search, no "Hide installed", no screenshots, and no full description for skills not yet installed. Match Android's Browse tab and skill page (`crates/ari-gtk/src/skills.rs`).
 - [ ] Messages on desktop (ask Keith)
 
 ### Updates and reports

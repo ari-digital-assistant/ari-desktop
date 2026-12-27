@@ -21,7 +21,10 @@ use crate::fields::{self, Changed};
 use crate::links::MAPS;
 use crate::providers::language_name;
 use crate::settings::SettingsHost;
-use crate::{calendar_page, markdown, music, preferences};
+use crate::{calendar_page, markdown, music, preferences, screenshots};
+
+/// Whether Browse leaves out the skills already installed.
+const HIDE_INSTALLED: &str = "hide-installed-skills";
 
 /// One row of either list.
 #[derive(Debug, Clone)]
@@ -45,7 +48,7 @@ struct Skill {
     license: Option<String>,
     /// The SKILL.md body, for an installed skill.
     body: Option<String>,
-    /// What an installed skill asks of the computer, by capability name.
+    /// What it asks of the computer, by capability name.
     capabilities: Vec<String>,
 }
 
@@ -56,6 +59,11 @@ pub struct SkillsPage {
     pub root: gtk4::Box,
     ari: Rc<Ari>,
     toggles: adw::ToggleGroup,
+    /// Narrows Browse: the search field, and Hide Installed beside it.
+    narrow: gtk4::Box,
+    search: gtk4::SearchEntry,
+    /// The skills last fetched, before Browse is narrowed.
+    fetched: RefCell<Vec<Skill>>,
     list: gtk4::ListBox,
     /// In place of an empty list: why, and what to do about it.
     empty: adw::StatusPage,
@@ -100,6 +108,19 @@ impl SkillsPage {
         toggles.add(browse);
         toggles.set_active_name(Some("installed"));
 
+        let search = gtk4::SearchEntry::builder()
+            .placeholder_text(gettext("Search Skills"))
+            .hexpand(true)
+            .build();
+        search.update_property(&[gtk4::accessible::Property::Label(&gettext("Search Skills"))]);
+        let hide_installed = gtk4::CheckButton::with_label(&gettext("Hide Installed"));
+        ari.settings
+            .bind(HIDE_INSTALLED, &hide_installed, "active")
+            .build();
+        let narrow = gtk4::Box::builder().spacing(12).visible(false).build();
+        narrow.append(&search);
+        narrow.append(&hide_installed);
+
         let status = gtk4::Label::builder()
             .wrap(true)
             .xalign(0.0)
@@ -133,6 +154,7 @@ impl SkillsPage {
             .margin_end(24)
             .build();
         column.append(&toggles);
+        column.append(&narrow);
         column.append(&spinner);
         column.append(&status);
         column.append(&list);
@@ -163,6 +185,9 @@ impl SkillsPage {
             root,
             ari: ari.clone(),
             toggles: toggles.clone(),
+            narrow,
+            search: search.clone(),
+            fetched: RefCell::default(),
             list,
             empty,
             assistants_only: Cell::new(false),
@@ -182,12 +207,22 @@ impl SkillsPage {
             page,
             move |_| page.refresh()
         ));
+        search.connect_search_changed(glib::clone!(
+            #[weak]
+            page,
+            move |_| page.show()
+        ));
+        hide_installed.connect_toggled(glib::clone!(
+            #[weak]
+            page,
+            move |_| page.show()
+        ));
         filter.connect_button_clicked(glib::clone!(
             #[weak]
             page,
             move |_| {
                 page.assistants_only.set(false);
-                page.refresh();
+                page.show();
             }
         ));
         updates.connect_button_clicked(glib::clone!(
@@ -236,6 +271,7 @@ impl SkillsPage {
 
     /// Show the registry's skills.
     pub fn browse(self: &Rc<Self>) {
+        self.search.set_text("");
         if self.browsing() {
             self.refresh();
         } else {
@@ -246,6 +282,7 @@ impl SkillsPage {
     /// Show only the registry's assistants, until Show All.
     pub fn browse_assistants(self: &Rc<Self>) {
         self.assistants_only.set(true);
+        self.search.set_text("");
         if self.browsing() {
             self.refresh();
         } else {
@@ -265,6 +302,7 @@ impl SkillsPage {
             *generation += 1;
             *generation
         };
+        self.narrow.set_visible(self.browsing());
         self.spinner.set_visible(true);
         self.status.set_visible(false);
         self.empty.set_visible(false);
@@ -289,16 +327,17 @@ impl SkillsPage {
                 page.spinner.set_visible(false);
                 match fetched {
                     Ok(Ok((skills, note))) => {
-                        page.show(&skills);
+                        page.fetched.replace(skills);
+                        page.show();
                         page.show_status(note);
                         if !page.browsing() && page.update_when_listed.take() {
                             page.update_all();
                         }
-                        let opening = page.opening.take();
-                        if let Some(skill) =
-                            opening.and_then(|id| skills.iter().find(|s| s.id == id))
-                        {
-                            page.open(skill);
+                        let opening = page.opening.take().and_then(|id| {
+                            page.fetched.borrow().iter().find(|s| s.id == id).cloned()
+                        });
+                        if let Some(skill) = opening {
+                            page.open(&skill);
                         }
                     }
                     Ok(Err(error)) => page.show_unavailable(&error),
@@ -309,7 +348,9 @@ impl SkillsPage {
     }
 
     fn show_unavailable(self: &Rc<Self>, error: &SkillRegistryError) {
-        self.show(&[]);
+        self.fetched.borrow_mut().clear();
+        self.show();
+        self.narrow.set_visible(false);
         self.empty.set_icon_name(Some("network-offline-symbolic"));
         self.empty.set_title(&gettext("Registry Unavailable"));
         self.empty.set_description(Some(&describe(error)));
@@ -320,7 +361,9 @@ impl SkillsPage {
         self.status.set_label(note.as_deref().unwrap_or_default());
     }
 
-    fn show(self: &Rc<Self>, skills: &[Skill]) {
+    /// Draw the skills last fetched, narrowed as Browse asks.
+    fn show(self: &Rc<Self>) {
+        let skills = self.fetched.borrow();
         let only = self.browsing() && self.assistants_only.get();
         self.filter.set_revealed(only);
         let updatable: Vec<(String, String)> = skills
@@ -339,31 +382,59 @@ impl SkillsPage {
         );
         self.updates.set_revealed(count > 0);
         *self.updatable.borrow_mut() = updatable;
-        let skills: Vec<&Skill> = skills.iter().filter(|s| !only || s.assistant).collect();
+        let query = self.search.text();
+        let mut skills: Vec<&Skill> = skills
+            .iter()
+            .filter(|s| !only || s.assistant)
+            .filter(|s| !self.browsing() || matches(s, &query))
+            .collect();
+        // Told apart from no match, which would have the user look for a typo.
+        let mut all_installed = false;
+        if self.browsing() && self.ari.settings.boolean(HIDE_INSTALLED) && !skills.is_empty() {
+            skills.retain(|s| !s.installed);
+            all_installed = skills.is_empty();
+        }
         self.list.remove_all();
         self.list.set_visible(!skills.is_empty());
         for skill in &skills {
             self.list.append(&self.row(skill));
         }
         self.empty.set_visible(skills.is_empty());
-        let (title, description, action) = if self.browsing() {
+        let (icon, title, description, action) = if !self.browsing() {
             (
-                gettext("No Skills Yet"),
-                gettext("The registry has none to offer."),
-                gettext("Try Again"),
+                "view-grid-symbolic",
+                gettext("No Skills Installed"),
+                gettext("Skills teach Ari new things, such as timers, the weather and music."),
+                Some(gettext("Browse Skills")),
+            )
+        } else if all_installed {
+            (
+                "object-select-symbolic",
+                gettext("Nothing Left to Install"),
+                gettext("Every skill that matches is already installed."),
+                None,
+            )
+        } else if !query.is_empty() {
+            (
+                "edit-find-symbolic",
+                gettext("No Skills Found"),
+                gettext("No skills match your search."),
+                None,
             )
         } else {
             (
-                gettext("No Skills Installed"),
-                gettext("Skills teach Ari new things, such as timers, the weather and music."),
-                gettext("Browse Skills"),
+                "view-grid-symbolic",
+                gettext("No Skills Yet"),
+                gettext("The registry has none to offer."),
+                Some(gettext("Try Again")),
             )
         };
-        self.empty.set_icon_name(Some("view-grid-symbolic"));
+        self.empty.set_icon_name(Some(icon));
         self.empty.set_title(&title);
         self.empty.set_description(Some(&description));
         if let Some(button) = self.empty.child().and_downcast::<gtk4::Button>() {
-            button.set_label(&action);
+            button.set_visible(action.is_some());
+            button.set_label(&action.unwrap_or_default());
         }
     }
 
@@ -743,15 +814,19 @@ impl SkillsPage {
     }
 
     /// The skill's own dialog. An installed one opens on its settings, then
-    /// what this computer supplies for it, with what it is folded away below;
-    /// one in the registry shows what it is. Then the buttons to install,
-    /// update or remove it.
+    /// what this computer supplies for it, with what it is folded away below,
+    /// then the buttons to update or remove it. One in the registry shows
+    /// what it is, with the button to install it above the longer part.
     fn open(self: &Rc<Self>, skill: &Skill) -> adw::PreferencesDialog {
         let dialog = adw::PreferencesDialog::builder()
             .title(&skill.name)
             .content_width(560)
+            // Its text and pictures arrive or unfold once it's open, so it
+            // can't take its height from what's in it.
+            .content_height(760)
             .build();
         let page = adw::PreferencesPage::new();
+        let actions = adw::PreferencesGroup::new();
 
         if skill.installed {
             let settings = gtk4::ListBox::builder()
@@ -781,29 +856,33 @@ impl SkillsPage {
             let about = adw::ExpanderRow::builder()
                 .title(gettext("About This Skill"))
                 .build();
-            about.add_row(&description_row(skill));
+            about.add_row(&self.description_row(skill));
             for row in fact_rows(skill) {
                 about.add_row(&row);
             }
             let group = adw::PreferencesGroup::new();
             group.add(&about);
             page.add(&group);
+            page.add(&actions);
         } else {
-            let about = adw::PreferencesGroup::builder()
+            let intro = adw::PreferencesGroup::builder()
                 .description(&skill.description)
                 .build();
-            if let Some(body) = skill.body.as_deref().filter(|b| !b.trim().is_empty()) {
-                about.add(&markdown::widget(body, 60));
-            }
-            page.add(&about);
+            intro.add(&screenshots::strip(
+                &self.ari.engine.skills,
+                &skill.id,
+                &skill.name,
+            ));
+            page.add(&intro);
+            page.add(&actions);
             let info = adw::PreferencesGroup::new();
             for row in fact_rows(skill) {
                 info.add(&row);
             }
             page.add(&info);
+            page.add(&self.preview_group(&skill.id, &dialog));
         }
 
-        let actions = adw::PreferencesGroup::new();
         let buttons = gtk4::Box::builder()
             .spacing(12)
             .halign(gtk4::Align::Center)
@@ -859,13 +938,84 @@ impl SkillsPage {
             buttons.append(&remove);
         }
         actions.add(&buttons);
-        page.add(&actions);
 
         dialog.add(&page);
         if !skill.installed {
             dialog.present(self.root.root().as_ref());
         }
         dialog
+    }
+
+    /// The registry's copy of a skill's SKILL.md, for one that isn't
+    /// installed. Hidden when it can't be had.
+    fn preview_group(&self, id: &str, dialog: &adw::PreferencesDialog) -> adw::PreferencesGroup {
+        let group = adw::PreferencesGroup::builder()
+            .title(gettext("About This Skill"))
+            .build();
+        let spinner = adw::Spinner::builder().height_request(32).build();
+        group.add(&spinner);
+        let registry = self.ari.engine.skills.clone();
+        let id = id.to_string();
+        glib::spawn_future_local(glib::clone!(
+            #[weak]
+            group,
+            #[weak]
+            dialog,
+            async move {
+                let preview =
+                    gio::spawn_blocking(move || registry.fetch_manifest_preview(&id)).await;
+                group.remove(&spinner);
+                let body = match preview {
+                    Ok(Ok(manifest)) => manifest.body,
+                    // An older entry that never had one.
+                    Ok(Err(SkillRegistryError::ManifestUnavailable { .. })) => String::new(),
+                    Ok(Err(error)) => {
+                        dialog.add_toast(adw::Toast::new(&describe(&error)));
+                        String::new()
+                    }
+                    Err(_) => {
+                        warn!("fetching a skill's preview panicked");
+                        String::new()
+                    }
+                };
+                group.set_visible(!body.trim().is_empty());
+                group.add(&markdown::widget(&body, 60));
+            }
+        ));
+        group
+    }
+
+    /// What the skill says it is, its screenshots and its SKILL.md, for the
+    /// folded About.
+    fn description_row(&self, skill: &Skill) -> gtk4::ListBoxRow {
+        let column = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .spacing(12)
+            .margin_top(12)
+            .margin_bottom(12)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+        column.append(
+            &gtk4::Label::builder()
+                .label(&skill.description)
+                .wrap(true)
+                .xalign(0.0)
+                .build(),
+        );
+        column.append(&screenshots::strip(
+            &self.ari.engine.skills,
+            &skill.id,
+            &skill.name,
+        ));
+        if let Some(body) = skill.body.as_deref().filter(|b| !b.trim().is_empty()) {
+            column.append(&markdown::widget(body, 60));
+        }
+        gtk4::ListBoxRow::builder()
+            .activatable(false)
+            .selectable(false)
+            .child(&column)
+            .build()
     }
 
     /// What this computer supplies for the skill, where Android has a setting
@@ -1231,39 +1381,21 @@ fn show_account(row: &adw::ActionRow, ari: &Ari) {
     row.set_subtitle(&subtitle);
 }
 
-/// What the skill says it is, and its SKILL.md, for the folded About.
-fn description_row(skill: &Skill) -> gtk4::ListBoxRow {
-    let column = gtk4::Box::builder()
-        .orientation(gtk4::Orientation::Vertical)
-        .spacing(12)
-        .margin_top(12)
-        .margin_bottom(12)
-        .margin_start(12)
-        .margin_end(12)
-        .build();
-    column.append(
-        &gtk4::Label::builder()
-            .label(&skill.description)
-            .wrap(true)
-            .xalign(0.0)
-            .build(),
-    );
-    if let Some(body) = skill.body.as_deref().filter(|b| !b.trim().is_empty()) {
-        column.append(&markdown::widget(body, 60));
-    }
-    gtk4::ListBoxRow::builder()
-        .activatable(false)
-        .selectable(false)
-        .child(&column)
-        .build()
-}
-
-/// The skill's version, author, licence and website, those it has.
+/// The skill's version, author, licence, languages, what it uses and its
+/// website, those it has.
 fn fact_rows(skill: &Skill) -> Vec<adw::ActionRow> {
+    let languages: Vec<String> = skill.languages.iter().map(|l| language_name(l)).collect();
+    let uses: Vec<String> = skill.capabilities.iter().map(|c| capability(c)).collect();
+    let listed = |items: Vec<String>| (!items.is_empty()).then(|| items.join(", "));
     let facts = [
         (gettext("Version"), Some(skill.version.clone())),
         (gettext("Author"), skill.author.clone()),
         (gettext("Licence"), skill.license.clone()),
+        (gettext("Languages"), listed(languages)),
+        (
+            gettext("Uses"),
+            listed(uses).or_else(|| Some(gettext("Nothing on this computer"))),
+        ),
     ];
     let mut rows: Vec<adw::ActionRow> = facts
         .into_iter()
@@ -1510,6 +1642,13 @@ fn browse(
         .browse_registry()?
         .into_iter()
         .map(|entry: BrowseEntry| {
+            // What an installed one's page folds away; the rest fetch theirs
+            // when their page opens.
+            let body = entry
+                .installed
+                .then(|| registry.read_installed_manifest(&entry.id, locale).ok())
+                .flatten()
+                .map(|manifest| manifest.body);
             let (name, description) = match entry.localizations.get(locale) {
                 Some(local) => (
                     local.display_name.clone().unwrap_or(entry.display_name),
@@ -1527,8 +1666,8 @@ fn browse(
                 author: entry.author,
                 homepage: entry.homepage,
                 license: entry.license,
-                body: None,
-                capabilities: Vec::new(),
+                body,
+                capabilities: entry.capabilities,
                 name,
                 description,
                 id: entry.id,
@@ -1536,6 +1675,13 @@ fn browse(
         })
         .collect();
     Ok((skills, None))
+}
+
+/// Whether `skill` answers a search for `query`: by its name or its id, as on
+/// Android.
+fn matches(skill: &Skill, query: &str) -> bool {
+    let query = query.trim().to_lowercase();
+    skill.name.to_lowercase().contains(&query) || skill.id.to_lowercase().contains(&query)
 }
 
 /// Whether a skill listing `languages` speaks `language`. One that lists
@@ -1613,6 +1759,32 @@ mod tests {
 
     fn langs(codes: &[&str]) -> Vec<String> {
         codes.iter().map(|c| c.to_string()).collect()
+    }
+
+    #[test]
+    fn a_search_finds_a_skill_by_its_name_or_its_id() {
+        let weather = Skill {
+            id: "dev.heyari.weather".into(),
+            name: "Meteo".into(),
+            description: "Umbrellas".into(),
+            version: "0.2.4".into(),
+            installed: false,
+            update: None,
+            missing: Vec::new(),
+            languages: Vec::new(),
+            assistant: false,
+            author: None,
+            homepage: None,
+            license: None,
+            body: None,
+            capabilities: Vec::new(),
+        };
+        for found in ["", "met", "METEO", " meteo ", "weather"] {
+            assert!(matches(&weather, found), "{found:?}");
+        }
+        for missed in ["timer", "umbrella"] {
+            assert!(!matches(&weather, missed), "{missed:?}");
+        }
     }
 
     #[test]
