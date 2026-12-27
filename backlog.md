@@ -1,4 +1,4 @@
-# Ari for Linux: plan and backlog
+# Ari for the desktop: plan and backlog
 
 The Linux app: Rust, gtk4-rs and libadwaita, linking ari-engine's crates directly. One process with two windows: the main window (chat, skills, settings) opens from the launcher, and the command bar overlay opens from the shortcut or the wake word. Ari always runs in the background and starts at login by default.
 
@@ -10,7 +10,7 @@ The design is the merged prototype on the canvas: https://claude.ai/artifact/2UL
 
 - Place each task against the engine boundary (`ari-engine/docs/architecture.md`) before writing code. Tasks marked **(engine)** land in ari-engine first, with Android switched over wherever it's affected. After Keith's phone check, both repos get their CHANGELOG entries and are committed and pushed, and CI is checked.
 - Every user-facing change adds its CHANGELOG `[Unreleased]` entry in the same commit.
-- Portals for everything: the Flatpak goes on FriendlyHub, not Flathub, and the sandbox still applies.
+- On Linux, portals for everything: the Flatpak goes on FriendlyHub, not Flathub, and the sandbox still applies.
 - Follow the system's light/dark choice and accent colour. Ari has no palette of its own; the orange gradient is only in the logo.
 - UI strings go through gettext, English source only.
 - A stage is done when Keith's check passes. The next stage starts after that.
@@ -236,7 +236,133 @@ The pages, as in the prototype:
 - [x] The dev build has crashed 25 times with SIGSEGV (plus one SIGBUS) between 15 and 21 December 2026, and nobody has read the coredumps yet. Find out what crashes it (`coredumpctl list ari-gtk`).
 - [x] **(engine?)** Talking over Ari only works with PipeWire's echo canceller, which almost no Linux system runs. Have Ari cancel its own echo from what it plays, as browsers do, so barge-in works everywhere.
 
-## Stage 11: Packaging and release
+## Stage 11: Windows
+
+The Windows app is written in Rust with WinUI 3, Microsoft's own look for Windows 11, through its `windows-reactor` library. It runs on Windows 11 on Intel and AMD computers, and is built and tested on the `ari-windows` virtual machine.
+
+All of it happens on a branch called `windows`, in ari-desktop and in ari-engine, checked out in its own folder (`Ari-windows`, beside `Ari`) so work on `main` carries on undisturbed. `main` is merged into it often.
+
+It does what the Linux app does, with the same pages, names and order, using Windows' own controls. A stage is done when Keith's check passes on that machine, and the Linux app still passes `just check`.
+
+### Stage 11.1: Shared code
+
+Keith's check: the Linux app still does what it did: a typed and a spoken question, installing a skill, a timer that rings, a reminder in his calendar, and exporting settings and importing them again.
+
+- [ ] Add a crate for what every desktop app does the same way (`crates/ari-desktop-core`). GTK and Linux services aren't among its dependencies, so code that needs them won't build there.
+- [ ] Move the parts that hardly touch GTK: downloads, the conversation log, the lists of speech models, voices and assistant models, links, alarms, and calendars (`downloads.rs`, `conversation.rs`, `store.rs`, `speech_models.rs`, `voices.rs`, `llm_models.rs`, `links.rs`, `alarms.rs`, `caldav.rs`, `calendar.rs`).
+- [ ] Settings and API keys go through the shared crate, which asks each app to store them. Linux keeps GSettings and the keyring, so nobody's settings are lost.
+- [ ] Translations work the same on every system, from the one set of files in `po/`. Linux uses the system's own translation tool today, and Windows doesn't have one (`i18n.rs`).
+- [ ] Move the part that runs the engine and passes on what it says (`engine.rs`, `providers.rs`).
+- [ ] Move what Ari keeps track of while it runs: the conversation, cards, alerts, spoken turns and false wakes (`ari.rs` and `ari/`). It asks the app for what only the app can do, such as showing a notification or opening a link.
+- [ ] Separate the shared rules from the screens they're mixed into: backup, model updates, sharing recordings, bug reports, sign-in, paired devices, tuning and wake word samples. The screens stay in the Linux app.
+
+### Stage 11.2: The engine on Windows
+
+Keith's check: one command on the laptop builds Ari's command-line tool on the Windows machine, and it answers "what time is it".
+
+- [ ] A command that copies the code to the Windows machine, unfinished changes included, builds it there, starts it on the desktop and shows its log.
+- [ ] **(engine)** Build the engine on Windows and pass its tests there.
+- [ ] **(engine)** Build the voice library on Windows, for the wake word, speech recognition and Ari's voices (`native/voice`). Today it refuses anything but Linux, and the engine looks for its files by their Linux names.
+- [ ] Build and test the engine and the shared crate on Windows in CI, on every push.
+
+### Stage 11.3: Main window and typed chat
+
+Keith's check: Ari opens from the Start menu, "what time is it" gets an answer, closing the window leaves Ari in the tray, and the conversation is still there after a restart.
+
+- [ ] A prototype of the main window, the settings and the command bar in Windows' style, for Keith to approve before they're built.
+- [ ] The Windows app itself (`crates/ari-windows`), with `windows-reactor` fixed at one version. It's a preview whose names still change, so each update is a change of its own.
+- [ ] Opening Ari again shows the window that's already there.
+- [ ] A tray icon to open Ari, ask it something, or quit. Without one, `windows-reactor` closes the app along with its last window.
+- [ ] Start at login, on by default, with a setting to turn it off.
+- [ ] Settings kept in a file, and API keys in Windows Credential Manager.
+- [ ] Main window with the sidebar, the conversation and the composer, following Windows' light or dark choice and accent colour.
+- [ ] The conversation shows recent messages and brings in older ones on request. The library's own list for long conversations crashed in testing.
+- [ ] Message bubbles, time dividers, streamed answers, Markdown with tables, slash commands, the right-click menu, and suggestions while the conversation is empty.
+
+### Stage 11.4: Skills, assistants and settings
+
+Keith's check: install Coin flip from the Skills page and "flip a coin" answers; choose ChatGPT, enter a key, and a general question gets an answer.
+
+- [ ] Skills page: browse, search, install, update and remove, with screenshots and each skill's settings.
+- [ ] The settings pages, each added with the stage that needs it. General, Conversation and Assistant come first.
+- [ ] Remembered facts, with delete and Forget All.
+- [ ] Export and import settings, with files that also load on Linux and Android.
+
+### Stage 11.5: Cards, timers, alarms and actions
+
+Keith's check: "set a timer for one minute" shows a counting card, it rings after a minute with a notification, and Stop silences it. "Search for pecorino" opens the browser.
+
+- [ ] Cards in the conversation, with their colours, countdowns and buttons.
+- [ ] Notifications with buttons, and alert sounds that stop by button, Esc or voice.
+- [ ] Timers and alarms page.
+- [ ] Actions: links, web searches, maps, email, the clipboard, and controlling what's playing.
+- [ ] Skills can sign in through the browser and come back to Ari, as on Linux.
+- [ ] Tell the engine what the Windows app can do as each part lands, so skills it can't run are never offered.
+
+### Stage 11.6: Voice from the shortcut
+
+Keith's check: the shortcut opens the command bar, "set a timer for ten minutes for the pasta" is heard, answered aloud, and the timer card shows in the bar.
+
+- [ ] Microphone, open only while Ari is listening. If Windows' privacy settings block it, Ari says so and opens the right page.
+- [ ] Speech model downloads, and the on-device or cloud choice.
+- [ ] Command bar over other apps, closing on Esc or when another app is used. When the wake word opens it, Windows doesn't let it take the keyboard, so typing needs a click first.
+- [ ] A shortcut that opens it from anywhere and can be changed. Choose what it starts as (ask Keith): Win+A opens Windows' own quick settings, and Ctrl+Alt+A types á on a UK keyboard.
+- [ ] Ari's voices, with previews.
+- [ ] Mic button in the main window, and dictation into the text field.
+- [ ] Talking over Ari, with the engine taking Ari's own voice out of the microphone. It needs a real microphone and speakers, which the virtual machine doesn't have.
+
+### Stage 11.7: Wake word
+
+Keith's check: with the wake word on, "Hey Ari, what time is it" opens the command bar and answers.
+
+- [ ] Wake word setting, off by default, with the same phrases and sensitivity as Linux.
+- [ ] Tune to Your Voices, and the offer to fix false wakes.
+- [ ] Recordings, sharing them, and wake word samples.
+
+### Stage 11.8: Paired devices
+
+Keith's check: with the phone and the Windows machine paired, "Hey Ari" near both gets one answer; "continue this on my Pixel 10" opens the conversation on the phone; an alarm set on Windows moves to the phone when Windows shuts down.
+
+- [ ] Pairing screens: a QR code for the phone, and a short code for another computer.
+- [ ] Find other devices on the local network. Windows' firewall asks the user first, so Ari explains why before it does.
+- [ ] Bluetooth, through Windows' own. Testing it on the virtual machine needs a USB Bluetooth adapter.
+- [ ] Tell whether someone is using the computer, and tell the phone before it sleeps or shuts down.
+- [ ] Messages and contacts through the paired phone, as on Linux.
+
+### Stage 11.9: The user's own data
+
+Keith's check: "remind me to call the dentist tomorrow at 10" lands in his calendar, and "what's the weather" uses where he is.
+
+- [ ] Calendar & Tasks page, with the same calendar account as Linux.
+- [ ] Location, through Windows' own.
+- [ ] Music in the apps that are installed, including Apple Music's own app, which Linux doesn't have.
+
+### Stage 11.10: On-device assistant and first run
+
+Keith's check: from a fresh install he reaches a spoken answer without opening Settings, and with no cloud assistant set a general question is answered on the computer.
+
+- [ ] On-device assistant, with Small, Medium and Large. Google's download for Linux already includes the Windows version.
+- [ ] First-run pages, as on Linux.
+
+### Stage 11.11: Updates and reports
+
+Keith's check: a bug report from Windows arrives with its log, and says it came from Windows.
+
+- [ ] Report a Bug, My Reports, reporting an answer or a skill, and the offer to report a crash.
+- [ ] Debug page with this computer's details.
+- [ ] Updates for skills and models, and What's New.
+
+### Stage 11.12: Installer
+
+Keith's check: Ari installs on a Windows machine with nothing else on it, passes the checks above, and uninstalls cleanly.
+
+- [ ] Choose how people get it: the Microsoft Store, Windows' `winget`, a download from heyari.dev, or more than one (ask Keith). It decides how updates arrive and who signs it.
+- [ ] An installer that carries everything Ari needs, and adds the Start menu entry and the sign-in link.
+- [ ] Sign it, so Windows doesn't warn people that Ari comes from an unknown publisher.
+
+## Stage 12: macOS
+
+## Stage 13: Packaging and release
 
 Keith's check: Ari installs from FriendlyHub and passes the checks of stages 1 to 10 inside the sandbox.
 
@@ -249,7 +375,6 @@ Keith's check: Ari installs from FriendlyHub and passes the checks of stages 1 t
 
 ## Not in this plan
 
-- macOS and Windows.
 - Messaging and contacts: no desktop skill needs them yet.
 
 ## After Ari desktop is available on Linux, Windows and macOS
