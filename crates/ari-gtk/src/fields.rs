@@ -379,7 +379,7 @@ fn verdict(
         let failed = gettext("That didn't work. Try again.");
         let (icon, style, text) = match result {
             Ok(result) if result.ok => match result.message {
-                Some(message) => ("emblem-ok-symbolic", "success", message),
+                Some(message) => ("object-select-symbolic", "success", message),
                 None => return row.set_visible(false),
             },
             Ok(result) => (

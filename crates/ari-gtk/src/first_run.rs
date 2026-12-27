@@ -301,7 +301,7 @@ fn done(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::StatusPage {
         how.push_str(&gettext("Or say “Hey Ari, what time is it?”"));
     }
     let page = adw::StatusPage::builder()
-        .icon_name("emblem-ok-symbolic")
+        .icon_name("object-select-symbolic")
         .title(gettext("Ari Is Ready"))
         .description(how)
         .build();

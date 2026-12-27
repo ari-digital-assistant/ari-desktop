@@ -496,16 +496,18 @@ impl ChatPage {
             if let Some(input) = message.input {
                 line.append(&input_icon(input));
             }
-            (line, None)
+            (line.upcast(), None)
         } else {
-            let line = gtk4::Box::builder()
-                .spacing(12)
+            // A grid, since a box gives a card with a table in it the height
+            // it needs at its narrowest, every word on its own line.
+            let line = gtk4::Grid::builder()
+                .column_spacing(12)
                 .halign(gtk4::Align::Start)
                 .build();
             let avatar = avatar();
-            line.append(&avatar);
-            line.append(&content);
-            (line, Some(avatar))
+            line.attach(&avatar, 0, 0, 1, 1);
+            line.attach(&content, 1, 0, 1, 1);
+            (line.upcast::<gtk4::Widget>(), Some(avatar))
         };
         line.set_margin_top(match () {
             _ if first => 0,
@@ -1074,7 +1076,10 @@ impl Drawer {
         for attachment in &message.attachments {
             match attachment {
                 Attachment::Card { id } => {
-                    let slot = gtk4::Box::builder().halign(gtk4::Align::Start).build();
+                    let slot = gtk4::Box::builder()
+                        .orientation(gtk4::Orientation::Vertical)
+                        .halign(gtk4::Align::Start)
+                        .build();
                     self.fill_card(&slot, id);
                     self.card_slots
                         .borrow_mut()
