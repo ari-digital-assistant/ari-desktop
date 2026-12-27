@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-27 07:56+0000\n"
+"POT-Creation-Date: 2026-12-27 09:53+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -228,6 +228,10 @@ msgstr "Apro il link."
 #: crates/ari-gtk/src/ari/presentation.rs:218
 msgid "I couldn't open the map."
 msgstr "Non riesco ad aprire la mappa."
+
+#: crates/ari-gtk/src/ari/presentation.rs:146
+msgid "I can't send that message from this computer."
+msgstr "Non posso inviare quel messaggio da questo computer."
 
 #: crates/ari-gtk/src/ari/presentation.rs:236
 msgid "What would you like me to play?"
@@ -481,7 +485,7 @@ msgid "Ari"
 msgstr "Ari"
 
 #: crates/ari-gtk/src/bar.rs:125 crates/ari-gtk/src/chat.rs:154
-#: crates/ari-gtk/src/chat.rs:693
+#: crates/ari-gtk/src/chat.rs:695
 msgid "Thinking…"
 msgstr "Ci sto pensando…"
 
@@ -979,11 +983,11 @@ msgstr ""
 msgid "From {}"
 msgstr "Da {}"
 
-#: crates/ari-gtk/src/chat.rs:726 crates/ari-gtk/src/chat.rs:849
+#: crates/ari-gtk/src/chat.rs:728 crates/ari-gtk/src/chat.rs:851
 msgid "Hi, I'm Ari"
 msgstr "Ciao, sono Ari"
 
-#: crates/ari-gtk/src/chat.rs:728
+#: crates/ari-gtk/src/chat.rs:730
 msgid ""
 "I'm pretty bare-bones right now. Add a few skills and I'll actually be "
 "useful."
@@ -991,42 +995,42 @@ msgstr ""
 "Al momento sono piuttosto basilare: aggiungimi qualche skill per rendermi "
 "utile!"
 
-#: crates/ari-gtk/src/chat.rs:734
+#: crates/ari-gtk/src/chat.rs:736
 msgid "Ask me anything, or try…"
 msgstr "Chiedimi qualsiasi cosa, o prova…"
 
 #. Translators: phrases to say or click follow it.
-#: crates/ari-gtk/src/chat.rs:737
+#: crates/ari-gtk/src/chat.rs:739
 msgid "Try saying…"
 msgstr "Prova a dire…"
 
-#: crates/ari-gtk/src/chat.rs:746 crates/ari-gtk/src/preferences.rs:1414
+#: crates/ari-gtk/src/chat.rs:748 crates/ari-gtk/src/preferences.rs:1414
 #: crates/ari-gtk/src/skills.rs:408
 msgid "Browse Skills"
 msgstr "Sfoglia le skill"
 
-#: crates/ari-gtk/src/chat.rs:754
+#: crates/ari-gtk/src/chat.rs:756
 msgid "…or just type below. I can chat and answer questions right away."
 msgstr ""
 "…oppure scrivi qui sotto. Posso chiacchierare e rispondere subito alle tue "
 "domande."
 
-#: crates/ari-gtk/src/chat.rs:756
+#: crates/ari-gtk/src/chat.rs:758
 msgid "…or just type below."
 msgstr "…oppure scrivi qui sotto."
 
-#: crates/ari-gtk/src/chat.rs:769
+#: crates/ari-gtk/src/chat.rs:771
 msgid "Remember my name"
 msgstr "Ricorda il mio nome"
 
 #. Translators: {} is the assistant's name, such as ChatGPT.
-#: crates/ari-gtk/src/chat.rs:795
+#: crates/ari-gtk/src/chat.rs:797
 #, rust-format
 msgid "{} Needs an API Key"
 msgstr "{} richiede una chiave API"
 
 #. Translators: {} is the assistant's name, such as ChatGPT.
-#: crates/ari-gtk/src/chat.rs:798
+#: crates/ari-gtk/src/chat.rs:800
 #, rust-format
 msgid ""
 "{} is your assistant but has no API key yet, so it can't answer you. Add the "
@@ -1036,51 +1040,51 @@ msgstr ""
 "risponderti. Aggiungi la chiave nella pagina delle sue impostazioni."
 
 #. Translators: {} is the user's name.
-#: crates/ari-gtk/src/chat.rs:853
+#: crates/ari-gtk/src/chat.rs:855
 #, rust-format
 msgid "Good morning, {}"
 msgstr "Buongiorno, {}"
 
 #. Translators: {} is the user's name.
-#: crates/ari-gtk/src/chat.rs:855
+#: crates/ari-gtk/src/chat.rs:857
 #, rust-format
 msgid "Good afternoon, {}"
 msgstr "Buon pomeriggio, {}"
 
 #. Translators: {} is the user's name.
-#: crates/ari-gtk/src/chat.rs:857
+#: crates/ari-gtk/src/chat.rs:859
 #, rust-format
 msgid "Good evening, {}"
 msgstr "Buonasera, {}"
 
-#: crates/ari-gtk/src/chat.rs:905
+#: crates/ari-gtk/src/chat.rs:907
 msgid "Add Key"
 msgstr "Aggiungi la chiave"
 
 #. Translators: a divider in the conversation, over what was just sent.
-#: crates/ari-gtk/src/chat.rs:944
+#: crates/ari-gtk/src/chat.rs:946
 msgid "Now"
 msgstr "Ora"
 
-#: crates/ari-gtk/src/chat.rs:946
+#: crates/ari-gtk/src/chat.rs:948
 #, rust-format
 msgid "{} minute ago"
 msgid_plural "{} minutes ago"
 msgstr[0] "{} minuto fa"
 msgstr[1] "{} minuti fa"
 
-#: crates/ari-gtk/src/chat.rs:949
+#: crates/ari-gtk/src/chat.rs:951
 #, rust-format
 msgid "{} hour ago"
 msgid_plural "{} hours ago"
 msgstr[0] "{} ora fa"
 msgstr[1] "{} ore fa"
 
-#: crates/ari-gtk/src/chat.rs:951
+#: crates/ari-gtk/src/chat.rs:953
 msgid "Yesterday"
 msgstr "Ieri"
 
-#: crates/ari-gtk/src/chat.rs:952
+#: crates/ari-gtk/src/chat.rs:954
 #, rust-format
 msgid "{} day ago"
 msgid_plural "{} days ago"
@@ -1091,15 +1095,15 @@ msgstr[1] "{} giorni fa"
 #. abbreviated month and the day, "Dec 12". Reorder for your
 #. language ("%-d %b" gives "12 dic"); see GLib's
 #. g_date_time_format for the codes.
-#: crates/ari-gtk/src/chat.rs:958
+#: crates/ari-gtk/src/chat.rs:960
 msgid "%b %-d"
 msgstr "%-d %b"
 
-#: crates/ari-gtk/src/chat.rs:965
+#: crates/ari-gtk/src/chat.rs:967
 msgid "Choose a Cloud Assistant"
 msgstr "Scegli un assistente cloud"
 
-#: crates/ari-gtk/src/chat.rs:969
+#: crates/ari-gtk/src/chat.rs:971
 msgid ""
 "You picked a cloud assistant during setup but haven't installed one yet. "
 "Install ChatGPT, Claude or Gemini to start using it. Until then, Ari answers "
@@ -1109,69 +1113,69 @@ msgstr ""
 "ancora installato uno. Installa ChatGPT, Claude o Gemini per iniziare a "
 "usarlo. Fino ad allora, Ari risponde solo a ciò che fa una skill."
 
-#: crates/ari-gtk/src/chat.rs:976 crates/ari-gtk/src/first_run.rs:310
+#: crates/ari-gtk/src/chat.rs:978 crates/ari-gtk/src/first_run.rs:310
 msgid "Browse Assistants"
 msgstr "Sfoglia gli assistenti"
 
-#: crates/ari-gtk/src/chat.rs:987
+#: crates/ari-gtk/src/chat.rs:989
 msgid "Downloading in the Background"
 msgstr "Scaricamento in background"
 
-#: crates/ari-gtk/src/chat.rs:999
+#: crates/ari-gtk/src/chat.rs:1001
 msgid "Typed message"
 msgstr "Messaggio digitato"
 
-#: crates/ari-gtk/src/chat.rs:1000
+#: crates/ari-gtk/src/chat.rs:1002
 msgid "Voice message"
 msgstr "Messaggio vocale"
 
-#: crates/ari-gtk/src/chat.rs:1088
+#: crates/ari-gtk/src/chat.rs:1093
 #, rust-format
 msgid "Get {}"
 msgstr "Scarica {}"
 
-#: crates/ari-gtk/src/chat.rs:1181
+#: crates/ari-gtk/src/chat.rs:1186
 msgid "Ask Ari something"
 msgstr "Chiedi qualcosa ad Ari"
 
-#: crates/ari-gtk/src/chat.rs:1183
+#: crates/ari-gtk/src/chat.rs:1188
 msgid "Message Ari"
 msgstr "Messaggio per Ari"
 
-#: crates/ari-gtk/src/chat.rs:1208 crates/ari-gtk/src/preferences.rs:210
+#: crates/ari-gtk/src/chat.rs:1213 crates/ari-gtk/src/preferences.rs:210
 #: crates/ari-gtk/src/sharing.rs:341
 msgid "Copy"
 msgstr "Copia"
 
-#: crates/ari-gtk/src/chat.rs:1211
+#: crates/ari-gtk/src/chat.rs:1216
 msgid "Copy as Markdown"
 msgstr "Copia come Markdown"
 
-#: crates/ari-gtk/src/chat.rs:1216
+#: crates/ari-gtk/src/chat.rs:1221
 msgid "Read Aloud"
 msgstr "Leggi ad alta voce"
 
-#: crates/ari-gtk/src/chat.rs:1217
+#: crates/ari-gtk/src/chat.rs:1222
 msgid "Report…"
 msgstr "Segnala…"
 
-#: crates/ari-gtk/src/chat.rs:1352
+#: crates/ari-gtk/src/chat.rs:1357
 msgid "Stop Dictating"
 msgstr "Smetti di dettare"
 
-#: crates/ari-gtk/src/chat.rs:1355
+#: crates/ari-gtk/src/chat.rs:1360
 msgid "Dictate"
 msgstr "Detta"
 
-#: crates/ari-gtk/src/chat.rs:1363 crates/ari-gtk/src/content_report.rs:131
+#: crates/ari-gtk/src/chat.rs:1368 crates/ari-gtk/src/content_report.rs:131
 msgid "Send"
 msgstr "Invia"
 
-#: crates/ari-gtk/src/chat.rs:1365
+#: crates/ari-gtk/src/chat.rs:1370
 msgid "Stop Listening"
 msgstr "Smetti di ascoltare"
 
-#: crates/ari-gtk/src/chat.rs:1367
+#: crates/ari-gtk/src/chat.rs:1372
 msgid "Talk to Ari"
 msgstr "Parla con Ari"
 
@@ -1286,11 +1290,11 @@ msgstr "Riconoscimento vocale"
 msgid "Wake Word"
 msgstr "Parola di attivazione"
 
-#: crates/ari-gtk/src/engine.rs:810
+#: crates/ari-gtk/src/engine.rs:815
 msgid "One moment…"
 msgstr "Un momento…"
 
-#: crates/ari-gtk/src/engine.rs:811
+#: crates/ari-gtk/src/engine.rs:816
 msgid "Sorry, what was that?"
 msgstr "Scusa, cosa hai detto?"
 

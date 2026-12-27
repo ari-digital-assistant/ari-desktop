@@ -143,7 +143,7 @@ impl Ari {
             }
         }
         if envelope.message.is_some() || envelope.reply.is_some() {
-            warn!(skill_id, "Ari for Linux can't send messages");
+            said = Some(gettext("I can't send that message from this computer."));
         }
         if let Some(text) = &envelope.clipboard_text
             && let Some(display) = gdk::Display::default()

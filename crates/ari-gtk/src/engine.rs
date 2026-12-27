@@ -66,6 +66,11 @@ fn host_capabilities() -> HostCapabilities {
         .with(Capability::Authorize)
         .with(Capability::Location)
         .with(Capability::MediaServices)
+        .with(Capability::SendMessage)
+        // Granted with no address book and no chats behind them: a skill is
+        // told so, and Messages takes the name as it was said.
+        .with(Capability::Contacts)
+        .with(Capability::Reply)
 }
 
 /// Where the main loop sends the answer to a call the session waits on.
@@ -1035,11 +1040,7 @@ mod tests {
             .iter()
             .find(|e| e.id == "dev.heyari.message")
             .unwrap();
-        assert!(
-            message
-                .missing_capabilities
-                .contains(&"send_message".to_string())
-        );
+        assert_eq!(message.missing_capabilities, Vec::<String>::new());
 
         engine
             .skills
