@@ -14,6 +14,7 @@ use ari_core::llm_models::LlmModel;
 use ari_devices::Network;
 use ari_engine::ConversationLength;
 use ari_runtime::assistants::AssistantRegistry;
+use ari_runtime::contacts::PairedContacts;
 use ari_runtime::handoff;
 use ari_runtime::settings::SettingsStore;
 use ari_runtime::skills::{SkillRegistry, SkillRegistryError};
@@ -67,9 +68,9 @@ fn host_capabilities() -> HostCapabilities {
         .with(Capability::Location)
         .with(Capability::MediaServices)
         .with(Capability::SendMessage)
-        // Granted with no address book and no chats behind them: a skill is
-        // told so, and Messages takes the name as it was said.
         .with(Capability::Contacts)
+        // Granted with no chats behind it: a skill is told there are none,
+        // and Messages needs it to install.
         .with(Capability::Reply)
 }
 
@@ -209,6 +210,8 @@ pub struct Engine {
     pub sign_in: Arc<SignIn>,
     /// The music services this computer plays, for skills.
     pub music: Arc<MusicApps>,
+    /// The paired phones' contacts, for skills.
+    contacts: Arc<PairedContacts>,
     locale: Arc<Locale>,
     skill_dir: PathBuf,
     options: LoadOptions,
@@ -235,6 +238,7 @@ impl Engine {
         let location = Arc::new(Location::new(setup.tokio.clone()));
         let music = Arc::new(MusicApps::new(setup.tokio.clone(), setup.music_services));
         let sign_in = SignIn::new();
+        let contacts = Arc::new(PairedContacts::default());
         let runtime = Arc::new(Runtime::new(Providers {
             log_sink: Arc::new(SkillLog),
             local_clock: Arc::new(Clock),
@@ -246,6 +250,7 @@ impl Engine {
             location: location.clone(),
             authorize: sign_in.clone(),
             media_services: music.clone(),
+            contacts: contacts.clone(),
             ..Providers::default()
         }));
         // On a thread of its own: the lists are read again while a skill
@@ -350,6 +355,7 @@ impl Engine {
             location,
             sign_in,
             music,
+            contacts,
             locale,
             skill_dir,
             options,
@@ -491,11 +497,13 @@ impl Engine {
     }
 
     /// The paired devices, once they're running: wakes go to the vote with
-    /// those in touch, and the conversation can be handed to them.
+    /// those in touch, the conversation can be handed to them, and skills
+    /// find the contacts on the phones.
     pub fn attach_devices(&self, network: &Arc<Network>) {
         self.pipeline
             .attach_vote(Some(Arc::new(PairedVote::new(network))));
         handoff::attach(network, &self.runtime);
+        self.contacts.attach(network);
     }
 
     /// Whether someone is using this computer: unlocked, with input in the

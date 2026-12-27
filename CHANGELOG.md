@@ -273,3 +273,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses on this computer, and its full description before you install it.
 - The Messages skill installs, and sends on Matrix to chats that aren't encrypted. For any
   other service Ari says it can't send that message from this computer.
+- Skills find people in your paired phone's contacts, so "text Gail" knows which Gail and
+  her number. Ari asks the phone for the name you said, never for the whole list, and only
+  if Ari on the phone may see your contacts.
