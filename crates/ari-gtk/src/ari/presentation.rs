@@ -121,6 +121,9 @@ impl Ari {
             self.open(url.clone(), gettext("I couldn't open that link."));
             said = Some(gettext("Opening that link."));
         }
+        if envelope.unsendable.is_some() {
+            said = Some(no_phone());
+        }
         if let Some(media) = &envelope.media {
             said = Some(self.media(media).await);
         }
@@ -259,11 +262,7 @@ impl Ari {
                 return gettext("I can't reach {}, so your message hasn't gone.")
                     .replace("{}", &phone);
             }
-            Some(Delivery::NoPhone) => {
-                return gettext(
-                    "Your phone has to send that one. Pair it with this computer in Settings, under Devices.",
-                );
-            }
+            Some(Delivery::NoPhone) => return no_phone(),
         };
         match outcome {
             DraftOutcome::Sent => match &message.recipient_label {
@@ -1071,6 +1070,13 @@ fn missed(title: &str) {
         "Missed while your computer was off or asleep.",
     )));
     app.send_notification(None, &notification);
+}
+
+/// Why a message that takes a phone can't go when none is paired.
+fn no_phone() -> String {
+    gettext(
+        "Your phone has to send that one. Pair it with this computer in Settings, under Devices.",
+    )
 }
 
 /// Whether an app on the computer opens `geo:` links. The portal knows, even
