@@ -128,7 +128,7 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 [[package]]
 name = "ari-core"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "serde",
  "serde_json",
@@ -137,7 +137,7 @@ dependencies = [
 [[package]]
 name = "ari-devices"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
@@ -156,7 +156,7 @@ dependencies = [
 [[package]]
 name = "ari-engine"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "ari-core",
  "ari-llm",
@@ -209,7 +209,7 @@ dependencies = [
 [[package]]
 name = "ari-llm"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "ari-core",
  "ari-native",
@@ -219,7 +219,7 @@ dependencies = [
 [[package]]
 name = "ari-native"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "libloading",
 ]
@@ -227,7 +227,7 @@ dependencies = [
 [[package]]
 name = "ari-runtime"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "ari-core",
  "ari-devices",
@@ -244,7 +244,7 @@ dependencies = [
 [[package]]
 name = "ari-skill-loader"
 version = "0.2.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "ari-core",
  "ed25519-dalek",
@@ -267,7 +267,7 @@ dependencies = [
 [[package]]
 name = "ari-skills"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "ari-core",
  "chrono",
@@ -278,7 +278,7 @@ dependencies = [
 [[package]]
 name = "ari-voice"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=fd52a9823862a188e806d123dd98d315edd3ca39#fd52a9823862a188e806d123dd98d315edd3ca39"
 dependencies = [
  "ari-native",
  "chrono",

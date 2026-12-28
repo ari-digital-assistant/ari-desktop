@@ -335,7 +335,7 @@ pub fn connected_apps(loft: &Arc<Loft>, host: &SettingsHost) -> adw::Preferences
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Connected Apps"))
         .description(gettext(
-            "Loft keeps you signed in to WhatsApp, Telegram, Slack and Messenger, and sends your messages there for Ari. Without it, your phone does.",
+            "Loft keeps you signed in to WhatsApp, Telegram, Slack and Messenger, and sends your messages there for Ari. Without it, your phone does. Matrix can go through it too: choose that in the Messages skill's settings.",
         ))
         .build();
     group.add(&row);

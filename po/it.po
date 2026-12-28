@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-28 11:48+0000\n"
+"POT-Creation-Date: 2026-12-28 12:32+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -431,14 +431,18 @@ msgstr ""
 msgid ""
 "Loft or your phone has to send that one. Connect Loft or pair your phone in "
 "Settings, under Devices."
-msgstr "Quel messaggio deve inviarlo Loft o il telefono. Collega Loft o associa il telefono in Impostazioni, sotto Dispositivi."
+msgstr ""
+"Quel messaggio deve inviarlo Loft o il telefono. Collega Loft o associa il "
+"telefono in Impostazioni, sotto Dispositivi."
 
 #: crates/ari-gtk/src/ari/presentation.rs:1102
 #, rust-format
 msgid ""
 "Loft or your phone has to send that one. Add {} to Loft, or pair your phone "
 "in Settings, under Devices."
-msgstr "Quel messaggio deve inviarlo Loft o il telefono. Aggiungi {} a Loft, o associa il telefono in Impostazioni, sotto Dispositivi."
+msgstr ""
+"Quel messaggio deve inviarlo Loft o il telefono. Aggiungi {} a Loft, o "
+"associa il telefono in Impostazioni, sotto Dispositivi."
 
 #: crates/ari-gtk/src/ari/voice.rs:233
 msgid "I can't open the microphone."
@@ -1553,58 +1557,79 @@ msgstr "Velocità: {speed} su {max}"
 msgid "Accuracy: {accuracy} of {max}"
 msgstr "Precisione: {accuracy} su {max}"
 
-#: crates/ari-gtk/src/loft.rs:106
+#: crates/ari-gtk/src/loft.rs:109
 msgid ""
 "I couldn't reach Loft, so your message hasn't gone. Open it, then ask me "
 "again."
-msgstr "Non sono riuscito a contattare Loft, quindi il messaggio non è partito. Aprilo, poi chiedimelo di nuovo."
-
-#: crates/ari-gtk/src/loft.rs:109
-msgid ""
-"Loft doesn't know Ari any more, so your message hasn't gone. Connect it "
-"again in Settings, under Devices."
-msgstr "Loft non riconosce più Ari, quindi il messaggio non è partito. Collegalo di nuovo in Impostazioni, sotto Dispositivi."
+msgstr ""
+"Non sono riuscito a contattare Loft, quindi il messaggio non è partito. "
+"Aprilo, poi chiedimelo di nuovo."
 
 #: crates/ari-gtk/src/loft.rs:112
 msgid ""
-"Loft isn't letting other apps send messages, so yours hasn't gone. Turn that "
-"on in Loft's settings, under Connected Apps."
-msgstr "Loft non permette ad altre app di inviare messaggi, quindi il tuo non è partito. Attiva l'opzione nelle impostazioni di Loft, sotto Connected Apps."
+"Loft doesn't know Ari any more, so your message hasn't gone. Connect it "
+"again in Settings, under Devices."
+msgstr ""
+"Loft non riconosce più Ari, quindi il messaggio non è partito. Collegalo di "
+"nuovo in Impostazioni, sotto Dispositivi."
 
 #: crates/ari-gtk/src/loft.rs:115
+msgid ""
+"Loft isn't letting other apps send messages, so yours hasn't gone. Turn that "
+"on in Loft's settings, under Connected Apps."
+msgstr ""
+"Loft non permette ad altre app di inviare messaggi, quindi il tuo non è "
+"partito. Attiva l'opzione nelle impostazioni di Loft, sotto Connected Apps."
+
+#: crates/ari-gtk/src/loft.rs:118
 #, rust-format
 msgid ""
 "{} is waiting for you to sign in to it in Loft, so your message hasn't gone."
 msgstr "{} aspetta che tu acceda in Loft, quindi il messaggio non è partito."
 
-#: crates/ari-gtk/src/loft.rs:118
+#: crates/ari-gtk/src/loft.rs:121
 #, rust-format
 msgid ""
 "You're using {}, so your message hasn't gone. Ask me again when you've "
 "finished there."
-msgstr "Stai usando {}, quindi il messaggio non è partito. Chiedimelo di nuovo quando hai finito."
+msgstr ""
+"Stai usando {}, quindi il messaggio non è partito. Chiedimelo di nuovo "
+"quando hai finito."
 
-#: crates/ari-gtk/src/loft.rs:121
+#: crates/ari-gtk/src/loft.rs:124
 msgid ""
 "There's something unsent in that chat already, so your message hasn't gone. "
 "Send it or clear it in Loft first."
-msgstr "In quella chat c'è già qualcosa di non inviato, quindi il messaggio non è partito. Prima invialo o cancellalo in Loft."
-
-#: crates/ari-gtk/src/loft.rs:124
-msgid "Loft can't send that message as it's written, so it hasn't gone."
-msgstr "Loft non può inviare il messaggio così com'è scritto, quindi non è partito."
+msgstr ""
+"In quella chat c'è già qualcosa di non inviato, quindi il messaggio non è "
+"partito. Prima invialo o cancellalo in Loft."
 
 #: crates/ari-gtk/src/loft.rs:127
-msgid "Loft couldn't find that chat again, so your message hasn't gone."
-msgstr "Loft non ha più trovato quella chat, quindi il messaggio non è partito."
+msgid "Loft can't send that message as it's written, so it hasn't gone."
+msgstr ""
+"Loft non può inviare il messaggio così com'è scritto, quindi non è partito."
 
 #: crates/ari-gtk/src/loft.rs:130
+msgid "Loft couldn't find that chat again, so your message hasn't gone."
+msgstr ""
+"Loft non ha più trovato quella chat, quindi il messaggio non è partito."
+
+#: crates/ari-gtk/src/loft.rs:133
 msgid ""
 "I couldn't confirm your message went. Check the chat before asking again, "
 "because it may still go out."
-msgstr "Non sono riuscito a verificare che il messaggio sia partito. Controlla la chat prima di chiedermelo di nuovo, perché potrebbe ancora partire."
+msgstr ""
+"Non sono riuscito a verificare che il messaggio sia partito. Controlla la "
+"chat prima di chiedermelo di nuovo, perché potrebbe ancora partire."
 
-#: crates/ari-gtk/src/loft.rs:133
+#: crates/ari-gtk/src/loft.rs:136
+#, rust-format
+msgid ""
+"{} couldn't send your message, so it hasn't gone. If an earlier one in that "
+"chat is stuck, send it again or delete it there first."
+msgstr "{} non è riuscito a inviare il messaggio, quindi non è partito. Se in quella chat ce n'è uno precedente rimasto bloccato, prima invialo di nuovo o eliminalo lì."
+
+#: crates/ari-gtk/src/loft.rs:139
 #, rust-format
 msgid "{} couldn't send your message, so it hasn't gone."
 msgstr "{} non è riuscito a inviare il messaggio, quindi non è partito."
@@ -1823,8 +1848,9 @@ msgstr "App collegate"
 #: crates/ari-gtk/src/pairing.rs:338
 msgid ""
 "Loft keeps you signed in to WhatsApp, Telegram, Slack and Messenger, and "
-"sends your messages there for Ari. Without it, your phone does."
-msgstr "Loft mantiene il tuo accesso a WhatsApp, Telegram, Slack e Messenger, e lì invia i tuoi messaggi per conto di Ari. Senza Loft, lo fa il telefono."
+"sends your messages there for Ari. Without it, your phone does. Matrix can "
+"go through it too: choose that in the Messages skill's settings."
+msgstr "Loft mantiene il tuo accesso a WhatsApp, Telegram, Slack e Messenger, e lì invia i tuoi messaggi per conto di Ari. Senza Loft, lo fa il telefono. Anche Matrix può passare da lì: sceglilo nelle impostazioni della skill Messaggi."
 
 #: crates/ari-gtk/src/pairing.rs:349
 msgid "Connected, with nothing to send by yet."
@@ -1840,7 +1866,10 @@ msgid ""
 "In Loft's settings, open Connected Apps, turn on “Let other apps send "
 "messages”, and choose “Pair an app”. Type the code it shows here. It works "
 "once, for two minutes."
-msgstr "Nelle impostazioni di Loft apri Connected Apps, attiva “Let other apps send messages” e scegli “Pair an app”. Scrivi qui il codice che mostra. Funziona una volta sola, per due minuti."
+msgstr ""
+"Nelle impostazioni di Loft apri Connected Apps, attiva “Let other apps send "
+"messages” e scegli “Pair an app”. Scrivi qui il codice che mostra. Funziona "
+"una volta sola, per due minuti."
 
 #: crates/ari-gtk/src/pairing.rs:371
 msgid "Code From Loft"
@@ -1875,13 +1904,17 @@ msgstr "Loft è collegato."
 #: crates/ari-gtk/src/pairing.rs:468
 msgid ""
 "That code didn't work. Choose “Pair an app” in Loft again for a new one."
-msgstr "Il codice non ha funzionato. Scegli di nuovo “Pair an app” in Loft per averne un altro."
+msgstr ""
+"Il codice non ha funzionato. Scegli di nuovo “Pair an app” in Loft per "
+"averne un altro."
 
 #: crates/ari-gtk/src/pairing.rs:471
 msgid ""
 "Turn on “Let other apps send messages” in Loft's settings first, under "
 "Connected Apps."
-msgstr "Prima attiva “Let other apps send messages” nelle impostazioni di Loft, sotto Connected Apps."
+msgstr ""
+"Prima attiva “Let other apps send messages” nelle impostazioni di Loft, "
+"sotto Connected Apps."
 
 #: crates/ari-gtk/src/pairing.rs:474
 msgid "I couldn't find Loft. Open it, version 1.2 or later, and try again."
@@ -4230,6 +4263,13 @@ msgid ""
 msgstr ""
 "Le segnalazioni inviate da questo computer, con i token che possono "
 "ritirarle, nel formato in cui le salva il motore di Ari."
+
+#~ msgid ""
+#~ "Loft keeps you signed in to WhatsApp, Telegram, Slack and Messenger, and "
+#~ "sends your messages there for Ari. Without it, your phone does."
+#~ msgstr ""
+#~ "Loft mantiene il tuo accesso a WhatsApp, Telegram, Slack e Messenger, e "
+#~ "lì invia i tuoi messaggi per conto di Ari. Senza Loft, lo fa il telefono."
 
 #~ msgid ""
 #~ "Whether starting to talk during a conversation cuts Ari off. It only "

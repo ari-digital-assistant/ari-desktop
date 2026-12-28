@@ -132,6 +132,9 @@ impl Refusal {
             Self::Unconfirmed => gettext(
                 "I couldn't confirm your message went. Check the chat before asking again, because it may still go out.",
             ),
+            Self::Failed if service == "matrix" => gettext(
+                "{} couldn't send your message, so it hasn't gone. If an earlier one in that chat is stuck, send it again or delete it there first.",
+            ),
             Self::BadCode | Self::Failed => {
                 gettext("{} couldn't send your message, so it hasn't gone.")
             }
@@ -151,25 +154,36 @@ pub struct Account {
 
 impl Account {
     fn sends_by(&self, service: &str) -> bool {
-        self.kind == service
+        kind(service) == Some(self.kind.as_str())
             && ["find", "send"]
                 .iter()
                 .all(|able| self.can.iter().any(|c| c == able))
     }
 }
 
-/// Whether Loft can send by `service`, in its skill's name for it.
+/// The services Loft can send by, in their skill's names for them.
+const SERVICES: [&str; 5] = ["whatsapp", "telegram", "slack", "messenger", "matrix"];
+
 pub fn covers(service: &str) -> bool {
-    matches!(service, "whatsapp" | "telegram" | "slack" | "messenger")
+    SERVICES.contains(&service)
 }
 
-/// What the user calls `service`.
+/// Loft's kind of account for `service`.
+fn kind(service: &str) -> Option<&str> {
+    match service {
+        "matrix" => Some("element"),
+        _ => covers(service).then_some(service),
+    }
+}
+
+/// What the user calls the app Loft has for `service`.
 pub fn app_name(service: &str) -> &str {
     match service {
         "whatsapp" => "WhatsApp",
         "telegram" => "Telegram",
         "slack" => "Slack",
         "messenger" => "Messenger",
+        "matrix" => "Element",
         other => other,
     }
 }
@@ -243,7 +257,7 @@ impl Loft {
         let loft = self.clone();
         self.off_main(async move {
             let mut accounts = loft.accounts().await?;
-            accounts.retain(|account| covers(&account.kind) && account.sends_by(&account.kind));
+            accounts.retain(|account| SERVICES.iter().any(|service| account.sends_by(service)));
             Ok(accounts)
         })
         .await
@@ -701,6 +715,25 @@ mod tests {
 
         loft.set_token(None);
         assert!(!loft.sends_by("whatsapp"), "never connected");
+    }
+
+    #[test]
+    fn matrix_goes_by_element_and_nothing_goes_by_talk() {
+        const TWO: Accounts = &[("element", "element", "Element"), ("talk", "talk", "Talk")];
+        let (runtime, loft, _, _served) = loft(TWO, None, Some("token"));
+        assert!(loft.sends_by("matrix"));
+        assert!(!loft.sends_by("talk"));
+        let found = loft.find("matrix", "gail").unwrap();
+        assert_eq!(found.chats[0].id, r#"["element","1@c.us"]"#);
+        let listed = runtime.block_on(loft.accounts_if_open()).unwrap();
+        assert_eq!(
+            listed.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(),
+            ["Element"]
+        );
+        assert_eq!(
+            Refusal::Failed.words("matrix"),
+            "Element couldn't send your message, so it hasn't gone. If an earlier one in that chat is stuck, send it again or delete it there first."
+        );
     }
 
     #[test]
