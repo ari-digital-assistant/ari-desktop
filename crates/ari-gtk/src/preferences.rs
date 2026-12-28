@@ -56,16 +56,20 @@ pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::Pref
             built.add(&backup::group(settings, ari, host));
             built
         }
-        SettingsPage::Devices => match ari.devices.get() {
-            Some(devices) => pairing::page(devices, host),
-            None => page_of(
-                &adw::PreferencesGroup::builder()
-                    .description(gettext(
-                        "Pairing hasn't started on this computer. If Ari has only just opened, try again in a moment.",
-                    ))
-                    .build(),
-            ),
-        },
+        SettingsPage::Devices => {
+            let built = match ari.devices.get() {
+                Some(devices) => pairing::page(devices, host),
+                None => page_of(
+                    &adw::PreferencesGroup::builder()
+                        .description(gettext(
+                            "Pairing hasn't started on this computer. If Ari has only just opened, try again in a moment.",
+                        ))
+                        .build(),
+                ),
+            };
+            built.add(&pairing::connected_apps(&ari.engine.loft, host));
+            built
+        }
         SettingsPage::Calendar => calendar_page::page(ari, host),
         SettingsPage::WakeWord => wake_page(settings, ari, host),
         SettingsPage::Voice => page_of(&voice_group(settings, ari)),

@@ -38,6 +38,7 @@ mod i18n;
 mod links;
 mod llm_models;
 mod location;
+mod loft;
 mod markdown;
 mod mic;
 mod model_facts;

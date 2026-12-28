@@ -128,7 +128,7 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 [[package]]
 name = "ari-core"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "serde",
  "serde_json",
@@ -137,7 +137,7 @@ dependencies = [
 [[package]]
 name = "ari-devices"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
@@ -156,7 +156,7 @@ dependencies = [
 [[package]]
 name = "ari-engine"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "ari-core",
  "ari-llm",
@@ -209,7 +209,7 @@ dependencies = [
 [[package]]
 name = "ari-llm"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "ari-core",
  "ari-native",
@@ -219,7 +219,7 @@ dependencies = [
 [[package]]
 name = "ari-native"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "libloading",
 ]
@@ -227,7 +227,7 @@ dependencies = [
 [[package]]
 name = "ari-runtime"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "ari-core",
  "ari-devices",
@@ -244,7 +244,7 @@ dependencies = [
 [[package]]
 name = "ari-skill-loader"
 version = "0.2.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "ari-core",
  "ed25519-dalek",
@@ -267,7 +267,7 @@ dependencies = [
 [[package]]
 name = "ari-skills"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "ari-core",
  "chrono",
@@ -278,7 +278,7 @@ dependencies = [
 [[package]]
 name = "ari-voice"
 version = "0.1.0"
-source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=1d76d385ed6a7faad61c67f42571da2e7087e1a4#1d76d385ed6a7faad61c67f42571da2e7087e1a4"
+source = "git+https://github.com/ari-digital-assistant/ari-engine?rev=38ba6f4d3a917067a736c54ea40fe151a9c5f28c#38ba6f4d3a917067a736c54ea40fe151a9c5f28c"
 dependencies = [
  "ari-native",
  "chrono",
@@ -4247,6 +4247,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "serde_core",
  "wasm-bindgen",

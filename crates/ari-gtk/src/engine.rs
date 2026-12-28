@@ -41,6 +41,7 @@ use tracing::{debug, info, warn};
 use crate::calendar::Dav;
 use crate::llm_models;
 use crate::location::Location;
+use crate::loft::Loft;
 use crate::mic::Mic;
 use crate::music::MusicApps;
 use crate::presence::Presence;
@@ -206,6 +207,8 @@ pub struct Engine {
     pub calendar: Arc<Dav>,
     /// Where the user is, for skills and for searching a map near them.
     pub location: Arc<Location>,
+    /// What sends messages from this computer.
+    pub loft: Arc<Loft>,
     /// Skills' sign-in, which a launch of Ari with the redirect finishes.
     pub sign_in: Arc<SignIn>,
     /// The music services this computer plays, for skills.
@@ -236,6 +239,7 @@ impl Engine {
         let locale = Arc::new(Locale::new(setup.language));
         let calendar = Dav::new();
         let location = Arc::new(Location::new(setup.tokio.clone()));
+        let loft = Loft::new(setup.tokio.clone());
         let music = Arc::new(MusicApps::new(setup.tokio.clone(), setup.music_services));
         let sign_in = SignIn::new();
         let contacts = Arc::new(PairedContacts::default());
@@ -253,6 +257,7 @@ impl Engine {
             contacts: contacts.clone(),
             ..Providers::default()
         }));
+        runtime.engine().set_connected_apps(Some(loft.clone()));
         // On a thread of its own: the lists are read again while a skill
         // runs, and the skill holds the engine until it's done.
         let weak = Arc::downgrade(&runtime);
@@ -353,6 +358,7 @@ impl Engine {
             builtin,
             calendar,
             location,
+            loft,
             sign_in,
             music,
             contacts,

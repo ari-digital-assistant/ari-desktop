@@ -18,6 +18,7 @@ crates/ari-gtk/src/engine.rs
 crates/ari-gtk/src/fields.rs
 crates/ari-gtk/src/first_run.rs
 crates/ari-gtk/src/llm_models.rs
+crates/ari-gtk/src/loft.rs
 crates/ari-gtk/src/model_facts.rs
 crates/ari-gtk/src/model_updates.rs
 crates/ari-gtk/src/pairing.rs

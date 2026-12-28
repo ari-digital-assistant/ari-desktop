@@ -1,9 +1,10 @@
 //! Settings' Devices page: this computer's name, the devices paired with
 //! it, and pairing more: a QR code for a phone to scan, or a short code for
-//! another computer to type.
+//! another computer to type. Below them, connecting Loft, by a code too.
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use ari_devices::{Error, Kind, Member};
 use gettextrs::gettext;
@@ -13,6 +14,7 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::devices::Devices;
+use crate::loft::{Loft, Refusal};
 use crate::settings::SettingsHost;
 
 /// Pixels a side for each of the QR code's squares, and the white margin
@@ -275,6 +277,141 @@ fn code_page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::NavigationPage 
     page
 }
 
+/// The apps on this computer that send messages for Ari: Loft, to connect or
+/// disconnect.
+pub fn connected_apps(loft: &Arc<Loft>, host: &SettingsHost) -> adw::PreferencesGroup {
+    let connect = gtk4::Button::builder()
+        .label(gettext("Connect"))
+        .valign(gtk4::Align::Center)
+        .build();
+    connect.connect_clicked(glib::clone!(
+        #[strong]
+        loft,
+        #[strong]
+        host,
+        move |_| host.push(&loft_page(&loft, &host))
+    ));
+    let disconnect = gtk4::Button::builder()
+        .label(gettext("Disconnect"))
+        .valign(gtk4::Align::Center)
+        .build();
+    let row = adw::ActionRow::builder().title("Loft").build();
+    row.add_suffix(&connect);
+    row.add_suffix(&disconnect);
+    let show = glib::clone!(
+        #[strong]
+        loft,
+        #[weak]
+        row,
+        #[weak]
+        connect,
+        #[weak]
+        disconnect,
+        move || {
+            let connected = loft.connected();
+            connect.set_visible(!connected);
+            disconnect.set_visible(connected);
+            row.set_subtitle(&connection(connected));
+            if connected {
+                glib::spawn_future_local(show_accounts(loft.clone(), row));
+            }
+        }
+    );
+    disconnect.connect_clicked(glib::clone!(
+        #[strong]
+        loft,
+        #[strong]
+        show,
+        move |_| {
+            let (loft, show) = (loft.clone(), show.clone());
+            glib::spawn_future_local(async move {
+                loft.disconnect().await;
+                show();
+            });
+        }
+    ));
+    // Also on the way back from connecting it.
+    row.connect_map(move |_| show());
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Connected Apps"))
+        .description(gettext(
+            "Loft keeps you signed in to WhatsApp, Telegram, Slack and Messenger, and sends your messages there for Ari. Without it, your phone does.",
+        ))
+        .build();
+    group.add(&row);
+    group
+}
+
+/// Name on `row` the accounts Ari can send by, once Loft says, if it's open.
+async fn show_accounts(loft: Arc<Loft>, row: adw::ActionRow) {
+    match loft.accounts_if_open().await {
+        Ok(accounts) if accounts.is_empty() => {
+            row.set_subtitle(&gettext("Connected, with nothing to send by yet."));
+        }
+        Ok(accounts) => {
+            let names: Vec<_> = accounts.iter().map(|a| a.name.as_str()).collect();
+            let sends_by = gettext("Connected: {}").replace("{}", &names.join(", "));
+            // An account's name is the user's, and a row's text is markup.
+            row.set_subtitle(&glib::markup_escape_text(&sends_by));
+        }
+        // It dropped the connection. The buttons follow next time.
+        Err(Refusal::NotPaired) => row.set_subtitle(&connection(false)),
+        Err(_) => {}
+    }
+}
+
+/// Where to find Loft's code, and a field to type it, closing once they're
+/// connected.
+fn loft_page(loft: &Arc<Loft>, host: &SettingsHost) -> adw::NavigationPage {
+    let content = column();
+    content.append(&wrapped(&gettext(
+        "In Loft's settings, open Connected Apps, turn on “Let other apps send messages”, and choose “Pair an app”. Type the code it shows here. It works once, for two minutes.",
+    )));
+    let typed = adw::EntryRow::builder()
+        .title(gettext("Code From Loft"))
+        .show_apply_button(true)
+        .input_purpose(gtk4::InputPurpose::Digits)
+        .build();
+    let list = gtk4::ListBox::builder()
+        .selection_mode(gtk4::SelectionMode::None)
+        .css_classes(["boxed-list"])
+        .build();
+    list.append(&typed);
+    content.append(&list);
+    let status = wrapped("");
+    status.add_css_class("error");
+    content.append(&status);
+    typed.connect_apply(glib::clone!(
+        #[strong]
+        loft,
+        #[strong]
+        host,
+        #[weak]
+        status,
+        move |row| {
+            let code = row.text().to_string();
+            row.set_sensitive(false);
+            status.set_label("");
+            let (loft, host, row) = (loft.clone(), host.clone(), row.clone());
+            glib::spawn_future_local(async move {
+                match loft.connect(code).await {
+                    Ok(()) => {
+                        host.toast(&loft_connected());
+                        if row.is_mapped() {
+                            host.pop();
+                        }
+                    }
+                    Err(refusal) => {
+                        status.set_label(&not_connected(refusal));
+                        row.set_sensitive(true);
+                    }
+                }
+            });
+        }
+    ));
+    subpage(&gettext("Connect Loft"), &content)
+}
+
 /// Close `page` when a device pairs while it's open, saying who with: the
 /// Devices page it goes back to lists them.
 fn close_on_pairing(devices: &Rc<Devices>, host: &SettingsHost, page: &adw::NavigationPage) {
@@ -310,6 +447,34 @@ fn paired_with(name: &str) -> String {
 
 fn removal_failed(name: &str) -> String {
     gettext("Couldn't remove {}.").replace("{}", name)
+}
+
+fn connection(connected: bool) -> String {
+    if connected {
+        gettext("Connected")
+    } else {
+        gettext("Not connected")
+    }
+}
+
+fn loft_connected() -> String {
+    gettext("Connected to Loft.")
+}
+
+/// What to tell the user when connecting Loft fails.
+fn not_connected(refusal: Refusal) -> String {
+    match refusal {
+        Refusal::BadCode => {
+            gettext("That code didn't work. Choose “Pair an app” in Loft again for a new one.")
+        }
+        Refusal::Disabled => gettext(
+            "Turn on “Let other apps send messages” in Loft's settings first, under Connected Apps.",
+        ),
+        Refusal::Unreachable => {
+            gettext("I couldn't find Loft. Open it, version 1.2 or later, and try again.")
+        }
+        _ => gettext("Loft didn't answer. Try again."),
+    }
 }
 
 fn looking() -> String {

@@ -274,8 +274,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Messages skill installs, and sends on Matrix to chats that aren't encrypted.
 - Your paired phone sends the texts you ask for here. A message for WhatsApp, Telegram,
   Signal, Slack or Messenger opens in its app on the phone, or waits in a notification there
-  if you aren't using it, and Ari says where to finish it. With no phone paired, Ari says
-  the message needs one before asking you anything about it.
+  if you aren't using it, and Ari says where to finish it. With nothing here to send a
+  message, Ari says what it needs before asking you anything about it.
+- Loft sends your WhatsApp, Telegram, Slack and Messenger messages from this computer, with
+  nothing to press. Connect it with the code it shows, under Connected Apps on the Devices
+  page. Ari looks for the chat by name, asks which one if there are several, and reads the
+  message back before sending. If Loft has no such chat, your paired phone gets the
+  message as before. The connection is kept in your keyring.
 - "Send an email to Gail saying…" opens your mail app with her address and your words
   filled in, ready to send. Ari finds the address in your paired phone's contacts, or asks
   you for it.
