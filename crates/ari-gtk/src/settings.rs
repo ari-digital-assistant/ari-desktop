@@ -1,7 +1,7 @@
 //! Settings: the pages the sidebar lists once its Settings row is picked,
 //! under Android's section headings, and where those pages show.
 
-use gettextrs::gettext;
+use ari_desktop_core::i18n::gettext;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;

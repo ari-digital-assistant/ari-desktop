@@ -4,15 +4,17 @@
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
-use gettextrs::gettext;
+use ari_desktop_core::alarms::{Alarm, DAYS};
+use ari_desktop_core::ari::Ari;
+use ari_desktop_core::cards::{Cards, left};
+use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::now_ms;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use crate::alarms::{self, Alarm};
-use crate::ari::Ari;
-use crate::cards::{Cards, left, now_ms};
+use crate::system::clock;
 
 pub struct TimersPage {
     pub root: gtk4::Stack,
@@ -77,9 +79,9 @@ impl TimersPage {
         }
         for alarm in alarms {
             let title = alarm.message.clone().unwrap_or_else(|| gettext("Alarm"));
-            let mut when = alarms::clock(alarm.hour, alarm.minute);
+            let mut when = clock(alarm.hour, alarm.minute);
             if !alarm.days.is_empty() {
-                when = format!("{when} · {}", alarms::day_names(&alarm.days));
+                when = format!("{when} · {}", day_names(&alarm.days));
             }
             let row = adw::ActionRow::builder()
                 .title(&title)
@@ -134,4 +136,18 @@ fn counting(row: &adw::ActionRow, deadline: i64, moved_to: Option<String>) {
             _ => glib::ControlFlow::Break,
         });
     }
+}
+
+/// `days` by their short names in the user's language, Monday first.
+fn day_names(days: &[String]) -> String {
+    DAYS.iter()
+        .enumerate()
+        .filter(|(_, day)| days.iter().any(|d| d == *day))
+        .filter_map(|(index, _)| {
+            // 1 January 2024 was a Monday.
+            let date = glib::DateTime::from_local(2024, 1, 1 + index as i32, 12, 0, 0.0).ok()?;
+            Some(date.format("%a").ok()?.to_string())
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }

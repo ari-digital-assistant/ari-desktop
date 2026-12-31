@@ -10,33 +10,24 @@
 //! window never quits it.
 
 mod about;
-mod alarms;
-mod alerts;
-mod ari;
+mod app;
+mod audio;
 mod autostart;
 mod backup;
 mod bar;
 mod bluetooth;
 mod bug_report;
-mod caldav;
-mod calendar;
 mod calendar_page;
 mod cards;
 mod chat;
-mod cider;
+mod computer;
 mod content_report;
-mod conversation;
-mod devices;
-mod diagnostics;
-mod downloads;
 mod echo_cancel;
-mod engine;
 mod fields;
 mod first_run;
+mod gsettings;
 mod hyprland;
-mod i18n;
-mod links;
-mod llm_models;
+mod keyring;
 mod location;
 mod loft;
 mod markdown;
@@ -44,27 +35,20 @@ mod mic;
 mod model_facts;
 mod model_updates;
 mod mpris;
-mod music;
 mod pairing;
 mod preferences;
 mod presence;
-mod providers;
 mod recordings;
 mod remembered;
 mod screenshots;
 mod settings;
 mod sharing;
 mod shortcut;
-mod signin;
-mod skill_settings;
 mod skills;
 mod sleep;
-mod speech_models;
-mod speech_out;
-mod store;
+mod system;
 mod timers;
 mod tuning;
-mod voices;
 mod wake_samples;
 mod whats_new;
 mod window;
@@ -72,6 +56,8 @@ mod window;
 use std::cell::OnceCell;
 use std::rc::Rc;
 
+use ari_desktop_core::bug_report::{TESTING, crash, log_file};
+use ari_desktop_core::{APP_ID, i18n, store};
 use clap::Parser;
 use gtk4::gio::prelude::ApplicationCommandLineExt;
 use gtk4::prelude::*;
@@ -79,10 +65,7 @@ use gtk4::{gio, glib};
 use libadwaita as adw;
 use tracing::{error, warn};
 
-use crate::ari::Ari;
-use crate::settings::SettingsPage;
-
-pub const APP_ID: &str = "dev.heyari.Ari";
+use crate::app::App;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -113,7 +96,8 @@ fn main() -> glib::ExitCode {
     // `connect_command_line`, since a launch is forwarded to it.
     Args::parse();
 
-    i18n::init();
+    use_translations();
+    store::init(glib::user_data_dir().join("ari"));
     gio::resources_register_include!("ari-gtk.gresource").expect("the icons built into Ari");
 
     // ashpd and the keyring talk D-Bus through zbus on Tokio, and zbus spawns
@@ -141,45 +125,44 @@ fn main() -> glib::ExitCode {
     }
     let settings = gio::Settings::new(APP_ID);
 
-    let app = adw::Application::builder()
+    let gtk = adw::Application::builder()
         .application_id(APP_ID)
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
 
     // Started with the app, not the window: Ari works with no window open.
-    let ari: Rc<OnceCell<Rc<Ari>>> = Rc::default();
+    let app: Rc<OnceCell<Rc<App>>> = Rc::default();
     let tokio = runtime.handle().clone();
-    app.connect_startup(glib::clone!(
+    gtk.connect_startup(glib::clone!(
         #[strong]
-        ari,
-        move |app| {
+        app,
+        move |gtk| {
             // Ari runs until the session ends, window or no window, so the
             // hold is never released.
-            std::mem::forget(app.hold());
-            if bug_report::TESTING {
-                bug_report::crash::started();
-                bug_report::crash::quit_on_signals(app);
+            std::mem::forget(gtk.hold());
+            if TESTING {
+                crash::started();
+                bug_report::quit_on_signals(gtk);
             }
             autostart::follow(&settings);
             load_style();
-            match Ari::start(&settings, tokio.clone()) {
+            match App::start(gtk, &settings, tokio.clone()) {
                 Ok(started) => {
-                    install_actions(app, &started);
-                    bug_report::filed::check_replies(app, &settings);
-                    let _ = ari.set(started);
+                    install_actions(gtk, &started);
+                    let _ = app.set(started);
                 }
                 Err(error) => {
                     error!(%error, "Ari's skill store couldn't be opened");
-                    app.quit();
+                    gtk.quit();
                 }
             }
         }
     ));
 
-    app.connect_command_line(glib::clone!(
+    gtk.connect_command_line(glib::clone!(
         #[strong]
-        ari,
-        move |app, command_line| {
+        app,
+        move |gtk, command_line| {
             let args = match Args::try_parse_from(command_line.arguments()) {
                 Ok(args) => args,
                 // The launching process already reported this on its terminal.
@@ -189,30 +172,54 @@ fn main() -> glib::ExitCode {
                 }
             };
             if let Some(uri) = &args.uri {
-                let known = ari.get().is_some_and(|ari| ari.engine.sign_in.deliver(uri));
+                let known = app
+                    .get()
+                    .is_some_and(|app| app.ari().engine.sign_in.deliver(uri));
                 if !known {
                     warn!("ignoring a launch with a link that isn't a sign-in");
                 }
                 return glib::ExitCode::SUCCESS;
             }
             if args.listen {
-                app.activate_action("listen", None);
+                gtk.activate_action("listen", None);
             } else if !args.background {
-                app.activate();
+                gtk.activate();
             }
             glib::ExitCode::SUCCESS
         }
     ));
 
-    app.connect_shutdown(|_| bug_report::crash::stopped());
-
-    app.connect_activate(move |app| {
-        if let Some(ari) = ari.get() {
-            ari.present(app);
+    gtk.connect_shutdown(|_| {
+        if TESTING {
+            crash::stopped();
         }
     });
 
-    app.run()
+    gtk.connect_activate(move |_| {
+        if let Some(app) = app.get() {
+            app.present();
+        }
+    });
+
+    gtk.run()
+}
+
+/// Show Ari's words in the user's language. The translations are in
+/// `share/locale` beside the `bin` this runs from: `/usr` or `/app` once
+/// installed, and `target/` in development, where `just run` puts them.
+fn use_translations() {
+    let locales = std::env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.parent()?.join("share").join("locale")));
+    let Some(locales) = locales else {
+        warn!("can't find where Ari is installed; the window will be in English");
+        return;
+    };
+    let languages = glib::language_names();
+    i18n::init(
+        &locales,
+        languages.iter().map(|name| name.to_string()).collect(),
+    );
 }
 
 /// The log, to the terminal, and in testing builds to a file a bug report
@@ -221,14 +228,16 @@ fn start_logging() {
     use tracing_subscriber::prelude::*;
     let filter =
         || tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
-    let file = bug_report::TESTING
-        .then(|| match bug_report::log_file::open() {
-            Ok(file) => Some(file),
-            Err(error) => {
-                eprintln!("Ari's log file couldn't be opened: {error}");
-                None
-            }
-        })
+    let file = TESTING
+        .then(
+            || match log_file::open(glib::user_state_dir().join("ari")) {
+                Ok(file) => Some(file),
+                Err(error) => {
+                    eprintln!("Ari's log file couldn't be opened: {error}");
+                    None
+                }
+            },
+        )
         .flatten()
         .map(|file| {
             tracing_subscriber::fmt::layer()
@@ -240,8 +249,8 @@ fn start_logging() {
         .with(tracing_subscriber::fmt::layer().with_filter(filter()))
         .with(file)
         .init();
-    if bug_report::TESTING {
-        bug_report::crash::record_panics();
+    if TESTING {
+        crash::record_panics();
     }
 }
 
@@ -258,132 +267,63 @@ fn load_style() {
     );
 }
 
-fn install_actions(app: &adw::Application, ari: &Rc<Ari>) {
+fn install_actions(gtk: &adw::Application, app: &Rc<App>) {
     // Settings live in the window's sidebar.
     let open_settings = gio::SimpleAction::new("settings", None);
     open_settings.connect_activate(glib::clone!(
         #[weak]
         app,
-        #[weak]
-        ari,
-        move |_, _| ari.present(&app).open_settings()
+        move |_, _| app.present().open_settings()
     ));
-    app.add_action(&open_settings);
-    app.set_accels_for_action("app.settings", &["<Control>comma"]);
+    gtk.add_action(&open_settings);
+    gtk.set_accels_for_action("app.settings", &["<Control>comma"]);
 
     let listen = gio::SimpleAction::new("listen", None);
     listen.connect_activate(glib::clone!(
         #[weak]
-        ari,
-        move |_, _| ari.open_bar()
+        app,
+        move |_, _| app.ari().open_bar()
     ));
-    app.add_action(&listen);
+    gtk.add_action(&listen);
 
     let setup = gio::SimpleAction::new("setup", None);
     setup.connect_activate(glib::clone!(
         #[weak]
         app,
-        #[weak]
-        ari,
-        move |_, _| first_run::present(ari.present(&app).gtk(), &ari)
+        move |_, _| first_run::present(app.present().gtk(), &app)
     ));
-    app.add_action(&setup);
+    gtk.add_action(&setup);
 
     let about = gio::SimpleAction::new("about", None);
     about.connect_activate(glib::clone!(
         #[weak]
-        app,
-        move |_, _| about::present(&app)
+        gtk,
+        move |_, _| about::present(&gtk)
     ));
-    app.add_action(&about);
+    gtk.add_action(&about);
 
-    if bug_report::TESTING {
+    if TESTING {
         let report_bug = gio::SimpleAction::new("report-bug", None);
         report_bug.connect_activate(glib::clone!(
             #[weak]
-            ari,
-            move |_, _| bug_report::report(&ari)
+            app,
+            move |_, _| bug_report::report(&app)
         ));
-        app.add_action(&report_bug);
+        gtk.add_action(&report_bug);
     }
 
     // The buttons on Ari's notifications.
-    let with_text = |name: &str, run: Box<dyn Fn(&str)>| {
-        let action = gio::SimpleAction::new(name, Some(glib::VariantTy::STRING));
-        action.connect_activate(move |_, text| {
-            if let Some(text) = text.and_then(|text| text.str()) {
-                run(text);
+    let notification = gio::SimpleAction::new(system::NOTIFICATION, Some(glib::VariantTy::STRING));
+    notification.connect_activate(glib::clone!(
+        #[weak]
+        app,
+        move |_, action| {
+            let action = action.and_then(|action| action.str()).unwrap_or_default();
+            match serde_json::from_str(action) {
+                Ok(action) => app.ari().act(action),
+                Err(error) => warn!(%error, action, "ignoring a notification's button"),
             }
-        });
-        app.add_action(&action);
-    };
-    with_text(
-        "stop-alert",
-        Box::new(glib::clone!(
-            #[weak]
-            ari,
-            move |id| {
-                ari.stop_alert(id);
-            }
-        )),
-    );
-    with_text(
-        "send",
-        Box::new(glib::clone!(
-            #[weak]
-            ari,
-            move |utterance| ari.send(utterance.to_string())
-        )),
-    );
-    with_text("dismiss-notification", Box::new(ari::dismiss_notification));
-    // A notification's link, such as a bug report's issue.
-    with_text(
-        "open-url",
-        Box::new(|url| {
-            gtk4::UriLauncher::new(url).launch(
-                None::<&gtk4::Window>,
-                gio::Cancellable::NONE,
-                |result| {
-                    if let Err(error) = result {
-                        warn!(%error, "couldn't open a notification's link");
-                    }
-                },
-            );
-        }),
-    );
-    let show_skills = gio::SimpleAction::new("show-skills", None);
-    show_skills.connect_activate(glib::clone!(
-        #[weak]
-        ari,
-        move |_, _| ari.show_installed_skills()
+        }
     ));
-    app.add_action(&show_skills);
-    let update_skills = gio::SimpleAction::new("update-skills", None);
-    update_skills.connect_activate(glib::clone!(
-        #[weak]
-        ari,
-        move |_, _| ari.update_skills()
-    ));
-    app.add_action(&update_skills);
-    let show_model_updates = gio::SimpleAction::new("show-model-updates", None);
-    show_model_updates.connect_activate(glib::clone!(
-        #[weak]
-        ari,
-        move |_, _| ari.open_settings_at(SettingsPage::AutoUpdate)
-    ));
-    app.add_action(&show_model_updates);
-    let false_wakes = gio::SimpleAction::new("false-wakes", None);
-    false_wakes.connect_activate(glib::clone!(
-        #[weak]
-        ari,
-        move |_, _| ari.offer_false_wake_fix()
-    ));
-    app.add_action(&false_wakes);
-    let review = gio::SimpleAction::new("review-wake-word", None);
-    review.connect_activate(glib::clone!(
-        #[weak]
-        ari,
-        move |_, _| ari.review_tightening()
-    ));
-    app.add_action(&review);
+    gtk.add_action(&notification);
 }

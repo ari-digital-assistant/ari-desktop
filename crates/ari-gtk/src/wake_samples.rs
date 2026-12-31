@@ -1,79 +1,23 @@
-//! Recording people saying the wake phrase, a page off Settings, Debug, as
-//! Android's wake word samples: real voices to test the wake word against.
-//! A set is one person; a segment is one continuous recording from one spot,
-//! with the phrase said several times. The engine measures the audio and
-//! writes the files (`ari_voice::wake_samples`); this drives the microphone
-//! into it and shows what it says.
+//! Recording people saying the wake phrase, a page off Settings, Debug
+//! ([`ari_desktop_core::wake_samples`]).
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Receiver;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use ari_voice::wake_samples::{
-    self, SampleBackground, SampleDistance, SampleProgress, SampleRecording, SampleSegment,
-    SampleSummary,
+use ari_desktop_core::ari::Ari;
+use ari_desktop_core::i18n::{gettext, ngettext};
+use ari_desktop_core::wake_samples::{
+    self, Recorder, SampleBackground, SampleDistance, SampleProgress, SampleSegment, Shown, Stored,
+    background_label, distance_label, elapsed,
 };
-use gettextrs::{gettext, ngettext};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
-use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tracing::warn;
 
-use crate::ari::Ari;
-use crate::store;
-
-/// Where the samples are kept.
-pub fn dir() -> PathBuf {
-    store::dir().join("wake-samples")
-}
-
-fn distance_label(distance: SampleDistance) -> String {
-    match distance {
-        SampleDistance::Near => gettext("Beside It"),
-        SampleDistance::Mid => gettext("A Few Steps Away"),
-        SampleDistance::AcrossRoom => gettext("Across the Room"),
-    }
-}
-
-fn background_label(background: SampleBackground) -> String {
-    match background {
-        SampleBackground::Quiet => gettext("Quiet"),
-        SampleBackground::Television => gettext("Television"),
-        SampleBackground::Kitchen => gettext("Kitchen Noise"),
-        SampleBackground::Conversation => gettext("People Talking"),
-        SampleBackground::Music => gettext("Music"),
-    }
-}
-
-/// `ms` as minutes and seconds.
-fn elapsed(ms: i64) -> String {
-    let seconds = ms.max(0) / 1000;
-    format!("{}:{:02}", seconds / 60, seconds % 60)
-}
-
-/// What a recording tells the page.
-enum Step {
-    Progress(SampleProgress),
-    /// It's over, and whether a file was written.
-    Saved(bool),
-    /// Nothing came from the microphone.
-    Silent,
-}
-
-/// The recording under way.
-struct Running {
-    recording: Arc<Mutex<SampleRecording>>,
-    stop: Arc<AtomicBool>,
-}
-
 struct Page {
-    ari: Rc<Ari>,
+    recorder: Rc<Recorder>,
     /// The set: whose voice, and the phrase.
     name: adw::EntryRow,
     phrase: adw::EntryRow,
@@ -88,7 +32,7 @@ struct Page {
     distance_checks: Vec<gtk4::CheckButton>,
     background_checks: Vec<gtk4::CheckButton>,
     /// Recording.
-    recorder: adw::PreferencesGroup,
+    recording: adw::PreferencesGroup,
     countdown: adw::SwitchRow,
     record: adw::ButtonRow,
     stage: gtk4::Box,
@@ -105,8 +49,6 @@ struct Page {
     /// What's been recorded.
     stored: adw::PreferencesGroup,
     stored_rows: RefCell<Vec<adw::ActionRow>>,
-    running: RefCell<Option<Running>>,
-    hearing: Cell<bool>,
 }
 
 pub fn page(ari: &Rc<Ari>) -> adw::NavigationPage {
@@ -167,7 +109,7 @@ pub fn page(ari: &Rc<Ari>) -> adw::NavigationPage {
     conditions_group.add(&conditions);
     prefs.add(&conditions_group);
 
-    let recorder = adw::PreferencesGroup::builder().visible(false).build();
+    let recording = adw::PreferencesGroup::builder().visible(false).build();
     let countdown = adw::SwitchRow::builder()
         .title(gettext("Count Down Before Recording Starts"))
         .subtitle(gettext("Ten seconds to get into position."))
@@ -176,8 +118,8 @@ pub fn page(ari: &Rc<Ari>) -> adw::NavigationPage {
         .title(gettext("Record a Segment"))
         .css_classes(["suggested-action"])
         .build();
-    recorder.add(&countdown);
-    recorder.add(&record);
+    recording.add(&countdown);
+    recording.add(&record);
 
     let wrapped = |text: &str, classes: &[&str]| {
         gtk4::Label::builder()
@@ -233,11 +175,11 @@ pub fn page(ari: &Rc<Ari>) -> adw::NavigationPage {
     ] {
         stage.append(widget);
     }
-    recorder.add(&stage);
+    recording.add(&stage);
     let problem = wrapped("", &["error"]);
     problem.set_visible(false);
-    recorder.add(&problem);
-    prefs.add(&recorder);
+    recording.add(&problem);
+    prefs.add(&recording);
 
     let stored = adw::PreferencesGroup::builder().visible(false).build();
     let open = gtk4::Button::builder()
@@ -267,7 +209,7 @@ pub fn page(ari: &Rc<Ari>) -> adw::NavigationPage {
         .build();
 
     let page = Rc::new(Page {
-        ari: ari.clone(),
+        recorder: Recorder::new(ari),
         name,
         phrase,
         start_set,
@@ -279,7 +221,7 @@ pub fn page(ari: &Rc<Ari>) -> adw::NavigationPage {
         background: RefCell::default(),
         distance_checks,
         background_checks,
-        recorder,
+        recording,
         countdown,
         record,
         stage,
@@ -295,15 +237,13 @@ pub fn page(ari: &Rc<Ari>) -> adw::NavigationPage {
         problem,
         stored,
         stored_rows: RefCell::default(),
-        running: RefCell::default(),
-        hearing: Cell::new(false),
     });
     page.connect(&end_set, &open, &delete);
     page.show_stored();
     page.update_buttons();
     // Leaving the page stops a recording under way, which keeps what it
     // recorded. The page holds its state through this handler.
-    navigation.connect_hidden(move |_| page.end());
+    navigation.connect_hidden(move |_| page.recorder.end());
     navigation
 }
 
@@ -376,20 +316,12 @@ impl Page {
         }
         let record = on(|page| page.begin());
         self.record.connect_activated(move |_| record());
-        let mark = on(|page| {
-            if let Some(running) = &*page.running.borrow() {
-                running
-                    .recording
-                    .lock()
-                    .expect("recording lock poisoned")
-                    .mark();
-            }
-        });
+        let mark = on(|page| page.recorder.mark());
         self.mark.connect_clicked(move |_| mark());
-        let stop = on(|page| page.end());
+        let stop = on(|page| page.recorder.end());
         self.stop.connect_clicked(move |_| stop());
         open.connect_clicked(|button| {
-            gtk4::FileLauncher::new(Some(&gio::File::for_path(dir()))).launch(
+            gtk4::FileLauncher::new(Some(&gio::File::for_path(wake_samples::dir()))).launch(
                 button.root().and_downcast_ref::<gtk4::Window>(),
                 gio::Cancellable::NONE,
                 |result| {
@@ -416,9 +348,7 @@ impl Page {
             confirm.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
             let weak = weak.clone();
             confirm.connect_response(Some("delete"), move |_, _| {
-                if let Err(error) = std::fs::remove_dir_all(dir())
-                    && error.kind() != std::io::ErrorKind::NotFound
-                {
+                if let Err(error) = wake_samples::delete_all() {
                     warn!(%error, "couldn't delete the wake samples");
                 }
                 if let Some(page) = weak.upgrade() {
@@ -431,10 +361,6 @@ impl Page {
         });
     }
 
-    fn busy(&self) -> bool {
-        self.running.borrow().is_some()
-    }
-
     fn update_buttons(&self) {
         let filled = |entry: &adw::EntryRow| !entry.text().trim().is_empty();
         self.start_set
@@ -442,8 +368,8 @@ impl Page {
         let ready = filled(&self.room)
             && self.distance.borrow().is_some()
             && self.background.borrow().is_some();
-        self.record.set_sensitive(ready && !self.busy());
-        self.recorder.set_description(
+        self.record.set_sensitive(ready && !self.recorder.busy());
+        self.recording.set_description(
             (!ready)
                 .then(|| gettext("Fill in the room, the distance and the background noise first."))
                 .as_deref(),
@@ -461,7 +387,7 @@ impl Page {
         }
         self.set_row.set_visible(true);
         self.conditions.set_visible(true);
-        self.recorder.set_visible(true);
+        self.recording.set_visible(true);
         self.show_set();
     }
 
@@ -484,7 +410,7 @@ impl Page {
     /// Back to naming a set. The phrase and the countdown stay, as they're
     /// how this household records, not part of the set.
     fn end_set(&self) {
-        if self.busy() {
+        if self.recorder.busy() {
             return;
         }
         self.name.set_text("");
@@ -503,7 +429,7 @@ impl Page {
         }
         self.set_row.set_visible(false);
         self.conditions.set_visible(false);
-        self.recorder.set_visible(false);
+        self.recording.set_visible(false);
         self.problem.set_visible(false);
         self.update_buttons();
     }
@@ -519,23 +445,33 @@ impl Page {
     }
 
     fn begin(self: &Rc<Self>) {
-        let Some(segment) = self.segment().filter(|_| !self.busy()) else {
+        let Some(segment) = self.segment().filter(|_| !self.recorder.busy()) else {
             return;
         };
         self.problem.set_visible(false);
-        let Some(heard) = self.ari.hear_microphone() else {
-            self.show_problem(&gettext(
-                "Ari is busy listening. Try again when it has finished.",
-            ));
+        let page = Rc::downgrade(self);
+        let begun = self
+            .recorder
+            .begin(segment, self.countdown.is_active(), move |shown| {
+                let Some(page) = page.upgrade() else { return };
+                match shown {
+                    Shown::Progress(progress) => page.show(progress),
+                    Shown::Saved(saved) => {
+                        if saved {
+                            page.segments_this_set.set(page.segments_this_set.get() + 1);
+                        }
+                        page.idle();
+                    }
+                    Shown::Silent(problem) => {
+                        page.idle();
+                        page.show_problem(&problem);
+                    }
+                }
+            });
+        if let Err(problem) = begun {
+            self.show_problem(&problem);
             return;
-        };
-        self.hearing.set(true);
-        let recording = Arc::new(Mutex::new(SampleRecording::new(self.countdown.is_active())));
-        let stop = Arc::new(AtomicBool::new(false));
-        *self.running.borrow_mut() = Some(Running {
-            recording: recording.clone(),
-            stop: stop.clone(),
-        });
+        }
         self.set_editable(false);
         self.countdown.set_visible(false);
         self.record.set_visible(false);
@@ -543,28 +479,6 @@ impl Page {
         self.show(SampleProgress::CountingDown {
             seconds_left: 0,
             level: 0.0,
-        });
-
-        let (steps, mut received) = unbounded_channel();
-        std::thread::spawn(move || run(&heard, &recording, &segment, &stop, &steps));
-        let page = Rc::downgrade(self);
-        glib::spawn_future_local(async move {
-            while let Some(step) = received.recv().await {
-                let Some(page) = page.upgrade() else { break };
-                match step {
-                    Step::Progress(progress) => page.show(progress),
-                    Step::Saved(saved) => {
-                        if saved {
-                            page.segments_this_set.set(page.segments_this_set.get() + 1);
-                        }
-                        page.idle();
-                    }
-                    Step::Silent => {
-                        page.idle();
-                        page.show_problem(&gettext("Ari can't hear the microphone."));
-                    }
-                }
-            }
         });
     }
 
@@ -629,8 +543,6 @@ impl Page {
 
     /// A recording is over: back to recording another.
     fn idle(&self) {
-        self.running.borrow_mut().take();
-        self.stop_hearing();
         self.stage.set_visible(false);
         self.countdown.set_visible(true);
         self.record.set_visible(true);
@@ -653,26 +565,11 @@ impl Page {
         self.problem.set_visible(true);
     }
 
-    fn stop_hearing(&self) {
-        if self.hearing.replace(false) {
-            self.ari.stop_hearing_microphone();
-        }
-    }
-
-    /// Stop the recording under way, which saves what it has.
-    fn end(&self) {
-        if let Some(running) = &*self.running.borrow() {
-            running.stop.store(true, Ordering::Relaxed);
-        }
-    }
-
-    /// List what's been recorded, newest first: whose voice and where, as
-    /// that's what tells which spots are still missing.
     fn show_stored(&self) {
         for row in self.stored_rows.borrow_mut().drain(..) {
             self.stored.remove(&row);
         }
-        let samples = wake_samples::list_samples(&dir());
+        let samples = wake_samples::stored();
         let n = samples.len() as u32;
         self.stored
             .set_title(&ngettext("{} Recording", "{} Recordings", n).replace("{}", &n.to_string()));
@@ -685,108 +582,16 @@ impl Page {
     }
 }
 
-impl Drop for Page {
-    fn drop(&mut self) {
-        self.end();
-        self.stop_hearing();
-    }
-}
-
-fn stored_row(sample: &SampleSummary) -> adw::ActionRow {
-    let title = [sample.set_name.as_str(), sample.room.as_str()]
-        .into_iter()
-        .filter(|part| !part.trim().is_empty())
-        .collect::<Vec<_>>()
-        .join(" · ");
-    // A condition a later Ari wrote shows as written, not as a gap.
-    let mut details = vec![
-        sample
-            .distance
-            .map_or_else(|| sample.distance_slug.clone(), distance_label),
-        sample
-            .background
-            .map_or_else(|| sample.background_slug.clone(), background_label),
-    ];
-    if !sample.marks.is_empty() {
-        let marks = sample.marks.len() as u32;
-        details.push(
-            ngettext("{} take marked", "{} takes marked", marks).replace("{}", &marks.to_string()),
-        );
-    }
+fn stored_row(sample: &Stored) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
-        .title(glib::markup_escape_text(&title))
-        .subtitle(glib::markup_escape_text(
-            &details
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(" · "),
-        ))
+        .title(glib::markup_escape_text(&sample.title))
+        .subtitle(glib::markup_escape_text(&sample.details))
         .build();
     row.add_suffix(
         &gtk4::Label::builder()
-            .label(elapsed(sample.duration_ms))
+            .label(&sample.length)
             .css_classes(["dim-label", "numeric"])
             .build(),
     );
     row
-}
-
-/// Push what the microphone hears into `recording` until it's stopped or
-/// full, then save it. Runs on its own thread.
-fn run(
-    heard: &Receiver<Vec<i16>>,
-    recording: &Mutex<SampleRecording>,
-    segment: &SampleSegment,
-    stop: &AtomicBool,
-    steps: &UnboundedSender<Step>,
-) {
-    let send = |step| {
-        let _ = steps.send(step);
-    };
-    let mut first = true;
-    while !stop.load(Ordering::Relaxed) {
-        let Ok(chunk) = heard.recv_timeout(Duration::from_secs(1)) else {
-            if first {
-                send(Step::Silent);
-                return;
-            }
-            // The microphone went quiet mid-recording: keep what came.
-            break;
-        };
-        first = false;
-        let mut recording = recording.lock().expect("recording lock poisoned");
-        send(Step::Progress(recording.push(&chunk)));
-        if recording.is_full() {
-            break;
-        }
-    }
-    let recording = recording.lock().expect("recording lock poisoned");
-    let saved = wake_samples::save_sample(
-        &dir(),
-        recording.pcm(),
-        segment,
-        recording.marks(),
-        env!("CARGO_PKG_VERSION"),
-    );
-    send(Step::Saved(match saved {
-        Ok(path) => path.is_some(),
-        Err(error) => {
-            warn!(%error, "couldn't save a wake word sample");
-            false
-        }
-    }));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn elapsed_time_reads_as_minutes_and_seconds() {
-        assert_eq!(elapsed(0), "0:00");
-        assert_eq!(elapsed(9_999), "0:09");
-        assert_eq!(elapsed(61_000), "1:01");
-        assert_eq!(elapsed(600_000), "10:00");
-    }
 }

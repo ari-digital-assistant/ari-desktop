@@ -9,8 +9,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ari_desktop_core::APP_ID;
+use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::platform::Messenger;
 use ari_engine::connected_apps::{Chat, ChatKind, ConnectedApps, Found, Refused};
-use gettextrs::gettext;
+use futures_util::future::BoxFuture;
 use tokio::runtime::Handle;
 use tokio::sync::OnceCell;
 use tokio::time::timeout;
@@ -19,8 +22,6 @@ use zbus::fdo::DBusProxy;
 use zbus::names::WellKnownName;
 use zbus::proxy::CacheProperties;
 use zbus::{Connection, DBusError, OwnedVariant, proxy};
-
-use crate::APP_ID;
 
 const NAME: &str = "chat.loft.Loft";
 
@@ -188,7 +189,7 @@ impl Account {
 /// The services Loft can send by, in their skill's names for them.
 const SERVICES: [&str; 5] = ["whatsapp", "telegram", "slack", "messenger", "matrix"];
 
-pub fn covers(service: &str) -> bool {
+fn covers(service: &str) -> bool {
     SERVICES.contains(&service)
 }
 
@@ -201,7 +202,7 @@ fn kind(service: &str) -> Option<&str> {
 }
 
 /// What the user calls the app Loft has for `service`.
-pub fn app_name(service: &str) -> &str {
+fn app_name(service: &str) -> &str {
     match service {
         "whatsapp" => "WhatsApp",
         "telegram" => "Telegram",
@@ -473,6 +474,38 @@ impl ConnectedApps for Loft {
     }
 }
 
+impl Messenger for Loft {
+    fn send(
+        self: Arc<Self>,
+        service: &str,
+        chat: String,
+        text: String,
+    ) -> BoxFuture<'static, Result<(), String>> {
+        let service = service.to_string();
+        Box::pin(async move {
+            Loft::send(&self, chat, text)
+                .await
+                .map_err(|refusal| refusal.words(&service))
+        })
+    }
+
+    fn needs(&self, service: &str) -> Option<String> {
+        if !covers(service) {
+            return None;
+        }
+        let takes = if self.connected() {
+            gettext(
+                "Loft or your phone has to send that one. Add {} to Loft, or pair your phone in Settings, under Devices.",
+            )
+        } else {
+            gettext(
+                "Loft or your phone has to send that one. Connect Loft or pair your phone in Settings, under Devices.",
+            )
+        };
+        Some(takes.replace("{}", app_name(service)))
+    }
+}
+
 /// An account's id, kind and name, and what it can do.
 type Listed = (String, String, String, Vec<String>);
 
@@ -724,7 +757,7 @@ mod tests {
         );
         let chat = found.chats[0].id.clone();
         assert_eq!(
-            runtime.block_on(loft.send(chat, "On my way".into())),
+            runtime.block_on(Loft::send(&loft, chat, "On my way".into())),
             Ok(())
         );
         assert_eq!(
@@ -801,7 +834,8 @@ mod tests {
             ("something new", Refusal::Failed),
         ] {
             let (runtime, loft, _, _served) = loft(WHATSAPP, Some(fails), Some("token"));
-            let sent = runtime.block_on(loft.send(r#"["whatsapp","1"]"#.into(), "hi".into()));
+            let sent =
+                runtime.block_on(Loft::send(&loft, r#"["whatsapp","1"]"#.into(), "hi".into()));
             assert_eq!(sent, Err(refusal), "{fails}");
         }
         let (_runtime, loft, _, _served) = loft(WHATSAPP, Some("NotSignedIn"), Some("token"));
@@ -876,7 +910,7 @@ mod tests {
     fn a_send_loft_never_answers_may_have_gone() {
         let (runtime, loft, _, served) = loft(WHATSAPP, None, Some("token"));
         runtime.block_on(served.close()).unwrap();
-        let sent = runtime.block_on(loft.send(r#"["whatsapp","1"]"#.into(), "hi".into()));
+        let sent = runtime.block_on(Loft::send(&loft, r#"["whatsapp","1"]"#.into(), "hi".into()));
         assert_eq!(sent, Err(Refusal::Unconfirmed));
     }
 

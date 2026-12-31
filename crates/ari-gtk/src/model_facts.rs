@@ -4,10 +4,9 @@
 
 use ari_core::llm_models::LlmModel;
 use ari_core::model_memory::{COMPUTER, MemoryFit};
-use gettextrs::gettext;
+use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::llm_models::{self, MAX_RATING};
 use gtk4::prelude::*;
-
-use crate::llm_models::{self, MAX_RATING};
 
 const SIZE_ICON: &str = "folder-download-symbolic";
 /// Ari's own, as GNOME has no memory chip.

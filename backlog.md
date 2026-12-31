@@ -240,7 +240,7 @@ The pages, as in the prototype:
 
 The Windows app is written in Rust with WinUI 3, Microsoft's own look for Windows 11, through its `windows-reactor` library. It runs on Windows 11 on Intel and AMD computers, and is built and tested on the `ari-windows` virtual machine.
 
-All of it happens on a branch called `windows`, in ari-desktop and in ari-engine, checked out in its own folder (`Ari-windows`, beside `Ari`) so work on `main` carries on undisturbed. `main` is merged into it often.
+All of it happens on a branch called `windows`, in ari-desktop and in ari-engine. `main` is merged into it often.
 
 It does what the Linux app does, with the same pages, names and order, using Windows' own controls. A stage is done when Keith's check passes on that machine, and the Linux app still passes `just check`.
 
@@ -248,13 +248,13 @@ It does what the Linux app does, with the same pages, names and order, using Win
 
 Keith's check: the Linux app still does what it did: a typed and a spoken question, installing a skill, a timer that rings, a reminder in his calendar, and exporting settings and importing them again.
 
-- [ ] Add a crate for what every desktop app does the same way (`crates/ari-desktop-core`). GTK and Linux services aren't among its dependencies, so code that needs them won't build there.
-- [ ] Move the parts that hardly touch GTK: downloads, the conversation log, the lists of speech models, voices and assistant models, links, alarms, and calendars (`downloads.rs`, `conversation.rs`, `store.rs`, `speech_models.rs`, `voices.rs`, `llm_models.rs`, `links.rs`, `alarms.rs`, `caldav.rs`, `calendar.rs`).
-- [ ] Settings and API keys go through the shared crate, which asks each app to store them. Linux keeps GSettings and the keyring, so nobody's settings are lost.
-- [ ] Translations work the same on every system, from the one set of files in `po/`. Linux uses the system's own translation tool today, and Windows doesn't have one (`i18n.rs`).
-- [ ] Move the part that runs the engine and passes on what it says (`engine.rs`, `providers.rs`).
-- [ ] Move what Ari keeps track of while it runs: the conversation, cards, alerts, spoken turns and false wakes (`ari.rs` and `ari/`). It asks the app for what only the app can do, such as showing a notification or opening a link.
-- [ ] Separate the shared rules from the screens they're mixed into: backup, model updates, sharing recordings, bug reports, sign-in, paired devices, tuning and wake word samples. The screens stay in the Linux app.
+- [x] Add a crate for what every desktop app does the same way (`crates/ari-desktop-core`). GTK and Linux services aren't among its dependencies, so code that needs them won't build there.
+- [x] Move the parts that hardly touch GTK: downloads, the conversation log, the lists of speech models, voices and assistant models, links, alarms, and calendars (`downloads.rs`, `conversation.rs`, `store.rs`, `speech_models.rs`, `voices.rs`, `llm_models.rs`, `links.rs`, `alarms.rs`, `caldav.rs`, `calendar.rs`).
+- [x] Settings and API keys go through the shared crate, which asks each app to store them. Linux keeps GSettings and the keyring, so nobody's settings are lost.
+- [x] Translations work the same on every system, from the one set of files in `po/`. Linux uses the system's own translation tool today, and Windows doesn't have one (`i18n.rs`).
+- [x] Move the part that runs the engine and passes on what it says (`engine.rs`, `providers.rs`).
+- [x] Move what Ari keeps track of while it runs: the conversation, cards, alerts, spoken turns and false wakes (`ari.rs` and `ari/`). It asks the app for what only the app can do, such as showing a notification or opening a link.
+- [x] Separate the shared rules from the screens they're mixed into: backup, model updates, sharing recordings, bug reports, sign-in, paired devices, tuning, wake word samples and skills. The screens stay in the Linux app.
 
 ### Stage 11.2: The engine on Windows
 

@@ -7,18 +7,17 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gettextrs::gettext;
+use ari_desktop_core::ari::Ari;
+use ari_desktop_core::caldav::Collection;
+use ari_desktop_core::calendar;
+use ari_desktop_core::i18n::gettext;
+use gtk4::glib;
 use gtk4::prelude::*;
-use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use crate::ari::Ari;
-use crate::caldav::{Account, Client, Collection, Error};
-use crate::calendar::PASSWORD_KEY;
 use crate::fields;
 use crate::settings::SettingsHost;
-use crate::skills::saving_failed;
 
 /// The page's rows that change, and the rows of what's on the server, to
 /// take out when it's shown again.
@@ -58,7 +57,7 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
             .text(ari.settings.string("caldav-username"))
             .build(),
         password: password.clone(),
-        saved: fields::saved_secret(&password, saved_password(ari).is_some()),
+        saved: fields::saved_secret(&password, calendar::saved_password(ari).is_some()),
         found: adw::PreferencesGroup::builder()
             .title(gettext("On the Server"))
             .build(),
@@ -162,81 +161,40 @@ pub fn page(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
     page
 }
 
-fn saved_password(ari: &Ari) -> Option<String> {
-    let (skill, key) = PASSWORD_KEY;
-    ari.engine
-        .settings
-        .get(skill, key)
-        .filter(|saved| !saved.is_empty())
-}
-
 /// Find the calendars on the account typed in, then keep the account and
 /// show what's there, or say why not.
 fn connect_account(ari: &Rc<Ari>, host: &SettingsHost, form: Form, connect: &adw::ButtonRow) {
-    // An empty field keeps the saved password.
-    let typed = form.password.text().trim().to_string();
-    let password = if typed.is_empty() {
-        saved_password(ari).unwrap_or_default()
-    } else {
-        typed
-    };
-    let account = Account {
-        server: form.server.text().trim().to_string(),
-        username: form.username.text().trim().to_string(),
-        password,
-    };
-    if account.server.is_empty() || account.username.is_empty() || account.password.is_empty() {
-        host.toast(&gettext(
-            "Fill in the server address, username and app password.",
-        ));
-        return;
-    }
     connect.set_sensitive(false);
     connect.set_title(&gettext("Connecting…"));
     let (ari, host, connect) = (ari.clone(), host.clone(), connect.clone());
     let title = gettext("Connect");
     glib::spawn_future_local(async move {
-        let tried = account.clone();
-        let discovered = gio::spawn_blocking(move || Client::new(&tried)?.discover())
-            .await
-            .unwrap_or(Err(Error::Unreachable));
+        let connected = calendar::connect(
+            &ari,
+            &form.server.text(),
+            &form.username.text(),
+            &form.password.text(),
+        )
+        .await;
         connect.set_sensitive(true);
         connect.set_title(&title);
-        let collections = match discovered {
-            Ok(collections) => collections,
+        let (collections, problem) = match connected {
+            Ok(connected) => connected,
             Err(error) => {
-                host.toast(&describe(error));
+                host.toast(&error);
                 return;
             }
         };
-        match keep(&ari, &account).await {
-            Ok(()) => {
+        match problem {
+            None => {
                 form.password.set_text("");
                 form.saved.set_visible(true);
             }
-            Err(error) => host.toast(&saving_failed(&error)),
+            Some(problem) => host.toast(&problem),
         }
         show_found(&form, Some(&collections));
         form.removal.set_visible(true);
-        ari.engine.calendar.set_account(Some(account), collections);
     });
-}
-
-/// Keep `account`: the server and username in settings, the password in
-/// the keyring.
-async fn keep(ari: &Ari, account: &Account) -> Result<(), String> {
-    ari.settings
-        .set_string("caldav-server", &account.server)
-        .and_then(|()| {
-            ari.settings
-                .set_string("caldav-username", &account.username)
-        })
-        .map_err(|error| error.to_string())?;
-    let (skill, key) = PASSWORD_KEY;
-    ari.engine
-        .settings
-        .set(skill, key, &account.password, true)
-        .await
 }
 
 fn confirm_removal(ari: &Rc<Ari>, host: &SettingsHost, form: Form, button: &adw::ButtonRow) {
@@ -267,9 +225,6 @@ fn confirm_removal(ari: &Rc<Ari>, host: &SettingsHost, form: Form, button: &adw:
 }
 
 fn remove_account(ari: &Rc<Ari>, host: &SettingsHost, form: &Form) {
-    ari.engine.calendar.set_account(None, Vec::new());
-    let _ = ari.settings.set_string("caldav-server", "");
-    let _ = ari.settings.set_string("caldav-username", "");
     form.server.set_text("");
     form.username.set_text("");
     form.password.set_text("");
@@ -278,9 +233,8 @@ fn remove_account(ari: &Rc<Ari>, host: &SettingsHost, form: &Form) {
     form.removal.set_visible(false);
     let (ari, host) = (ari.clone(), host.clone());
     glib::spawn_future_local(async move {
-        let (skill, key) = PASSWORD_KEY;
-        if let Err(error) = ari.engine.settings.set(skill, key, "", true).await {
-            host.toast(&saving_failed(&error));
+        if let Err(error) = calendar::forget(&ari).await {
+            host.toast(&error);
         }
     });
 }
@@ -305,14 +259,9 @@ fn show_found(form: &Form, found: Option<&[Collection]>) {
         found
             .iter()
             .map(|collection| {
-                let what = match (collection.events, collection.tasks) {
-                    (true, true) => gettext("Calendar and task list"),
-                    (true, false) => gettext("Calendar"),
-                    _ => gettext("Task list"),
-                };
                 adw::ActionRow::builder()
                     .title(&collection.name)
-                    .subtitle(what)
+                    .subtitle(calendar::kind(collection))
                     .build()
             })
             .collect()
@@ -321,21 +270,4 @@ fn show_found(form: &Form, found: Option<&[Collection]>) {
         form.found.add(row);
     }
     *form.shown.borrow_mut() = rows;
-}
-
-fn describe(error: Error) -> String {
-    match error {
-        Error::Address => gettext("That isn't a server address."),
-        Error::Unreachable => {
-            gettext("Couldn't reach the server. Check the address and your connection.")
-        }
-        Error::SignIn => gettext("The server turned down that username and app password."),
-        Error::NotCalDav => {
-            gettext("Couldn't find calendars at that address. Try the server's CalDAV address.")
-        }
-        Error::Status(code) => {
-            gettext("The server answered with error {}.").replace("{}", &code.to_string())
-        }
-        Error::Unreadable => gettext("Couldn't read the server's answer."),
-    }
 }

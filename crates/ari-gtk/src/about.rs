@@ -1,14 +1,14 @@
 //! The About dialog, with the credit each voice's licence asks for, and the
 //! wake word's.
 
+use ari_desktop_core::APP_ID;
+use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::voices;
 use ari_voice::tts_voices::{self, PiperVoice};
-use gettextrs::gettext;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
-
-use crate::{APP_ID, voices};
 
 pub fn present(app: &adw::Application) {
     let dialog = adw::AboutDialog::builder()

@@ -6,14 +6,15 @@
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
-use gettextrs::gettext;
+use ari_desktop_core::APP_ID;
+use ari_desktop_core::bug_report::TESTING;
+use ari_desktop_core::i18n::gettext;
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use crate::APP_ID;
-use crate::ari::Ari;
+use crate::app::App;
 use crate::chat::ChatPage;
 use crate::preferences;
 use crate::remembered::Remembered;
@@ -70,7 +71,7 @@ const ROOT: &str = "root";
 
 pub struct Window {
     window: adw::ApplicationWindow,
-    ari: Weak<Ari>,
+    app: Weak<App>,
     pub chat: Rc<ChatPage>,
     remembered: Remembered,
     pub timers: TimersPage,
@@ -92,8 +93,9 @@ pub struct Window {
 }
 
 impl Window {
-    pub fn new(app: &adw::Application, ari: &Rc<Ari>) -> Rc<Self> {
-        let attachments = ari.attachments();
+    pub fn new(gtk: &adw::Application, app: &Rc<App>) -> Rc<Self> {
+        let ari = app.ari();
+        let attachments = app.attachments();
         let chat = ChatPage::new(
             glib::clone!(
                 #[weak]
@@ -111,7 +113,7 @@ impl Window {
                 move || ari.dictate()
             ),
             attachments,
-            ari.offers(),
+            app.offers(),
         );
         let timers = TimersPage::new(ari);
         let remembered = Remembered::new(
@@ -127,7 +129,7 @@ impl Window {
             ),
         );
         let toasts = adw::ToastOverlay::new();
-        let skills = SkillsPage::new(ari, &toasts);
+        let skills = SkillsPage::new(ari, &app.settings, &toasts);
 
         let content = gtk4::Stack::new();
         for page in Page::ALL {
@@ -250,7 +252,7 @@ impl Window {
             .build();
         toasts.set_child(Some(&split));
         let window = adw::ApplicationWindow::builder()
-            .application(app)
+            .application(gtk)
             .title("Ari")
             .default_width(1000)
             .default_height(700)
@@ -286,7 +288,7 @@ impl Window {
 
         let window = Rc::new(Self {
             window,
-            ari: Rc::downgrade(ari),
+            app: Rc::downgrade(app),
             chat,
             remembered,
             timers,
@@ -382,8 +384,8 @@ impl Window {
         self.select_row(page);
         self.show_page(page);
         // A key may have been added meanwhile.
-        if let Some(ari) = self.ari.upgrade() {
-            ari.show_key_notices();
+        if let Some(app) = self.app.upgrade() {
+            app.ari().show_key_notices();
         }
     }
 
@@ -409,11 +411,11 @@ impl Window {
     /// Show settings page `page`, built afresh so it shows how things are
     /// now.
     fn show_settings(&self, page: SettingsPage) {
-        let Some(ari) = self.ari.upgrade() else {
+        let Some(app) = self.app.upgrade() else {
             return;
         };
         let host = SettingsHost::window(&self.toasts, &self.navigation);
-        let built = preferences::page(page, &ari, &host);
+        let built = preferences::page(page, &app, &host);
         if page == SettingsPage::Conversation {
             built.add(&self.remembered.group());
         }
@@ -480,7 +482,7 @@ impl Window {
 fn sidebar_header(hide_sidebar: &gtk4::ToggleButton) -> adw::HeaderBar {
     let menu = gio::Menu::new();
     menu.append(Some(&gettext("_Set Up Ari")), Some("app.setup"));
-    if crate::bug_report::TESTING {
+    if TESTING {
         menu.append(Some(&gettext("_Report a Bug")), Some("app.report-bug"));
     }
     menu.append(Some(&gettext("_About Ari")), Some("app.about"));

@@ -10,9 +10,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use ari_desktop_core::APP_ID;
 use gtk4::glib;
-
-use crate::APP_ID;
 
 /// Whether this session is Hyprland's.
 pub fn running() -> bool {

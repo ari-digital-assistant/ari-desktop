@@ -1,12 +1,43 @@
 [workspace]
 resolver = "3"
-members = ["crates/ari-gtk"]
+members = ["crates/ari-desktop-core", "crates/ari-gtk"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"
 repository = "https://github.com/ari-digital-assistant/ari-desktop"
+
+[workspace.dependencies]
+ari-desktop-core = { path = "crates/ari-desktop-core" }
+# The engine, at the revision the apps are tested with. For local work against
+# a checkout, patch it in an untracked .cargo/config.toml:
+#   [patch."https://github.com/ari-digital-assistant/ari-engine"]
+#   ari-core = { path = "../ari-engine/crates/ari-core" }
+#   ari-devices = { path = "../ari-engine/crates/ari-devices" }
+#   ari-engine = { path = "../ari-engine/crates/ari-engine" }
+#   ari-llm = { path = "../ari-engine/crates/ari-llm" }
+#   ari-runtime = { path = "../ari-engine/crates/ari-runtime" }
+#   ari-skill-loader = { path = "../ari-engine/crates/ari-skill-loader" }
+#   ari-voice = { path = "../ari-engine/crates/ari-voice" }
+# What a skill's envelope asks for, and what pressing a card's button does.
+ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
+# Paired devices: pairing, and the link to them on the local network.
+ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
+ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992", default-features = false, features = ["llm"] }
+# The on-device assistant: LiteRT-LM, from Google's prebuilt library beside
+# the binary (`just litert`).
+ari-llm = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
+ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992", default-features = false, features = ["llm"] }
+ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
+ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
+futures-util = { version = "0.3.34", default-features = false }
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

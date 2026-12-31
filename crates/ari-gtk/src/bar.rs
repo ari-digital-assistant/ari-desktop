@@ -16,16 +16,16 @@ use std::f64::consts::TAU;
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
-use gettextrs::gettext;
+use ari_desktop_core::APP_ID;
+use ari_desktop_core::conversation::Message;
+use ari_desktop_core::i18n::gettext;
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use libadwaita as adw;
 
-use crate::APP_ID;
-use crate::ari::Ari;
+use crate::app::App;
 use crate::chat::Drawer;
-use crate::conversation::Message;
 
 /// Room round the panel for its shadow.
 const SHADOW: i32 = 24;
@@ -50,7 +50,7 @@ pub struct CommandBar {
     open: gtk4::Button,
     esc: gtk4::Button,
     drawer: Drawer,
-    ari: Weak<Ari>,
+    app: Weak<App>,
     listening: Cell<bool>,
     /// The entry holds what the user is typing, not what was heard.
     typing: Cell<bool>,
@@ -65,9 +65,9 @@ pub struct CommandBar {
 
 impl CommandBar {
     /// A bar showing the conversation from message `since` on.
-    pub fn new(app: &adw::Application, ari: &Rc<Ari>, since: u64) -> Rc<Self> {
+    pub fn new(gtk: &adw::Application, app: &Rc<App>, since: u64) -> Rc<Self> {
         let window = gtk4::Window::builder()
-            .application(app)
+            .application(gtk)
             .title(gettext("Ari"))
             .decorated(false)
             .resizable(false)
@@ -170,7 +170,6 @@ impl CommandBar {
         panel.append(&footer);
         window.set_child(Some(&panel));
 
-        let weak = Rc::downgrade(ari);
         let bar = Rc::new(Self {
             window,
             mark,
@@ -182,8 +181,8 @@ impl CommandBar {
             hint,
             open,
             esc,
-            drawer: Drawer::new(ari.attachments()),
-            ari: weak,
+            drawer: Drawer::new(app.attachments()),
+            app: Rc::downgrade(app),
             listening: Cell::new(false),
             typing: Cell::new(false),
             since: Cell::new(since),
@@ -246,7 +245,8 @@ impl CommandBar {
                 if !bar.typing.get() || text.is_empty() {
                     return;
                 }
-                let Some(ari) = bar.ari.upgrade() else { return };
+                let Some(app) = bar.app.upgrade() else { return };
+                let ari = app.ari();
                 bar.typing.set(false);
                 bar.entry.set_editable(false);
                 bar.since.set(ari.next_message_id());
@@ -257,11 +257,9 @@ impl CommandBar {
             #[weak(rename_to = bar)]
             self,
             move |_| {
-                if let Some(ari) = bar.ari.upgrade() {
-                    ari.close_bar(false);
-                    if let Some(app) = crate::ari::app() {
-                        ari.present(&app);
-                    }
+                if let Some(app) = bar.app.upgrade() {
+                    app.ari().close_bar(false);
+                    app.present();
                 }
             }
         ));
@@ -289,8 +287,8 @@ impl CommandBar {
 
     /// Close the bar, ending the voice turn if one is under way.
     fn close(&self) {
-        if let Some(ari) = self.ari.upgrade() {
-            ari.close_bar(true);
+        if let Some(app) = self.app.upgrade() {
+            app.ari().close_bar(true);
         }
     }
 
@@ -318,8 +316,8 @@ impl CommandBar {
 
     fn start_typing(&self) {
         self.stay();
-        if let Some(ari) = self.ari.upgrade() {
-            ari.stop_talking();
+        if let Some(app) = self.app.upgrade() {
+            app.ari().stop_talking();
         }
         self.typing.set(true);
         self.set_listening(None);
@@ -431,10 +429,10 @@ impl CommandBar {
         if self.hovered.get() || self.typing.get() || self.listening.get() {
             return;
         }
-        let ari = self.ari.clone();
+        let app = self.app.clone();
         let source = glib::timeout_add_local_once(wait, move || {
-            if let Some(ari) = ari.upgrade() {
-                ari.close_bar(false);
+            if let Some(app) = app.upgrade() {
+                app.ari().close_bar(false);
             }
         });
         *self.closing.borrow_mut() = Some(source);

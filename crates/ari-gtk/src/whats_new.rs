@@ -1,14 +1,15 @@
 //! What's new in this release, shown once, the first time the window opens
 //! after an update, as on Android.
 
-use gettextrs::gettext;
+use ari_desktop_core::APP_ID;
+use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::settings::Settings;
+use ari_desktop_core::whats_new;
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 use tracing::warn;
-
-use crate::APP_ID;
 
 /// The release [`notes`] are written for. Rewrite them for each release: a
 /// few lines a user cares about, not the changelog. They show only when this
@@ -19,9 +20,6 @@ const NOTES_VERSION: &str = "0.1.0";
 /// Every change in every release.
 const CHANGELOG: &str =
     "https://github.com/ari-digital-assistant/ari-desktop/blob/main/CHANGELOG.md";
-
-/// The version whose notes have been dealt with. Empty before there were any.
-const SEEN: &str = "whats-new-seen";
 
 struct Note {
     icon: &'static str,
@@ -62,21 +60,10 @@ fn notes() -> [Note; 4] {
     ]
 }
 
-/// Whether to show the notes: once per version, never on a `fresh` install,
-/// which gets first run instead, and only those written for `version`.
-fn due(seen: &str, version: &str, notes_version: &str, fresh: bool) -> bool {
-    !fresh && seen != version && version == notes_version
-}
-
 /// Show the notes over `window` if this version's haven't been.
-pub fn present_if_due(window: &impl IsA<gtk4::Widget>, settings: &gio::Settings, fresh: bool) {
-    let version = env!("CARGO_PKG_VERSION");
-    let seen = settings.string(SEEN);
-    if due(&seen, version, NOTES_VERSION, fresh) {
+pub fn present_if_due(window: &impl IsA<gtk4::Widget>, settings: &Settings, fresh: bool) {
+    if whats_new::due(settings, NOTES_VERSION, fresh) {
         present(window);
-    }
-    if seen != version {
-        let _ = settings.set_string(SEEN, version);
     }
 }
 
@@ -195,23 +182,4 @@ fn row(note: &Note) -> gtk4::Box {
     );
     row.append(&text);
     row
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_notes_show_once_after_an_update() {
-        // From a build without them, and from an older release.
-        assert!(due("", "0.2.0", "0.2.0", false));
-        assert!(due("0.1.0", "0.2.0", "0.2.0", false));
-        assert!(!due("0.2.0", "0.2.0", "0.2.0", false));
-    }
-
-    #[test]
-    fn a_fresh_install_and_another_release_s_notes_show_nothing() {
-        assert!(!due("", "0.2.0", "0.2.0", true));
-        assert!(!due("0.1.0", "0.2.0", "0.1.0", false));
-    }
 }

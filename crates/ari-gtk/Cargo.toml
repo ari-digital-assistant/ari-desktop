@@ -22,41 +22,21 @@ ashpd = { version = "0.14", default-features = false, features = ["tokio", "back
 # engine's callbacks to the main loop.
 # Its signal handling quits testing builds cleanly on SIGTERM: GLib 0.22's
 # bindings dropped theirs.
-tokio = { version = "1", features = ["rt-multi-thread", "signal", "sync", "time"] }
-# The system's gettext (glibc's), not a bundled copy.
-gettext-rs = { version = "0.8", features = ["gettext-system"] }
+tokio = { workspace = true, features = ["signal"] }
 clap = { version = "4", features = ["derive"] }
-# The engine, at the revision this app is tested with. For local work against
-# a checkout, patch it in an untracked .cargo/config.toml:
-#   [patch."https://github.com/ari-digital-assistant/ari-engine"]
-#   ari-core = { path = "../ari-engine/crates/ari-core" }
-#   ari-devices = { path = "../ari-engine/crates/ari-devices" }
-#   ari-engine = { path = "../ari-engine/crates/ari-engine" }
-#   ari-llm = { path = "../ari-engine/crates/ari-llm" }
-#   ari-runtime = { path = "../ari-engine/crates/ari-runtime" }
-#   ari-skill-loader = { path = "../ari-engine/crates/ari-skill-loader" }
-#   ari-voice = { path = "../ari-engine/crates/ari-voice" }
-# What a skill's envelope asks for, and what pressing a card's button does.
-ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
-# Paired devices: pairing, and the link to them on the local network.
-ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
-ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992", default-features = false, features = ["llm"] }
-# The on-device assistant: LiteRT-LM, from Google's prebuilt library beside
-# the binary (`just litert`).
-ari-llm = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
-ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992", default-features = false, features = ["llm"] }
-ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
-ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "2f37e51c4194fb0b06e71a792735789a33310992" }
+ari-desktop-core.workspace = true
+ari-core.workspace = true
+ari-devices.workspace = true
+ari-engine.workspace = true
+ari-runtime.workspace = true
+ari-skill-loader.workspace = true
+ari-voice.workspace = true
 # Bluetooth for paired devices: BlueZ on the system bus, through the D-Bus
 # library the portals already use.
 zbus = { version = "6.5", default-features = false, features = ["tokio"] }
 rustix = { version = "1.1.6", features = ["net"] }
-# Draws the QR code a phone scans to pair with this computer.
-qrcode = { version = "0.15.0", default-features = false }
-# The conversation log and remembered facts on disk.
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-tracing = "0.1"
+serde_json.workspace = true
+tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # API keys and other secret skill settings: the Secret portal inside Flatpak,
 # the Secret Service outside it.
@@ -70,18 +50,13 @@ gstreamer = "0.25.4"
 # The microphone, through GStreamer's appsink, from PipeWire or PulseAudio.
 gstreamer-app = "0.25.2"
 gtk4-layer-shell = "0.8.1"
-futures-util = { version = "0.3.34", default-features = false }
+futures-util.workspace = true
 # Whether someone is using this computer, for the wake vote: the compositor's
 # idle notifications (ext-idle-notify) on KDE, Hyprland and the others that
 # have them. Pure Rust: no libwayland.
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
-# Speech model downloads, with the client and checksum the engine already
-# builds with.
-reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }
-sha2 = "0.10.9"
-# Calendars and task lists on a CalDAV server: its answers are XML.
-quick-xml = "0.41.0"
+reqwest.workspace = true
 # GTK's own GLib, with the call that says when a timezone a calendar names
 # isn't known (2.68) and the state directory testing builds log to (2.72;
 # GNOME 50 has 2.86).
@@ -97,4 +72,4 @@ glib-build-tools = "0.22"
 [dev-dependencies]
 # A stand-in for Loft at the other end of a socket, with no bus.
 zbus = { version = "6.5", default-features = false, features = ["p2p"] }
-tempfile = "3"
+tempfile.workspace = true

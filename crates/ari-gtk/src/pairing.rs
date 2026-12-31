@@ -3,24 +3,20 @@
 //! another computer to type. Below them, connecting Loft, by a code too.
 
 use std::cell::RefCell;
+use std::ops::ControlFlow;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ari_devices::{Error, Kind, Member};
-use gettextrs::gettext;
+use ari_desktop_core::devices::{Devices, describe_failure, qr_pixels};
+use ari_desktop_core::i18n::gettext;
+use ari_devices::{Kind, Member};
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use crate::devices::Devices;
 use crate::loft::{Loft, Refusal};
 use crate::settings::SettingsHost;
-
-/// Pixels a side for each of the QR code's squares, and the white margin
-/// around it, in squares, that scanners need.
-const MODULE: usize = 8;
-const QUIET: usize = 4;
 
 pub fn page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::PreferencesPage {
     let name = adw::EntryRow::builder()
@@ -57,10 +53,10 @@ pub fn page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::PreferencesPage 
         #[strong]
         host,
         #[upgrade_or]
-        glib::ControlFlow::Break,
+        ControlFlow::Break(()),
         move || {
             show_paired(&devices, &host, &paired, &rows);
-            glib::ControlFlow::Continue
+            ControlFlow::Continue(())
         }
     ));
 
@@ -209,7 +205,7 @@ fn qr_page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::NavigationPage {
             }
             None => content.append(&wrapped(&gettext("The code is too long to show."))),
         },
-        Err(error) => content.append(&wrapped(&failed(&error))),
+        Err(error) => content.append(&wrapped(&describe_failure(&error))),
     }
     let page = subpage(&gettext("Pair a Phone"), &content);
     close_on_pairing(devices, host, &page);
@@ -232,7 +228,7 @@ fn code_page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::NavigationPage 
                 "On the other computer, open Ari's Settings, then Devices, Pair Another Computer, and type this code. It works once, for five minutes.",
             )));
         }
-        Err(error) => content.append(&wrapped(&failed(&error))),
+        Err(error) => content.append(&wrapped(&describe_failure(&error))),
     }
     let typed = adw::EntryRow::builder()
         .title(gettext("Or Type the Other Computer's Code"))
@@ -265,7 +261,7 @@ fn code_page(devices: &Rc<Devices>, host: &SettingsHost) -> adw::NavigationPage 
                     }
                     Err(error) => {
                         status.add_css_class("error");
-                        status.set_label(&failed(&error));
+                        status.set_label(&describe_failure(&error));
                         row.set_sensitive(true);
                     }
                 }
@@ -415,26 +411,19 @@ fn loft_page(loft: &Arc<Loft>, host: &SettingsHost) -> adw::NavigationPage {
 /// Close `page` when a device pairs while it's open, saying who with: the
 /// Devices page it goes back to lists them.
 fn close_on_pairing(devices: &Rc<Devices>, host: &SettingsHost, page: &adw::NavigationPage) {
-    let before: Vec<_> = devices.paired().iter().map(Member::id).collect();
-    devices.on_change(glib::clone!(
-        #[weak]
-        devices,
+    let paired = devices.next_paired();
+    glib::spawn_future_local(glib::clone!(
         #[strong]
         host,
         #[weak]
         page,
-        #[upgrade_or]
-        glib::ControlFlow::Break,
-        move || {
-            let paired = devices.paired();
-            let Some(new) = paired.iter().find(|m| !before.contains(&m.id())) else {
-                return glib::ControlFlow::Continue;
-            };
-            host.toast(&paired_with(&new.name));
-            if page.is_mapped() {
-                host.pop();
+        async move {
+            if let Ok(new) = paired.await {
+                host.toast(&paired_with(&new.name));
+                if page.is_mapped() {
+                    host.pop();
+                }
             }
-            glib::ControlFlow::Break
         }
     ));
 }
@@ -481,19 +470,6 @@ fn looking() -> String {
     gettext("Looking for the other computer…")
 }
 
-/// What to tell the user when pairing fails.
-fn failed(error: &Error) -> String {
-    match error {
-        Error::NotACode => gettext("Codes are eight digits."),
-        Error::OtherAlreadyPaired => {
-            gettext("That device is already paired with other devices. Remove it from them first.")
-        }
-        _ => gettext(
-            "Pairing didn't work. Check the code, and that both devices are on the same network.",
-        ),
-    }
-}
-
 /// `text` as a QR code: dark squares on white, with the margin scanners need.
 fn qr_texture(text: &str) -> Option<gdk::MemoryTexture> {
     let (side, pixels) = qr_pixels(text)?;
@@ -505,25 +481,6 @@ fn qr_texture(text: &str) -> Option<gdk::MemoryTexture> {
         &glib::Bytes::from_owned(pixels),
         side,
     ))
-}
-
-/// The QR code for `text` as grey pixels, a byte each: its side, and the rows.
-fn qr_pixels(text: &str) -> Option<(usize, Vec<u8>)> {
-    let code = qrcode::QrCode::new(text).ok()?;
-    let width = code.width();
-    let side = (width + 2 * QUIET) * MODULE;
-    let mut pixels = vec![255u8; side * side];
-    for (index, color) in code.to_colors().iter().enumerate() {
-        if *color != qrcode::Color::Dark {
-            continue;
-        }
-        let x = (index % width + QUIET) * MODULE;
-        let y = (index / width + QUIET) * MODULE;
-        for row in y..y + MODULE {
-            pixels[row * side + x..row * side + x + MODULE].fill(0);
-        }
-    }
-    Some((side, pixels))
 }
 
 fn navigation_row(title: &str, subtitle: &str) -> adw::ActionRow {
@@ -573,25 +530,4 @@ fn subpage(title: &str, content: &gtk4::Box) -> adw::NavigationPage {
         .title(title)
         .child(&toolbar)
         .build()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_qr_code_is_dark_squares_inside_a_white_margin() {
-        let (side, pixels) = qr_pixels("ari-pair:1:eyJrIjoiIn0").unwrap();
-        let at = |x: usize, y: usize| pixels[y * side + x];
-        let edge = QUIET * MODULE;
-        // The margin is white all round.
-        assert!((0..side).all(|i| at(i, 0) == 255 && at(0, i) == 255));
-        assert!((0..side).all(|i| at(i, side - 1) == 255 && at(side - 1, i) == 255));
-        // The top-left finder pattern starts dark where the margin ends,
-        // a whole square of it.
-        assert_eq!(at(edge, edge), 0);
-        assert_eq!(at(edge + MODULE - 1, edge + MODULE - 1), 0);
-        assert_eq!(at(edge - 1, edge), 255);
-        assert_eq!(side % MODULE, 0);
-    }
 }

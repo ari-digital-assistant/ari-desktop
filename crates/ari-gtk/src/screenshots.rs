@@ -9,15 +9,14 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ari_desktop_core::downloads;
+use ari_desktop_core::i18n::gettext;
 use ari_runtime::skills::SkillRegistry;
-use gettextrs::gettext;
 use gtk4::prelude::*;
 use gtk4::{gdk, gio, glib, graphene, gsk};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 use tracing::{info, warn};
-
-use crate::downloads;
 
 /// Whose screenshots to ask the registry for. A skill with none of Linux's
 /// gives another platform's.

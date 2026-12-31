@@ -1,45 +1,24 @@
-//! Reporting one of Ari's answers, or a skill, to the people who make Ari:
-//! the dialog, and the engine's call (`ari_voice::content_report`) made in
-//! the background.
-//!
-//! The dialog says nothing more once Send is pressed. The report goes on
-//! trying for a while if there's no connection, as Android's does, but only
-//! while Ari runs.
+//! The dialog that reports one of Ari's answers, or a skill, to the people
+//! who make Ari ([`ari_desktop_core::content_report`]). It says nothing more
+//! once Send is pressed.
 
-use std::time::Duration;
+use std::rc::Rc;
 
-use ari_voice::content_report::{self, Category, ContentReport, Delivery, ReportKind};
-use gettextrs::gettext;
+use ari_desktop_core::ari::Ari;
+use ari_desktop_core::content_report::{
+    self, CATEGORIES, Category, ContentReport, ReportKind, category_label,
+};
+use ari_desktop_core::i18n::gettext;
 use gtk4::prelude::*;
-use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
-use tracing::{info, warn};
-
-/// How long to wait before each new try, while there's no getting through.
-const RETRIES: [u64; 6] = [30, 60, 120, 300, 600, 1800];
-
-const CATEGORIES: [Category; 4] = [
-    Category::Offensive,
-    Category::Harmful,
-    Category::Wrong,
-    Category::Other,
-];
-
-fn category_label(category: Category) -> String {
-    match category {
-        Category::Offensive => gettext("Offensive or upsetting"),
-        Category::Harmful => gettext("Dangerous or harmful"),
-        Category::Wrong => gettext("Wrong or misleading"),
-        Category::Other => gettext("Something else"),
-    }
-}
 
 /// Ask what's wrong with `text`, then send the report. `prompt` is what the
 /// user said just before, offered to go too; `skill_id` is the skill
 /// reported, for a skill.
 pub fn open(
     parent: &impl IsA<gtk4::Widget>,
+    ari: &Rc<Ari>,
     kind: ReportKind,
     text: String,
     prompt: Option<String>,
@@ -131,6 +110,7 @@ pub fn open(
     dialog.add_responses(&[("cancel", &gettext("Cancel")), ("send", &gettext("Send"))]);
     dialog.set_response_appearance("send", adw::ResponseAppearance::Suggested);
     dialog.set_close_response("cancel");
+    let ari = ari.clone();
     dialog.connect_response(Some("send"), move |_, _| {
         let category = choices
             .iter()
@@ -145,33 +125,9 @@ pub fn open(
                 .filter(|_| include_prompt.as_ref().is_some_and(|c| c.is_active())),
             note: Some(note.text().to_string()).filter(|n| !n.trim().is_empty()),
             skill_id: skill_id.clone(),
-            app_version: Some(format!("{} (Linux)", env!("CARGO_PKG_VERSION"))),
+            app_version: None,
         };
-        glib::spawn_future_local(deliver(report));
+        content_report::send(&ari, report);
     });
     dialog.present(Some(parent));
-}
-
-/// Send `report`, trying again a few times while there's no getting through.
-async fn deliver(report: ContentReport) {
-    for wait in std::iter::once(0).chain(RETRIES) {
-        if wait > 0 {
-            glib::timeout_future(Duration::from_secs(wait)).await;
-        }
-        let sending = report.clone();
-        match gio::spawn_blocking(move || content_report::send(&sending)).await {
-            Ok(Delivery::Delivered) => {
-                info!("content report delivered");
-                return;
-            }
-            Ok(Delivery::Refused) => {
-                warn!("content report refused; not trying again");
-                return;
-            }
-            Ok(Delivery::Retry) | Err(_) => {
-                info!(wait, "content report not sent yet; trying again")
-            }
-        }
-    }
-    warn!("content report couldn't be sent; giving up");
 }

@@ -4,8 +4,19 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use ari_core::MAX_PERSONALITY_CHARS;
+use ari_desktop_core::ari::{Ari, SPEECH_KEY};
+use ari_desktop_core::bug_report::{TESTING, crash};
+use ari_desktop_core::diagnostics::Diagnostics;
+use ari_desktop_core::downloads::Download;
+use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::links::SEARCH_ENGINES;
+use ari_desktop_core::llm_models;
+use ari_desktop_core::providers::{self, LANGUAGES, language_name};
+use ari_desktop_core::settings::{BARGE_IN, CLOUD_PENDING, HANDOFF, PERSONALITY};
+use ari_desktop_core::skills::saving_failed;
+use ari_desktop_core::speech_models;
+use ari_desktop_core::voices;
 use ari_voice::tts_voices;
-use gettextrs::gettext;
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
@@ -13,30 +24,18 @@ use libadwaita::prelude::*;
 
 use tracing::warn;
 
-use crate::ari::{Ari, Download, SPEECH_KEY};
 use ari_core::model_memory::{COMPUTER, MemoryFit};
 
+use crate::app::App;
 use crate::backup;
-use crate::diagnostics::Diagnostics;
+use crate::computer;
 use crate::fields::{self, Changed};
 use crate::hyprland::Block;
-use crate::links::SEARCH_ENGINES;
-use crate::providers::{self, LANGUAGES, language_name};
 use crate::settings::{SettingsHost, SettingsPage};
 use crate::shortcut;
-use crate::skills::saving_failed;
 use crate::{
-    autostart, calendar_page, hyprland, llm_models, model_facts, model_updates, pairing,
-    recordings, speech_models, tuning, voices,
+    autostart, calendar_page, hyprland, model_facts, model_updates, pairing, recordings, tuning,
 };
-
-/// Cloud was picked as the assistant, and none is installed yet.
-pub const CLOUD_PENDING: &str = "cloud-assistant-pending";
-
-/// Whether the on-device assistant offers to ask a cloud assistant.
-pub const HANDOFF: &str = "ask-cloud-assistant";
-pub const PERSONALITY: &str = "personality";
-pub const BARGE_IN: &str = "barge-in";
 
 /// First run's size: tall enough that most pages show whole rather than
 /// scrolling. A dialog never grows past the window it's shown on.
@@ -44,16 +43,16 @@ pub const WIDTH: i32 = 720;
 pub const HEIGHT: i32 = 960;
 
 /// Settings page `page`, built afresh so it shows how things are now.
-pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesPage {
-    let settings = &ari.settings;
+pub fn page(page: SettingsPage, app: &Rc<App>, host: &SettingsHost) -> adw::PreferencesPage {
+    let (ari, settings) = (app.ari(), &app.settings);
     match page {
         SettingsPage::General => {
             let built = adw::PreferencesPage::new();
             built.add(&startup_group(host, settings));
-            built.add(&shortcut_group(ari, host));
+            built.add(&shortcut_group(app, host));
             built.add(&language_group(settings));
             built.add(&web_group(settings));
-            built.add(&backup::group(settings, ari, host));
+            built.add(&backup::group(ari, host));
             built
         }
         SettingsPage::Devices => {
@@ -67,7 +66,7 @@ pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::Pref
                         .build(),
                 ),
             };
-            built.add(&pairing::connected_apps(&ari.engine.loft, host));
+            built.add(&pairing::connected_apps(&app.loft, host));
             built
         }
         SettingsPage::Calendar => calendar_page::page(ari, host),
@@ -85,20 +84,20 @@ pub fn page(page: SettingsPage, ari: &Rc<Ari>, host: &SettingsHost) -> adw::Pref
             add_recognition(&built, settings, ari, host);
             built
         }
-        SettingsPage::Assistant => assistant_page(settings, ari, host, false),
-        SettingsPage::AutoUpdate => model_updates::page(ari, host),
+        SettingsPage::Assistant => assistant_page(app, host, false),
+        SettingsPage::AutoUpdate => model_updates::page(ari, settings, host),
         SettingsPage::Developer => {
             let built = page_of(&recordings::group(settings));
-            for group in crate::sharing::groups(settings, host) {
+            for group in crate::sharing::groups(ari, settings, host) {
                 built.add(&group);
             }
             built
         }
         SettingsPage::Debug => {
-            let built = page_of(&computer_group(settings, ari, host));
-            built.add(&crate::bug_report::filed::group(settings, host));
+            let built = page_of(&computer_group(ari, host));
+            built.add(&crate::bug_report::filed::group(ari, settings, host));
             built.add(&samples_group(ari, host));
-            if crate::bug_report::TESTING {
+            if TESTING {
                 built.add(&crash_group());
             }
             built
@@ -201,12 +200,8 @@ fn samples_group(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesGroup {
 
 /// This computer's details for a bug report, with Copy, as on Android's
 /// Debug page.
-fn computer_group(
-    settings: &gio::Settings,
-    ari: &Rc<Ari>,
-    host: &SettingsHost,
-) -> adw::PreferencesGroup {
-    let details = Diagnostics::collect(ari, settings);
+fn computer_group(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesGroup {
+    let details = Diagnostics::collect(ari, computer::read());
     let group = adw::PreferencesGroup::builder()
         .title(gettext("This Computer"))
         .build();
@@ -245,7 +240,7 @@ fn crash_group() -> adw::PreferencesGroup {
         .halign(gtk4::Align::Center)
         .css_classes(["pill", "destructive-action"])
         .build();
-    button.connect_clicked(|_| crate::bug_report::crash::crash_now());
+    button.connect_clicked(|_| crash::crash_now());
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Crash Reports"))
         .description(gettext(
@@ -553,11 +548,9 @@ fn wake_page(settings: &gio::Settings, ari: &Rc<Ari>, host: &SettingsHost) -> ad
     tune.connect_activated(glib::clone!(
         #[weak]
         ari,
-        #[weak]
-        settings,
         #[strong]
         host,
-        move |_| host.push(&tuning::page(&ari, &settings))
+        move |_| host.push(&tuning::page(&ari))
     ));
 
     let during_use = adw::SwitchRow::builder()
@@ -1108,11 +1101,11 @@ fn speech_key(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PasswordEntryRow {
 /// run asks, and no online assistant installed yet, a Cloud choice stands in
 /// for them: picked, the conversation reminds the user to install one.
 pub fn assistant_page(
-    settings: &gio::Settings,
-    ari: &Rc<Ari>,
+    app: &Rc<App>,
     host: &SettingsHost,
     offer_cloud: bool,
 ) -> adw::PreferencesPage {
+    let (ari, settings) = (app.ari(), &app.settings);
     let page = adw::PreferencesPage::builder()
         .title(gettext("Assistant"))
         .icon_name("assistant-symbolic")
@@ -1133,7 +1126,7 @@ pub fn assistant_page(
         .bind_property("visible", &handoff, "visible")
         .sync_create()
         .build();
-    let nudge = cloud_nudge(ari);
+    let nudge = cloud_nudge(app);
     page.add(&choices);
     page.add(&nudge);
     page.add(&models);
@@ -1413,7 +1406,7 @@ fn model_row(
 }
 
 /// Android's "Want a cloud assistant?" card, for while none is installed.
-fn cloud_nudge(ari: &Rc<Ari>) -> adw::PreferencesGroup {
+fn cloud_nudge(app: &Rc<App>) -> adw::PreferencesGroup {
     let browse = gtk4::Button::builder()
         .label(gettext("Browse Skills"))
         .valign(gtk4::Align::Center)
@@ -1421,8 +1414,8 @@ fn cloud_nudge(ari: &Rc<Ari>) -> adw::PreferencesGroup {
         .build();
     browse.connect_clicked(glib::clone!(
         #[weak]
-        ari,
-        move |_| ari.browse_assistants()
+        app,
+        move |_| app.present().browse_assistants()
     ));
     let row = adw::ActionRow::builder()
         .title(gettext("Want a Cloud Assistant?"))
@@ -1687,7 +1680,7 @@ fn show_hyprland_state(row: &adw::ActionRow, button: &gtk4::Button) {
 /// The shortcut that opens the command bar: on Hyprland a key Ari can add to
 /// its config, elsewhere the one the desktop's shortcuts portal holds, or,
 /// without the portal, how to bind one by hand.
-pub fn shortcut_group(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesGroup {
+pub fn shortcut_group(app: &Rc<App>, host: &SettingsHost) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Command Bar"))
         .description(gettext(
@@ -1711,7 +1704,7 @@ pub fn shortcut_group(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesGro
         ));
         return group;
     }
-    match ari.shortcuts.state() {
+    match app.shortcuts.state() {
         shortcut::State::Bound { keys, changeable } => {
             row.set_subtitle(&if keys.is_empty() {
                 gettext("Not set yet.")
@@ -1722,8 +1715,8 @@ pub fn shortcut_group(ari: &Rc<Ari>, host: &SettingsHost) -> adw::PreferencesGro
             button.set_visible(changeable);
             button.connect_clicked(glib::clone!(
                 #[weak]
-                ari,
-                move |_| ari.shortcuts.change()
+                app,
+                move |_| app.shortcuts.change()
             ));
         }
         shortcut::State::Unavailable => {

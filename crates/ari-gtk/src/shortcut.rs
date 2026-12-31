@@ -8,15 +8,15 @@
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
+use ari_desktop_core::APP_ID;
+use ari_desktop_core::i18n::gettext;
 use ashpd::desktop::Session;
 use ashpd::desktop::global_shortcuts::{GlobalShortcuts, NewShortcut, Shortcut};
 use futures_util::StreamExt;
-use gettextrs::gettext;
 use gtk4::glib;
 use tracing::{info, warn};
 
-use crate::APP_ID;
-use crate::ari::Ari;
+use crate::app::App;
 
 /// The shortcut's id with the portal.
 const LISTEN: &str = "listen";
@@ -77,13 +77,13 @@ impl Shortcuts {
 
 /// Bind the shortcut with the portal, and open the command bar whenever it
 /// fires, for as long as Ari runs.
-pub async fn run(ari: Weak<Ari>) {
-    if let Err(error) = bind(ari).await {
+pub async fn run(app: Weak<App>) {
+    if let Err(error) = bind(app).await {
         warn!(%error, "no shortcut: the desktop's shortcuts portal isn't there or refused");
     }
 }
 
-async fn bind(ari: Weak<Ari>) -> ashpd::Result<()> {
+async fn bind(app: Weak<App>) -> ashpd::Result<()> {
     // A host app has to say who it is, or the portal can't tell its
     // shortcuts from another's. Inside Flatpak the sandbox says it.
     if let Ok(app_id) = ashpd::AppID::try_from(APP_ID)
@@ -103,24 +103,24 @@ async fn bind(ari: Weak<Ari>) -> ashpd::Result<()> {
     let changeable = portal.version() >= 2;
     let mut activated = portal.receive_activated().await?;
     let mut changed = portal.receive_shortcuts_changed().await?;
-    let Some(owner) = ari.upgrade() else {
+    let Some(owner) = app.upgrade() else {
         return Ok(());
     };
     owner.shortcuts.show(bound.shortcuts(), changeable);
     *owner.shortcuts.portal.borrow_mut() = Some((portal, session));
     drop(owner);
 
-    let watched = ari.clone();
+    let watched = app.clone();
     glib::spawn_future_local(async move {
         while let Some(change) = changed.next().await {
-            let Some(ari) = watched.upgrade() else { break };
-            ari.shortcuts.show(change.shortcuts(), changeable);
+            let Some(app) = watched.upgrade() else { break };
+            app.shortcuts.show(change.shortcuts(), changeable);
         }
     });
     while let Some(fired) = activated.next().await {
-        let Some(ari) = ari.upgrade() else { break };
+        let Some(app) = app.upgrade() else { break };
         if fired.shortcut_id() == LISTEN {
-            ari.open_bar();
+            app.ari().open_bar();
         }
     }
     Ok(())

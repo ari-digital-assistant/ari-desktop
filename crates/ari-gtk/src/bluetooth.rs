@@ -19,6 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
+use ari_desktop_core::platform;
 use ari_devices::Network;
 use futures_util::StreamExt;
 use tokio::runtime::Handle;
@@ -117,21 +118,26 @@ impl Radio {
             changes,
         })
     }
+}
 
-    /// The link the radio tells what happens.
-    pub fn attach(&self, network: &Arc<Network>) {
+impl platform::Radio for Radio {
+    fn attach(&self, network: &Arc<Network>) {
         let _ = self.state.network.set(Arc::downgrade(network));
     }
 
-    pub fn advertise(&self, data: Option<Vec<u8>>) {
+    fn available(&self) -> bool {
+        on()
+    }
+
+    fn advertise(&self, data: Option<Vec<u8>>) {
         let _ = self.changes.send(Change::Advertise(data));
     }
 
-    pub fn scan(&self, on: bool) {
+    fn scan(&self, on: bool) {
         let _ = self.changes.send(Change::Scan(on));
     }
 
-    pub fn connect(&self, device: &str) {
+    fn connect(&self, device: &str) {
         let (state, device) = (self.state.clone(), device.to_string());
         self.tokio.spawn(async move {
             let connected = tokio::time::timeout(CONNECT_WAIT, state.connect(&device)).await;
@@ -148,7 +154,7 @@ impl Radio {
     }
 
     /// Send `bytes` on connection `link`, a message at a time.
-    pub fn send(&self, link: u64, bytes: &[u8]) {
+    fn send(&self, link: u64, bytes: &[u8]) {
         let links = self.state.links.lock().expect("links");
         let Some(out) = links.get(&link) else { return };
         for piece in bytes.chunks(out.size) {
@@ -159,7 +165,7 @@ impl Radio {
         }
     }
 
-    pub fn close(&self, link: u64) {
+    fn close(&self, link: u64) {
         let Some(device) = self.state.ended(link) else {
             return;
         };
@@ -517,7 +523,7 @@ impl State {
 /// Whether this computer has a Bluetooth radio switched on, so whether not
 /// hearing the phone there means it's away. Read from sysfs: an adapter, and
 /// not every Bluetooth radio blocked by rfkill (Bluetooth off in Settings).
-pub fn on() -> bool {
+fn on() -> bool {
     let adapters = std::fs::read_dir("/sys/class/bluetooth")
         .map(|dir| dir.flatten().count())
         .unwrap_or(0);

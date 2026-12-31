@@ -1,0 +1,43 @@
+[package]
+name = "ari-desktop-core"
+description = "What Ari's desktop apps do the same way on every system"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Nothing here may belong to one system: no GTK, GLib, D-Bus, GStreamer or
+# Win32. What an app does its own way comes in through `platform`.
+[dependencies]
+ari-core.workspace = true
+ari-devices.workspace = true
+ari-engine.workspace = true
+ari-llm.workspace = true
+ari-runtime.workspace = true
+ari-skill-loader.workspace = true
+ari-voice.workspace = true
+futures-util = { workspace = true, features = ["alloc"] }
+# Dates in the user's time zone and those a calendar names: the system's zones
+# on Linux and macOS, its own list on Windows, which has none.
+jiff = "1.1.1"
+percent-encoding = "2.3.2"
+# Calendars and task lists on a CalDAV server: its answers are XML.
+quick-xml = "0.41.0"
+# Draws the QR code a phone scans to pair with this computer.
+qrcode = { version = "0.15.0", default-features = false }
+# Speech model downloads, with the client and checksum the engine already
+# builds with.
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10.9"
+tokio.workspace = true
+tracing.workspace = true
+url = "2.5.9"
+uuid = { version = "1.29.3", features = ["v4"] }
+
+[dev-dependencies]
+tempfile.workspace = true

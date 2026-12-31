@@ -5,23 +5,21 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::RecvTimeoutError;
-use std::time::Duration;
 
-use gettextrs::gettext;
+use ari_desktop_core::APP_ID;
+use ari_desktop_core::ari::Ari;
+use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::microphone::Check;
+use ari_desktop_core::settings::CLOUD_PENDING;
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
-use tokio::sync::mpsc::unbounded_channel;
 
-use crate::APP_ID;
-use crate::ari::Ari;
+use crate::app::App;
 use crate::hyprland::{self, Block};
 use crate::settings::SettingsHost;
-use crate::{preferences, shortcut, tuning};
+use crate::{preferences, shortcut};
 
 /// Set once first run has shown, or when the install was in use before it.
 const SET_UP: &str = "set-up";
@@ -29,15 +27,15 @@ const SET_UP: &str = "set-up";
 /// Show first run over `window` if it hasn't shown before, and say whether it
 /// did. An install already in use, with a setting changed or something said to
 /// Ari, counts as set up.
-pub fn present_if_due(window: &impl IsA<gtk4::Widget>, ari: &Rc<Ari>) -> bool {
-    let settings = &ari.settings;
+pub fn present_if_due(window: &impl IsA<gtk4::Widget>, app: &Rc<App>) -> bool {
+    let settings = &app.settings;
     if settings.boolean(SET_UP) {
         return false;
     }
-    let fresh = !changed(settings) && !ari.has_history();
+    let fresh = !changed(settings) && !app.ari().has_history();
     let _ = settings.set_boolean(SET_UP, true);
     if fresh {
-        present(window, ari);
+        present(window, app);
     }
     fresh
 }
@@ -51,13 +49,13 @@ fn changed(settings: &gio::Settings) -> bool {
     })
 }
 
-pub fn present(window: &impl IsA<gtk4::Widget>, ari: &Rc<Ari>) {
+pub fn present(window: &impl IsA<gtk4::Widget>, app: &Rc<App>) {
     let dialog = adw::PreferencesDialog::builder()
         .title(gettext("Set Up Ari"))
         .content_width(preferences::WIDTH)
         .content_height(preferences::HEIGHT)
         .build();
-    dialog.add(&welcome(&dialog, ari));
+    dialog.add(&welcome(&dialog, app));
     dialog.present(Some(window));
 }
 
@@ -95,14 +93,14 @@ impl Step {
     }
 }
 
-fn welcome(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::PreferencesPage {
+fn welcome(dialog: &adw::PreferencesDialog, app: &Rc<App>) -> adw::PreferencesPage {
     let start = pill(&gettext("Get Started"));
     start.connect_clicked(glib::clone!(
         #[weak]
         dialog,
         #[weak]
-        ari,
-        move |_| push(&dialog, &ari, Step::Language)
+        app,
+        move |_| push(&dialog, &app, Step::Language)
     ));
     let group = adw::PreferencesGroup::new();
     group.add(&banner(
@@ -119,8 +117,8 @@ fn welcome(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::PreferencesPa
 }
 
 /// Show `step` after the page showing now.
-fn push(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>, step: Step) {
-    let settings = &ari.settings;
+fn push(dialog: &adw::PreferencesDialog, app: &Rc<App>, step: Step) {
+    let (ari, settings) = (app.ari(), &app.settings);
     let host = SettingsHost::dialog(dialog);
     let page = adw::NavigationPage::builder().title(step.title()).build();
     let content: gtk4::Widget = match step {
@@ -135,15 +133,15 @@ fn push(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>, step: Step) {
             content.add(&preferences::voice_group(settings, ari));
             content.upcast()
         }
-        Step::Assistant => preferences::assistant_page(settings, ari, &host, true).upcast(),
-        Step::Microphone => microphone(dialog, &page, ari).upcast(),
+        Step::Assistant => preferences::assistant_page(app, &host, true).upcast(),
+        Step::Microphone => microphone(dialog, &page, ari, settings).upcast(),
         Step::Shortcut => {
             let content = adw::PreferencesPage::new();
-            content.add(&preferences::shortcut_group(ari, &host));
+            content.add(&preferences::shortcut_group(app, &host));
             content.add(&preferences::startup_group(&host, settings));
             content.upcast()
         }
-        Step::Done => done(dialog, ari).upcast(),
+        Step::Done => done(dialog, app).upcast(),
     };
     let next = pill(&match step {
         Step::Done => gettext("Start Using Ari"),
@@ -155,9 +153,9 @@ fn push(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>, step: Step) {
         #[weak]
         dialog,
         #[weak]
-        ari,
+        app,
         move |_| match step.next() {
-            Some(step) => push(&dialog, &ari, step),
+            Some(step) => push(&dialog, &app, step),
             None => {
                 dialog.close();
             }
@@ -177,8 +175,8 @@ fn microphone(
     dialog: &adw::PreferencesDialog,
     page: &adw::NavigationPage,
     ari: &Rc<Ari>,
+    settings: &gio::Settings,
 ) -> adw::PreferencesPage {
-    let busy = gettext("Ari is busy listening. Try again when it has finished.");
     let silent =
         gettext("Ari can't hear the microphone. Check that one is connected and not muted.");
     let level = gtk4::LevelBar::builder()
@@ -199,13 +197,13 @@ fn microphone(
     check.add(&level);
     check.add(&problem);
     let wake = adw::PreferencesGroup::new();
-    wake.add(&preferences::wake_switch(&ari.settings));
+    wake.add(&preferences::wake_switch(settings));
     let content = adw::PreferencesPage::new();
     content.add(&check);
     content.add(&wake);
 
-    // Set to stop the level, and the microphone with it.
-    let stop: Rc<RefCell<Option<Arc<AtomicBool>>>> = Rc::default();
+    // Dropped to stop the level, and the microphone with it.
+    let checking: Rc<RefCell<Option<Check>>> = Rc::default();
     page.connect_shown(glib::clone!(
         #[weak]
         ari,
@@ -214,62 +212,46 @@ fn microphone(
         #[weak]
         problem,
         #[strong]
-        stop,
+        checking,
         move |_| {
             problem.set_visible(false);
-            let Some(heard) = ari.hear_microphone() else {
-                show_problem(&problem, &busy);
-                return;
-            };
-            let stopped = Arc::new(AtomicBool::new(false));
-            *stop.borrow_mut() = Some(stopped.clone());
-            let (levels, mut received) = unbounded_channel();
-            std::thread::spawn(move || {
-                while !stopped.load(Ordering::Relaxed) {
-                    let read = match heard.recv_timeout(Duration::from_secs(1)) {
-                        Ok(chunk) => Some(tuning::level(&chunk)),
-                        Err(RecvTimeoutError::Timeout) => None,
-                        Err(RecvTimeoutError::Disconnected) => return,
-                    };
-                    if levels.send(read).is_err() {
-                        return;
-                    }
-                }
-            });
             let silent = silent.clone();
-            glib::spawn_future_local(async move {
-                while let Some(read) = received.recv().await {
-                    match read {
-                        Some(read) => {
+            let check = Check::start(
+                &ari,
+                glib::clone!(
+                    #[weak]
+                    level,
+                    #[weak]
+                    problem,
+                    move |heard| match heard {
+                        Some(heard) => {
                             problem.set_visible(false);
-                            level.set_value(f64::from(read));
+                            level.set_value(f64::from(heard));
                         }
                         None => {
                             level.set_value(0.0);
                             show_problem(&problem, &silent);
                         }
                     }
-                }
-            });
-        }
-    ));
-    let end = Rc::new(glib::clone!(
-        #[weak]
-        ari,
-        move || {
-            if let Some(stopped) = stop.borrow_mut().take() {
-                stopped.store(true, Ordering::Relaxed);
-                ari.stop_hearing_microphone();
+                ),
+            );
+            match check {
+                Ok(check) => *checking.borrow_mut() = Some(check),
+                Err(busy) => show_problem(&problem, &busy),
             }
         }
     ));
     page.connect_hidden(glib::clone!(
         #[strong]
-        end,
-        move |_| end()
+        checking,
+        move |_| {
+            checking.take();
+        }
     ));
     // A dialog closed on this page doesn't hide it first.
-    dialog.connect_closed(move |_| end());
+    dialog.connect_closed(move |_| {
+        checking.take();
+    });
     content
 }
 
@@ -280,13 +262,13 @@ fn show_problem(label: &gtk4::Label, text: &str) {
 
 /// How to ask the first question, and with Cloud picked, a way to the
 /// assistants to install.
-fn done(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::StatusPage {
+fn done(dialog: &adw::PreferencesDialog, app: &Rc<App>) -> adw::StatusPage {
     let keys = if hyprland::running() {
         hyprland::Config::find()
             .is_some_and(|config| config.has(Block::Shortcut).unwrap_or(false))
             .then(|| "Super+A".to_string())
     } else {
-        match ari.shortcuts.state() {
+        match app.shortcuts.state() {
             shortcut::State::Bound { keys, .. } if !keys.is_empty() => Some(keys),
             _ => None,
         }
@@ -296,7 +278,7 @@ fn done(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::StatusPage {
         Some(keys) => gettext("Press {} anywhere and ask “What time is it?”").replace("{}", &keys),
         None => gettext("Press the button beside the message field and ask “What time is it?”"),
     };
-    if ari.settings.boolean("wake-word") {
+    if app.settings.boolean("wake-word") {
         how.push(' ');
         how.push_str(&gettext("Or say “Hey Ari, what time is it?”"));
     }
@@ -305,7 +287,7 @@ fn done(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::StatusPage {
         .title(gettext("Ari Is Ready"))
         .description(how)
         .build();
-    if ari.settings.boolean(preferences::CLOUD_PENDING) {
+    if app.settings.boolean(CLOUD_PENDING) {
         let browse = gtk4::Button::builder()
             .label(gettext("Browse Assistants"))
             .halign(gtk4::Align::Center)
@@ -315,10 +297,10 @@ fn done(dialog: &adw::PreferencesDialog, ari: &Rc<Ari>) -> adw::StatusPage {
             #[weak]
             dialog,
             #[weak]
-            ari,
+            app,
             move |_| {
                 dialog.close();
-                ari.browse_assistants();
+                app.present().browse_assistants();
             }
         ));
         let column = gtk4::Box::builder()

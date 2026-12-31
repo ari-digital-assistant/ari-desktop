@@ -5,52 +5,27 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ari_runtime::skills::{
-    BrowseEntry, InstalledSkill, SkillManifest, SkillRegistry, SkillRegistryError,
-};
-use gettextrs::{gettext, ngettext};
+use ari_desktop_core::ari::Ari;
+use ari_desktop_core::cider;
+use ari_desktop_core::content_report::ReportKind;
+use ari_desktop_core::i18n::{gettext, ngettext};
+use ari_desktop_core::links::MAPS;
+use ari_desktop_core::music;
+use ari_desktop_core::providers::language_name;
+use ari_desktop_core::skills::{self, Skill};
+use ari_runtime::skills::{SkillRegistry, SkillRegistryError};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 use tracing::warn;
 
-use crate::ari::Ari;
-use crate::cider::{self, Cider};
 use crate::fields::{self, Changed};
-use crate::links::MAPS;
-use crate::providers::language_name;
 use crate::settings::SettingsHost;
-use crate::{calendar_page, markdown, music, preferences, screenshots};
+use crate::{calendar_page, markdown, preferences, screenshots};
 
 /// Whether Browse leaves out the skills already installed.
 const HIDE_INSTALLED: &str = "hide-installed-skills";
-
-/// One row of either list.
-#[derive(Debug, Clone)]
-struct Skill {
-    id: String,
-    name: String,
-    description: String,
-    /// The installed one's, or else the registry's.
-    version: String,
-    installed: bool,
-    /// The registry's newer version, when there is one.
-    update: Option<String>,
-    /// What this computer can't provide for it, by capability name.
-    missing: Vec<String>,
-    /// The languages it speaks. None listed means any.
-    languages: Vec<String>,
-    /// An assistant rather than a skill.
-    assistant: bool,
-    author: Option<String>,
-    homepage: Option<String>,
-    license: Option<String>,
-    /// The SKILL.md body, for an installed skill.
-    body: Option<String>,
-    /// What it asks of the computer, by capability name.
-    capabilities: Vec<String>,
-}
 
 /// What to do once a change to the installed skills has worked.
 type AfterChange = Box<dyn FnOnce(&Rc<SkillsPage>)>;
@@ -58,6 +33,7 @@ type AfterChange = Box<dyn FnOnce(&Rc<SkillsPage>)>;
 pub struct SkillsPage {
     pub root: gtk4::Box,
     ari: Rc<Ari>,
+    settings: gio::Settings,
     toggles: adw::ToggleGroup,
     /// Narrows Browse: the search field, and Hide Installed beside it.
     narrow: gtk4::Box,
@@ -92,7 +68,7 @@ pub struct SkillsPage {
 }
 
 impl SkillsPage {
-    pub fn new(ari: &Rc<Ari>, toasts: &adw::ToastOverlay) -> Rc<Self> {
+    pub fn new(ari: &Rc<Ari>, settings: &gio::Settings, toasts: &adw::ToastOverlay) -> Rc<Self> {
         let installed = adw::Toggle::builder()
             .label(gettext("Installed"))
             .name("installed")
@@ -114,7 +90,7 @@ impl SkillsPage {
             .build();
         search.update_property(&[gtk4::accessible::Property::Label(&gettext("Search Skills"))]);
         let hide_installed = gtk4::CheckButton::with_label(&gettext("Hide Installed"));
-        ari.settings
+        settings
             .bind(HIDE_INSTALLED, &hide_installed, "active")
             .build();
         let narrow = gtk4::Box::builder().spacing(12).visible(false).build();
@@ -184,6 +160,7 @@ impl SkillsPage {
         let page = Rc::new(Self {
             root,
             ari: ari.clone(),
+            settings: settings.clone(),
             toggles: toggles.clone(),
             narrow,
             search: search.clone(),
@@ -306,27 +283,18 @@ impl SkillsPage {
         self.spinner.set_visible(true);
         self.status.set_visible(false);
         self.empty.set_visible(false);
-        let registry = self.ari.engine.skills.clone();
-        let locale = self.ari.engine.language();
         let browsing = self.browsing();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = page)]
             self,
             async move {
-                let fetched = gio::spawn_blocking(move || {
-                    if browsing {
-                        browse(&registry, &locale)
-                    } else {
-                        installed(&registry, &locale)
-                    }
-                })
-                .await;
+                let fetched = skills::list(&page.ari, browsing).await;
                 if *page.generation.borrow() != generation {
                     return;
                 }
                 page.spinner.set_visible(false);
                 match fetched {
-                    Ok(Ok((skills, note))) => {
+                    Ok((skills, note)) => {
                         page.fetched.replace(skills);
                         page.show();
                         page.show_status(note);
@@ -340,20 +308,19 @@ impl SkillsPage {
                             page.open(&skill);
                         }
                     }
-                    Ok(Err(error)) => page.show_unavailable(&error),
-                    Err(_) => warn!("fetching the skills panicked"),
+                    Err(error) => page.show_unavailable(&error),
                 }
             }
         ));
     }
 
-    fn show_unavailable(self: &Rc<Self>, error: &SkillRegistryError) {
+    fn show_unavailable(self: &Rc<Self>, error: &str) {
         self.fetched.borrow_mut().clear();
         self.show();
         self.narrow.set_visible(false);
         self.empty.set_icon_name(Some("network-offline-symbolic"));
         self.empty.set_title(&gettext("Registry Unavailable"));
-        self.empty.set_description(Some(&describe(error)));
+        self.empty.set_description(Some(error));
     }
 
     fn show_status(&self, note: Option<String>) {
@@ -386,11 +353,11 @@ impl SkillsPage {
         let mut skills: Vec<&Skill> = skills
             .iter()
             .filter(|s| !only || s.assistant)
-            .filter(|s| !self.browsing() || matches(s, &query))
+            .filter(|s| !self.browsing() || skills::matches(s, &query))
             .collect();
         // Told apart from no match, which would have the user look for a typo.
         let mut all_installed = false;
-        if self.browsing() && self.ari.settings.boolean(HIDE_INSTALLED) && !skills.is_empty() {
+        if self.browsing() && self.settings.boolean(HIDE_INSTALLED) && !skills.is_empty() {
             skills.retain(|s| !s.installed);
             all_installed = skills.is_empty();
         }
@@ -453,7 +420,7 @@ impl SkillsPage {
                 .build(),
         );
         if !skill.missing.is_empty() {
-            row.set_subtitle(&needs(&skill.missing));
+            row.set_subtitle(&skills::needs(&skill.missing));
             row.set_activatable(false);
             row.add_css_class("dim-label");
             return row;
@@ -523,28 +490,22 @@ impl SkillsPage {
         then: Option<AfterChange>,
     ) {
         busy.set_sensitive(false);
-        let registry = self.ari.engine.skills.clone();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = page)]
             self,
             #[weak]
             busy,
             async move {
-                let result = gio::spawn_blocking(move || call(&registry)).await;
+                let changed = skills::change(&page.ari, call).await;
                 busy.set_sensitive(true);
-                match result {
-                    Ok(Ok(())) => {
-                        if page.ari.engine.reload_skills().await.is_err() {
-                            warn!("loading the installed skills panicked");
-                        }
-                        page.toast(&done);
-                        page.refresh();
-                        if let Some(then) = then {
-                            then(&page);
-                        }
-                    }
-                    Ok(Err(error)) => page.toast(&describe(&error)),
-                    Err(_) => warn!("a skill store call panicked"),
+                if let Err(error) = changed {
+                    page.toast(&error);
+                    return;
+                }
+                page.toast(&done);
+                page.refresh();
+                if let Some(then) = then {
+                    then(&page);
                 }
             }
         ));
@@ -552,20 +513,13 @@ impl SkillsPage {
 
     /// Install `skill`, asking first when it doesn't speak Ari's language.
     fn install(self: &Rc<Self>, skill: &Skill, button: &impl IsA<gtk4::Widget>) {
-        let language = self.ari.engine.language();
-        if speaks(&skill.languages, &language) {
+        let Some(question) = skills::language_question(&self.ari, skill) else {
             self.start_install(skill, button.upcast_ref());
             return;
-        }
-        let languages: Vec<String> = skill.languages.iter().map(|l| language_name(l)).collect();
+        };
         let confirm = adw::AlertDialog::builder()
             .heading(gettext("Language Not Supported"))
-            .body(
-                gettext("{skill} isn't available in {language}. It speaks {languages}, and answers in that. Install it anyway?")
-                    .replace("{skill}", &skill.name)
-                    .replace("{language}", &language_name(&language))
-                    .replace("{languages}", &languages.join(", ")),
-            )
+            .body(question)
             .close_response("cancel")
             .default_response("install")
             .build();
@@ -610,23 +564,11 @@ impl SkillsPage {
     /// they're filled in. An assistant is offered the job afterwards, once
     /// it has what it needs.
     fn set_up(self: &Rc<Self>, id: String, name: String, assistant: bool) {
-        let registry = self.ari.engine.skills.clone();
-        let locale = self.ari.engine.language();
-        let lookup = id.clone();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = page)]
             self,
             async move {
-                let unset = gio::spawn_blocking(move || {
-                    registry
-                        .needs_setup(&lookup)
-                        .then(|| just_installed(&registry, &lookup, &locale))
-                        .flatten()
-                })
-                .await
-                .ok()
-                .flatten();
-                let Some(skill) = unset else {
+                let Some(skill) = skills::unset(&page.ari, id.clone()).await else {
                     if assistant {
                         page.offer_assistant(&id, &name);
                     }
@@ -652,16 +594,11 @@ impl SkillsPage {
 
     /// Offer assistant `id` the job, if its settings now have what it needs.
     fn offer_when_set_up(self: &Rc<Self>, id: String, name: String) {
-        let registry = self.ari.engine.skills.clone();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = page)]
             self,
             async move {
-                let lookup = id.clone();
-                let unset = gio::spawn_blocking(move || registry.needs_setup(&lookup))
-                    .await
-                    .unwrap_or(true);
-                if !unset {
+                if skills::unset(&page.ari, id.clone()).await.is_none() {
                     page.offer_assistant(&id, &name);
                 }
             }
@@ -670,17 +607,10 @@ impl SkillsPage {
 
     /// A newly installed assistant, when none answers yet: offer it the job.
     fn offer_assistant(self: &Rc<Self>, id: &str, name: &str) {
-        let settings = &self.ari.settings;
-        let listed = self
-            .ari
-            .engine
-            .assistants
-            .list_assistants()
-            .iter()
-            .any(|a| a.id == id && a.provider == "api");
-        if !settings.string("assistant").is_empty() || !listed {
+        if !skills::wants_the_job(&self.ari, id) {
             return;
         }
+        let settings = &self.settings;
         let offer = adw::AlertDialog::builder()
             .heading(gettext("Use {} as Your Assistant?").replace("{}", name))
             .body(
@@ -732,12 +662,7 @@ impl SkillsPage {
         if skills.is_empty() {
             return;
         }
-        let registry = self.ari.engine.skills.clone();
-        let total = skills.len();
         // Worded out here: xgettext doesn't look inside glib::clone!.
-        let progress = gettext("Updating {skill} ({done} of {total})…");
-        let finished = ngettext("{} skill updated", "{} skills updated", total as u32)
-            .replace("{}", &total.to_string());
         let button = gettext("Update All");
         self.updates.set_button_label(None);
         self.list.set_sensitive(false);
@@ -746,29 +671,13 @@ impl SkillsPage {
             #[weak(rename_to = page)]
             self,
             async move {
-                let mut failure = None;
-                for (done, (id, name)) in skills.into_iter().enumerate() {
-                    page.updates.set_title(
-                        &progress
-                            .replace("{skill}", &name)
-                            .replace("{done}", &(done + 1).to_string())
-                            .replace("{total}", &total.to_string()),
-                    );
-                    let registry = registry.clone();
-                    match gio::spawn_blocking(move || registry.install_skill_update(&id)).await {
-                        Ok(Ok(_)) => {}
-                        Ok(Err(error)) => {
-                            failure.get_or_insert(error);
-                        }
-                        Err(_) => warn!(skill = name, "updating a skill panicked"),
-                    }
-                }
-                if page.ari.engine.reload_skills().await.is_err() {
-                    warn!("loading the installed skills panicked");
-                }
+                let said = skills::update_all(&page.ari, skills, |progress| {
+                    page.updates.set_title(&progress);
+                })
+                .await;
                 page.updates.set_button_label(Some(&button));
                 page.list.set_sensitive(true);
-                page.toast(&failure.map_or(finished, |error| describe(&error)));
+                page.toast(&said);
                 page.refresh();
             }
         ));
@@ -857,7 +766,7 @@ impl SkillsPage {
                 .title(gettext("About This Skill"))
                 .build();
             about.add_row(&self.description_row(skill));
-            for row in fact_rows(skill) {
+            for row in fact_rows(&self.ari, skill) {
                 about.add_row(&row);
             }
             let group = adw::PreferencesGroup::new();
@@ -876,7 +785,7 @@ impl SkillsPage {
             page.add(&intro);
             page.add(&actions);
             let info = adw::PreferencesGroup::new();
-            for row in fact_rows(skill) {
+            for row in fact_rows(&self.ari, skill) {
                 info.add(&row);
             }
             page.add(&info);
@@ -954,30 +863,21 @@ impl SkillsPage {
             .build();
         let spinner = adw::Spinner::builder().height_request(32).build();
         group.add(&spinner);
-        let registry = self.ari.engine.skills.clone();
         let id = id.to_string();
         glib::spawn_future_local(glib::clone!(
+            #[strong(rename_to = ari)]
+            self.ari,
             #[weak]
             group,
             #[weak]
             dialog,
             async move {
-                let preview =
-                    gio::spawn_blocking(move || registry.fetch_manifest_preview(&id)).await;
+                let preview = skills::preview(&ari, id).await;
                 group.remove(&spinner);
-                let body = match preview {
-                    Ok(Ok(manifest)) => manifest.body,
-                    // An older entry that never had one.
-                    Ok(Err(SkillRegistryError::ManifestUnavailable { .. })) => String::new(),
-                    Ok(Err(error)) => {
-                        dialog.add_toast(adw::Toast::new(&describe(&error)));
-                        String::new()
-                    }
-                    Err(_) => {
-                        warn!("fetching a skill's preview panicked");
-                        String::new()
-                    }
-                };
+                let body = preview.unwrap_or_else(|error| {
+                    dialog.add_toast(adw::Toast::new(&error));
+                    String::new()
+                });
                 group.set_visible(!body.trim().is_empty());
                 group.add(&markdown::widget(&body, 60));
             }
@@ -1040,7 +940,7 @@ impl SkillsPage {
             any = true;
         }
         if uses("navigation") {
-            let map = preferences::choice_combo(&self.ari.settings, "maps", &gettext("Map"), &MAPS);
+            let map = preferences::choice_combo(&self.settings, "maps", &gettext("Map"), &MAPS);
             map.set_subtitle(&gettext(
                 "Routes open on this map, and so do places when no app on this computer shows them.",
             ));
@@ -1120,7 +1020,7 @@ impl SkillsPage {
             #[weak]
             group,
             async move {
-                let apps = music::apps_here().await;
+                let apps = page.ari.engine.music.installed().await;
                 let has_cider = apps.contains("apple_music");
                 if has_cider {
                     group.set_description(Some(&with_cider));
@@ -1147,7 +1047,7 @@ impl SkillsPage {
             #[weak(rename_to = page)]
             self,
             move |row| {
-                page.choose_music(service, row.is_active());
+                page.ari.choose_music(service, row.is_active());
                 place.show_key(has_cider, service, row.is_active());
                 place.redraw(&page);
             }
@@ -1202,16 +1102,6 @@ impl SkillsPage {
         list.insert(&row, after + 1);
         slots.placed.push((service.to_string(), row));
         None
-    }
-
-    /// Keep `service` switched on or off, for this run and the next.
-    fn choose_music(&self, service: &str, on: bool) {
-        let mut chosen: HashMap<String, bool> = self.ari.settings.get("music-services");
-        chosen.insert(service.to_string(), on);
-        if let Err(error) = self.ari.settings.set("music-services", chosen.to_variant()) {
-            warn!(%error, service, "couldn't keep a music service switched");
-        }
-        self.ari.engine.music.choose(service, on);
     }
 
     /// The calendar account, opening Settings' page for it in place.
@@ -1287,8 +1177,7 @@ impl SkillsPage {
         dialog: &adw::PreferencesDialog,
         then: Option<Box<dyn FnOnce()>>,
     ) {
-        let registry = self.ari.engine.skills.clone();
-        let (id, locale) = (id.to_string(), self.ari.engine.language());
+        let id = id.to_string();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = page)]
             self,
@@ -1299,20 +1188,10 @@ impl SkillsPage {
             #[weak]
             dialog,
             async move {
-                let lookup = id.clone();
-                let fields =
-                    gio::spawn_blocking(move || registry.get_skill_settings(&lookup, &locale))
-                        .await;
-                let fields = match fields {
-                    Ok(Ok(fields)) => fields,
-                    Ok(Err(error)) => {
-                        dialog.add_toast(adw::Toast::new(&describe(&error)));
-                        if let Some(then) = then {
-                            then();
-                        }
-                        return;
-                    }
-                    Err(_) => {
+                let fields = match skills::fields(&page.ari, id.clone()).await {
+                    Ok(fields) => fields,
+                    Err(error) => {
+                        dialog.add_toast(adw::Toast::new(&error));
                         if let Some(then) = then {
                             then();
                         }
@@ -1325,7 +1204,7 @@ impl SkillsPage {
                         #[weak]
                         dialog,
                         move |error| {
-                            dialog.add_toast(adw::Toast::new(&saving_failed(&error)));
+                            dialog.add_toast(adw::Toast::new(&skills::saving_failed(&error)));
                         }
                     )),
                     said: Box::new(glib::clone!(
@@ -1383,9 +1262,13 @@ fn show_account(row: &adw::ActionRow, ari: &Ari) {
 
 /// The skill's version, author, licence, languages, what it uses and its
 /// website, those it has.
-fn fact_rows(skill: &Skill) -> Vec<adw::ActionRow> {
+fn fact_rows(ari: &Rc<Ari>, skill: &Skill) -> Vec<adw::ActionRow> {
     let languages: Vec<String> = skill.languages.iter().map(|l| language_name(l)).collect();
-    let uses: Vec<String> = skill.capabilities.iter().map(|c| capability(c)).collect();
+    let uses: Vec<String> = skill
+        .capabilities
+        .iter()
+        .map(|c| skills::capability(c))
+        .collect();
     let listed = |items: Vec<String>| (!items.is_empty()).then(|| items.join(", "));
     let facts = [
         (gettext("Version"), Some(skill.version.clone())),
@@ -1443,11 +1326,12 @@ fn fact_rows(skill: &Skill) -> Vec<adw::ActionRow> {
         .activatable(true)
         .build();
     report.add_suffix(&gtk4::Image::from_icon_name("go-next-symbolic"));
-    let (name, id) = (skill.name.clone(), skill.id.clone());
+    let (ari, name, id) = (ari.clone(), skill.name.clone(), skill.id.clone());
     report.connect_activated(move |row| {
         crate::content_report::open(
             row,
-            ari_voice::content_report::ReportKind::Skill,
+            &ari,
+            ReportKind::Skill,
             format!("{name} ({id})"),
             None,
             Some(id.clone()),
@@ -1529,277 +1413,6 @@ fn apply_cider_key(ari: &Rc<Ari>, dialog: &adw::PreferencesDialog, row: &adw::Pa
     }
     let (ari, dialog) = (ari.clone(), dialog.clone());
     glib::spawn_future_local(async move {
-        let (skill, key) = cider::KEY;
-        if let Err(error) = ari.engine.settings.set(skill, key, &typed, true).await {
-            dialog.add_toast(adw::Toast::new(&saving_failed(&error)));
-            return;
-        }
-        let checked = gio::spawn_blocking(move || Cider::new(Some(typed))?.check())
-            .await
-            .unwrap_or_else(|_| Err(cider::Error::Failed("the check panicked".to_string())));
-        let said = match checked {
-            Ok(()) => gettext("Cider took the key."),
-            Err(cider::Error::Refused) => gettext("Cider turned that key down."),
-            Err(cider::Error::NotRunning) => {
-                gettext("Key saved. Open Cider to check that it works.")
-            }
-            Err(error) => {
-                warn!(?error, "Cider didn't answer the key's check as expected");
-                gettext("Key saved, but Cider didn't answer as expected.")
-            }
-        };
-        dialog.add_toast(adw::Toast::new(&said));
+        dialog.add_toast(adw::Toast::new(&cider::keep_key(&ari, typed).await));
     });
-}
-
-pub fn saving_failed(error: &str) -> String {
-    gettext("Couldn't save this: {}").replace("{}", error)
-}
-
-/// The installed skills, with the updates the registry has for them. Updates
-/// that can't be checked leave the list as it is, with a note.
-fn installed(
-    registry: &SkillRegistry,
-    locale: &str,
-) -> Result<(Vec<Skill>, Option<String>), SkillRegistryError> {
-    let (updates, note) = match registry.check_for_updates() {
-        Ok(updates) => (
-            updates
-                .into_iter()
-                .map(|u| (u.id, u.available_version))
-                .collect::<HashMap<_, _>>(),
-            None,
-        ),
-        Err(error) => (
-            HashMap::new(),
-            Some(gettext("Couldn't check for updates: {}").replace("{}", &describe(&error))),
-        ),
-    };
-    let skills = registry
-        .list_installed()
-        .into_iter()
-        .map(|installed| {
-            let update = updates.get(&installed.id).cloned();
-            installed_skill(registry, installed, locale, update)
-        })
-        .collect();
-    Ok((skills, note))
-}
-
-/// Installed skill `id`, without asking the registry for updates.
-fn just_installed(registry: &SkillRegistry, id: &str, locale: &str) -> Option<Skill> {
-    let installed = registry
-        .list_installed()
-        .into_iter()
-        .find(|installed| installed.id == id)?;
-    Some(installed_skill(registry, installed, locale, None))
-}
-
-/// `installed` as the page lists it, with the registry's newer version
-/// when there's an `update`.
-fn installed_skill(
-    registry: &SkillRegistry,
-    installed: InstalledSkill,
-    locale: &str,
-    update: Option<String>,
-) -> Skill {
-    let manifest = registry.read_installed_manifest(&installed.id, locale);
-    if let Err(error) = &manifest {
-        warn!(%error, id = installed.id, "couldn't read an installed skill's manifest");
-    }
-    let manifest = manifest.ok();
-    Skill {
-        name: manifest
-            .as_ref()
-            .map_or_else(|| installed.id.clone(), |m| m.display_name.clone()),
-        description: manifest
-            .as_ref()
-            .map(|m| m.description.clone())
-            .unwrap_or_default(),
-        update,
-        version: installed.version,
-        installed: true,
-        missing: Vec::new(),
-        languages: installed.languages.clone(),
-        assistant: false,
-        author: manifest.as_ref().and_then(|m| m.author.clone()),
-        homepage: manifest.as_ref().and_then(|m| m.homepage.clone()),
-        license: manifest.as_ref().and_then(|m| m.license.clone()),
-        capabilities: manifest
-            .as_ref()
-            .map(|m| m.capabilities.clone())
-            .unwrap_or_default(),
-        body: manifest.map(|m: SkillManifest| m.body),
-        id: installed.id,
-    }
-}
-
-fn browse(
-    registry: &SkillRegistry,
-    locale: &str,
-) -> Result<(Vec<Skill>, Option<String>), SkillRegistryError> {
-    let skills = registry
-        .browse_registry()?
-        .into_iter()
-        .map(|entry: BrowseEntry| {
-            // What an installed one's page folds away; the rest fetch theirs
-            // when their page opens.
-            let body = entry
-                .installed
-                .then(|| registry.read_installed_manifest(&entry.id, locale).ok())
-                .flatten()
-                .map(|manifest| manifest.body);
-            let (name, description) = match entry.localizations.get(locale) {
-                Some(local) => (
-                    local.display_name.clone().unwrap_or(entry.display_name),
-                    local.description.clone(),
-                ),
-                None => (entry.display_name, entry.description),
-            };
-            Skill {
-                version: entry.version,
-                installed: entry.installed,
-                update: None,
-                missing: entry.missing_capabilities,
-                languages: entry.languages,
-                assistant: entry.skill_type == "assistant",
-                author: entry.author,
-                homepage: entry.homepage,
-                license: entry.license,
-                body,
-                capabilities: entry.capabilities,
-                name,
-                description,
-                id: entry.id,
-            }
-        })
-        .collect();
-    Ok((skills, None))
-}
-
-/// Whether `skill` answers a search for `query`: by its name or its id, as on
-/// Android.
-fn matches(skill: &Skill, query: &str) -> bool {
-    let query = query.trim().to_lowercase();
-    skill.name.to_lowercase().contains(&query) || skill.id.to_lowercase().contains(&query)
-}
-
-/// Whether a skill listing `languages` speaks `language`. One that lists
-/// none speaks any.
-fn speaks(languages: &[String], language: &str) -> bool {
-    languages.is_empty() || languages.iter().any(|l| l.eq_ignore_ascii_case(language))
-}
-
-/// Why a skill store call failed, in words for the user.
-pub fn describe(error: &SkillRegistryError) -> String {
-    match error {
-        SkillRegistryError::Network { .. } => {
-            gettext("Couldn't reach the skill registry. Check your connection.")
-        }
-        SkillRegistryError::BadStatus { .. } => {
-            gettext("The skill registry isn't available right now. Try again later.")
-        }
-        SkillRegistryError::TooLarge { .. } => gettext("This skill is too large to install."),
-        SkillRegistryError::Integrity { .. } => {
-            gettext("This skill couldn't be verified, so it wasn't installed.")
-        }
-        SkillRegistryError::Registry { .. } => {
-            gettext("Couldn't read the skill registry. Try again.")
-        }
-        SkillRegistryError::NotFound { .. } => gettext("The registry no longer has that skill."),
-        SkillRegistryError::NotInstalled { .. } => gettext("That skill isn't installed."),
-        SkillRegistryError::Manifest { .. } | SkillRegistryError::ManifestUnavailable { .. } => {
-            gettext("Couldn't read the skill's description.")
-        }
-        SkillRegistryError::TrustKey { .. } => {
-            gettext("Ari's signing key is damaged. Reinstall Ari.")
-        }
-        SkillRegistryError::Store { message } => {
-            gettext("Couldn't change the installed skills: {}").replace("{}", message)
-        }
-        SkillRegistryError::UnsupportedEngine { .. } => {
-            gettext("This skill needs a newer version of Ari.")
-        }
-    }
-}
-
-/// What a skill needs that this computer can't do, in words for the user.
-fn needs(missing: &[String]) -> String {
-    let names: Vec<String> = missing.iter().map(|name| capability(name)).collect();
-    gettext("Not available in Ari for Linux. Needs {}.").replace("{}", &names.join(", "))
-}
-
-fn capability(name: &str) -> String {
-    match name {
-        "http" => gettext("the internet"),
-        "location" => gettext("your location"),
-        "notifications" => gettext("notifications"),
-        "launch_app" => gettext("opening apps"),
-        "clipboard" => gettext("the clipboard"),
-        "tts" => gettext("speaking aloud"),
-        "storage_kv" => gettext("storage"),
-        "calendar" => gettext("your calendar"),
-        "tasks" => gettext("your task lists"),
-        "authorize" => gettext("signing in to an account"),
-        "media_control" => gettext("media controls"),
-        "media_services" => gettext("music services"),
-        "critical_alert" => gettext("alerts that ring"),
-        "alarm" => gettext("alarms"),
-        "navigation" => gettext("directions"),
-        "send_message" => gettext("sending messages"),
-        "contacts" => gettext("your contacts"),
-        "reply" => gettext("replying to messages"),
-        other => other.to_string(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn langs(codes: &[&str]) -> Vec<String> {
-        codes.iter().map(|c| c.to_string()).collect()
-    }
-
-    #[test]
-    fn a_search_finds_a_skill_by_its_name_or_its_id() {
-        let weather = Skill {
-            id: "dev.heyari.weather".into(),
-            name: "Meteo".into(),
-            description: "Umbrellas".into(),
-            version: "0.2.4".into(),
-            installed: false,
-            update: None,
-            missing: Vec::new(),
-            languages: Vec::new(),
-            assistant: false,
-            author: None,
-            homepage: None,
-            license: None,
-            body: None,
-            capabilities: Vec::new(),
-        };
-        for found in ["", "met", "METEO", " meteo ", "weather"] {
-            assert!(matches(&weather, found), "{found:?}");
-        }
-        for missed in ["timer", "umbrella"] {
-            assert!(!matches(&weather, missed), "{missed:?}");
-        }
-    }
-
-    #[test]
-    fn a_skill_speaks_a_language_it_lists() {
-        assert!(speaks(&langs(&["en", "it"]), "it"));
-        assert!(speaks(&langs(&["EN"]), "en"));
-    }
-
-    #[test]
-    fn a_skill_does_not_speak_a_language_it_leaves_out() {
-        assert!(!speaks(&langs(&["en"]), "it"));
-    }
-
-    #[test]
-    fn a_skill_listing_no_languages_speaks_any() {
-        assert!(speaks(&[], "it"));
-    }
 }

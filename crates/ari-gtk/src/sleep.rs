@@ -6,9 +6,9 @@
 
 use std::sync::{Arc, Weak};
 
+use ari_desktop_core::i18n::gettext;
 use ari_devices::Network;
 use futures_util::{StreamExt, stream};
-use gettextrs::gettext;
 use tokio::runtime::Handle;
 use tracing::{info, warn};
 use zbus::OwnedFd;

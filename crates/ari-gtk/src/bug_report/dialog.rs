@@ -5,32 +5,34 @@ use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use ari_desktop_core::ari::Ari;
+use ari_desktop_core::bug_report::{self, Facts, Gathered, Written, label, summary};
+use ari_desktop_core::i18n::{gettext, size};
 use ari_voice::bug_report::filed::FiledReport;
-use ari_voice::bug_report::send::{self, SendOutcome};
 use ari_voice::bug_report::{
-    self as bug, Attachment, AttachmentKind, BugReport, Gathered as Staged, Offer, Platform,
+    self as bug, Attachment, AttachmentKind, Gathered as Staged, Platform,
 };
-use gettextrs::{gettext, ngettext};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 use libadwaita::prelude::*;
 use tracing::warn;
 
-use super::{Facts, Gathered};
-use crate::ari::Ari;
+use crate::app::App;
+use crate::computer;
 
 const WIDTH: i32 = 640;
 const HEIGHT: i32 = 820;
 
 /// Open the form over Ari's window. `stack_trace` is the last run's panic,
 /// when the crash prompt opened it.
-pub fn open(ari: &Rc<Ari>, stack_trace: Option<String>) {
-    let Some(app) = crate::ari::app() else { return };
-    let window = ari.present(&app);
-    let ari = ari.clone();
+pub fn open(app: &Rc<App>, stack_trace: Option<String>) {
+    let window = app.present();
+    let ari = app.ari().clone();
     glib::spawn_future_local(async move {
-        let (facts, gathered) = super::collect(&ari).await;
+        let shot = super::screenshot(window.gtk()).await;
+        let (facts, gathered) =
+            bug_report::collect(&ari, computer::read(), computer::now(), shot).await;
         let form = Form::new(&ari, facts, gathered, stack_trace);
         form.dialog.present(Some(window.gtk()));
     });
@@ -38,46 +40,6 @@ pub fn open(ari: &Rc<Ari>, stack_trace: Option<String>) {
 
 fn staging_dir() -> PathBuf {
     glib::user_cache_dir().join("ari").join("bug-report")
-}
-
-fn now_ms() -> i64 {
-    glib::real_time() / 1000
-}
-
-fn label(kind: AttachmentKind) -> String {
-    match kind {
-        AttachmentKind::Log => gettext("Scrubbed Log"),
-        AttachmentKind::Screenshot => gettext("Screenshot"),
-        AttachmentKind::Conversation => gettext("This Conversation"),
-        AttachmentKind::Commands => gettext("Command Recordings"),
-        AttachmentKind::WakeAudio => gettext("Wake Word Recordings"),
-        AttachmentKind::AllAudio => gettext("All Recordings"),
-    }
-}
-
-fn size(bytes: u64) -> String {
-    glib::format_size(bytes).to_string()
-}
-
-/// "3 recordings · 1.1 MB": a reporter deciding whether to hand over their
-/// own voice deserves to know how much of it there is.
-fn summary(offer: &Offer) -> String {
-    let count = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
-    let with_size = |what: String| {
-        gettext("{what} · {size}")
-            .replace("{what}", &what)
-            .replace("{size}", &size(offer.bytes))
-    };
-    match offer.kind {
-        AttachmentKind::Log => with_size(gettext("Keys and addresses removed")),
-        AttachmentKind::Screenshot => gettext("The window as it looks now"),
-        AttachmentKind::Conversation => ngettext("{n} message", "{n} messages", count(offer.files))
-            .replace("{n}", &offer.files.to_string()),
-        _ => with_size(
-            ngettext("{n} recording", "{n} recordings", count(offer.files))
-                .replace("{n}", &offer.files.to_string()),
-        ),
-    }
 }
 
 /// A text field of a few lines.
@@ -452,59 +414,31 @@ impl Form {
         page(&gettext("Before You Send"), &content)
     }
 
-    fn report(&self) -> BugReport {
-        let note = text_of(&self.private_note).trim().to_string();
-        BugReport {
-            install_id: super::install_id(&self.ari.settings),
-            platform: Platform::Linux,
-            description: text_of(&self.description).trim().to_string(),
-            private_note: Some(note).filter(|n| !n.is_empty()),
-            stack_trace: self.stack_trace.clone(),
-            app: self.facts.app.clone(),
-            setup: self.facts.setup.clone(),
-            device: self.facts.device.clone(),
-            skills: self.facts.skills.clone(),
-            attachments: self.staged.borrow().clone(),
-        }
-    }
-
     fn send(self: &Rc<Self>, button: &gtk4::Button, spinner: &adw::Spinner, error: &gtk4::Label) {
-        let report = self.report();
+        let written = Written {
+            description: text_of(&self.description),
+            private_note: text_of(&self.private_note),
+            stack_trace: self.stack_trace.clone(),
+            attachments: self.staged.borrow().clone(),
+        };
         button.set_sensitive(false);
         spinner.set_visible(true);
         error.set_visible(false);
         let form = self.clone();
         let (button, spinner, error) = (button.clone(), spinner.clone(), error.clone());
         glib::spawn_future_local(async move {
-            let description = report.description.clone();
-            let outcome = gio::spawn_blocking(move || send::send(&report))
-                .await
-                .unwrap_or_else(|_| SendOutcome::Failed("sending panicked".into()));
+            let settings = &form.ari.settings;
+            let sent = bug_report::send(settings, Platform::Linux, &form.facts, written).await;
             spinner.set_visible(false);
             button.set_sensitive(true);
-            match outcome {
-                SendOutcome::Filed(filed) => {
+            match sent {
+                Ok(report) => {
                     bug::clear_staging(&staging_dir());
-                    // Kept before the page changes: the delete token exists
-                    // nowhere else.
-                    let record = FiledReport::new(filed, &description, now_ms());
-                    super::filed::remember(&form.ari.settings, record.clone());
-                    let sent = form.sent_page(&record);
+                    let sent = form.sent_page(&report);
                     form.pages.replace(&[sent]);
                 }
-                SendOutcome::Rejected(reason) => {
-                    warn!(reason, "the bug report was refused");
-                    error.set_label(
-                        &gettext("That report wasn't accepted: {reason}. Change it and try again.")
-                            .replace("{reason}", &reason),
-                    );
-                    error.set_visible(true);
-                }
-                SendOutcome::Failed(reason) => {
-                    warn!(reason, "the bug report couldn't be sent");
-                    error.set_label(&gettext(
-                        "Couldn't reach Ari's server. Check your connection and try again.",
-                    ));
+                Err(words) => {
+                    error.set_label(&words);
                     error.set_visible(true);
                 }
             }

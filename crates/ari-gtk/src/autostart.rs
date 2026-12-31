@@ -10,12 +10,13 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use gettextrs::gettext;
+use ari_desktop_core::APP_ID;
+use ari_desktop_core::i18n::gettext;
 use gtk4::gio::prelude::*;
 use gtk4::{gio, glib};
 use tracing::{info, warn};
 
-use crate::{APP_ID, hyprland};
+use crate::hyprland;
 
 pub const KEY: &str = "start-at-login";
 
