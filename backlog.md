@@ -218,8 +218,8 @@ The pages, as in the prototype:
 - [x] The Messages skill can't be installed on the desktop: it needs to send messages, look up contacts and reply to live chats, and the desktop offers none of them. Offer all three, so it installs and Matrix works as on the phone.
 - [x] **(engine)** The desktop has no address book. Ask Ari on the paired phone for a person's numbers and addresses, by name only and never the whole list.
 - [x] **(engine)** SMS and Signal go through the paired phone, as do WhatsApp, Telegram, Slack and Messenger when Loft isn't there. The phone sends the SMS or opens the app with the message ready, and Ari says where to finish it.
-- [ ] WhatsApp, Telegram, Slack and Messenger go through Loft's Connected Apps when Loft is installed and paired, with nobody pressing send, and with neither Loft nor a phone, Ari names both. Settings get a place for Loft's pairing code (`docs/ari-messaging-reply.md` in the Loft folder).
-- [ ] Matrix is sent by the skill itself, which can't write to encrypted chats. Offer Loft's Element as the other route.
+- [x] WhatsApp, Telegram, Slack and Messenger go through Loft's Connected Apps when Loft is installed and paired, with nobody pressing send, and with neither Loft nor a phone, Ari names both. Settings get a place for Loft's pairing code (`docs/ari-messaging-reply.md` in the Loft folder).
+- [x] Matrix is sent by the skill itself, which can't write to encrypted chats. Offer Loft's Element as the other route.
 - [x] Email opens the mail app with the address and message filled in. The address comes from the skill's remembered list, then the phone, then from asking; "Remember addresses", off by default, saves what the user types (ari-skills).
 - [x] **(engine)** With no phone paired, Ari says a message needs one before asking what to say or whether to send it, not after you've said yes.
 - [x] Check whether a Matrix message fails once Ari can see contacts: the skill looks the person up there first, and no contact has a Matrix entry (ari-skills, read from the code and not run).
@@ -368,7 +368,7 @@ Keith's check: Ari installs from FriendlyHub and passes the checks of stages 1 t
 
 - [ ] Flatpak build of every dependency from source (ONNX Runtime, sherpa-onnx, TFLite Micro), except LiteRT-LM: Google's prebuilt library, pinned by version and checksum.
 - [ ] Flatpak manifest.
-- [ ] Sandbox pass: every feature works through portals with only the permissions the manifest grants. The Hyprland offer needs `--filesystem=xdg-config/hypr`, or falls back to showing the line to copy. Barge-in has to find PipeWire's echo canceller through PulseAudio's device list, the only one the sandbox sees: checked on the host, not yet inside it. Paired devices over Bluetooth talk to BlueZ on the system bus, so the manifest needs `--system-talk-name=org.bluez`; there's no portal for it. The wake vote reads logind's `LockedHint` (`--system-talk-name=org.freedesktop.login1`) and, on GNOME, Mutter's idle monitor (`--talk-name=org.gnome.Mutter.IdleMonitor`).
+- [ ] Sandbox pass: every feature works through portals with only the permissions the manifest grants. The Hyprland offer needs `--filesystem=xdg-config/hypr`, or falls back to showing the line to copy. Barge-in has to find PipeWire's echo canceller through PulseAudio's device list, the only one the sandbox sees: checked on the host, not yet inside it. Paired devices over Bluetooth talk to BlueZ on the system bus, so the manifest needs `--system-talk-name=org.bluez`; there's no portal for it. Loft's Connected Apps need `--talk-name=chat.loft.Loft`. The wake vote reads logind's `LockedHint` (`--system-talk-name=org.freedesktop.login1`) and, on GNOME, Mutter's idle monitor (`--talk-name=org.gnome.Mutter.IdleMonitor`).
 - [ ] AppStream release notes and screenshots.
 - [ ] Release process: version tags, and CHANGELOG `[Unreleased]` turned into the version.
 - [ ] Publish on FriendlyHub.

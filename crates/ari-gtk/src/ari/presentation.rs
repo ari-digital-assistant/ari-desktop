@@ -29,6 +29,7 @@ use crate::cards::{self, Look, now_ms};
 use crate::cider::{self, Cider};
 use crate::conversation::Attachment;
 use crate::links::{SEARCH_ENGINES, directions, geo, link, place, wants_position};
+use crate::loft;
 use crate::mpris::{self, Command, Outcome};
 
 /// How late a deadline can be noticed and still ring. Later than this, the
@@ -121,8 +122,8 @@ impl Ari {
             self.open(url.clone(), gettext("I couldn't open that link."));
             said = Some(gettext("Opening that link."));
         }
-        if envelope.unsendable.is_some() {
-            said = Some(no_phone());
+        if let Some(service) = &envelope.unsendable {
+            said = Some(no_way_to_send(service, self.engine.loft.connected()));
         }
         if let Some(media) = &envelope.media {
             said = Some(self.media(media).await);
@@ -240,14 +241,30 @@ impl Ari {
         (fix.status == LocationStatus::Ok).then_some((fix.lat, fix.lon))
     }
 
-    /// Open `message` in the mail app if it's an email, or send it through a
-    /// paired phone. What to say, going by what the phone did rather than what
-    /// the skill asked for.
+    /// Open `message` in the mail app if it's an email, send it through Loft
+    /// if it's for one of its chats, or else through a paired phone. What to
+    /// say, going by what they did rather than what the skill asked for.
     async fn message(self: &Rc<Self>, message: &MessageAction) -> String {
         if let Some(link) = messages::email_link(message) {
             self.open(link, gettext("I couldn't open your mail app."));
             return gettext("Your email is ready in your mail app. Press send there.");
         }
+        let service = message.service.as_deref().unwrap_or_default();
+        if let Some(chat) = &message.chat {
+            let sent = self.engine.loft.send(chat.clone(), message.text.clone());
+            return match sent.await {
+                Ok(()) => sent_to(message),
+                Err(refusal) => refusal.words(service),
+            };
+        }
+        let said = self.message_by_phone(message, service).await;
+        match &message.detour {
+            Some(why) => format!("{said} {why}"),
+            None => said,
+        }
+    }
+
+    async fn message_by_phone(&self, message: &MessageAction, service: &str) -> String {
         let Some(devices) = self.devices.get() else {
             return gettext("I can't send that message from this computer.");
         };
@@ -262,13 +279,12 @@ impl Ari {
                 return gettext("I can't reach {}, so your message hasn't gone.")
                     .replace("{}", &phone);
             }
-            Some(Delivery::NoPhone) => return no_phone(),
+            Some(Delivery::NoPhone) => {
+                return no_way_to_send(service, self.engine.loft.connected());
+            }
         };
         match outcome {
-            DraftOutcome::Sent => match &message.recipient_label {
-                Some(name) => gettext("Sent your message to {}.").replace("{}", name),
-                None => gettext("Sent your message."),
-            },
+            DraftOutcome::Sent => sent_to(message),
             // Translators: {app} is a messaging app, {phone} the user's phone.
             DraftOutcome::Ready { app } => {
                 gettext("Your message is ready in {app} on {phone}. Press send there.")
@@ -1072,11 +1088,28 @@ fn missed(title: &str) {
     app.send_notification(None, &notification);
 }
 
-/// Why a message that takes a phone can't go when none is paired.
-fn no_phone() -> String {
-    gettext(
-        "Your phone has to send that one. Pair it with this computer in Settings, under Devices.",
-    )
+fn sent_to(message: &MessageAction) -> String {
+    match &message.recipient_label {
+        Some(name) => gettext("Sent your message to {}.").replace("{}", name),
+        None => gettext("Sent your message."),
+    }
+}
+
+/// With no phone paired, what a message by `service` takes. `loft`: whether
+/// it's connected, and so hasn't got that service.
+fn no_way_to_send(service: &str, loft: bool) -> String {
+    let takes = match (loft::covers(service), loft) {
+        (false, _) => gettext(
+            "Your phone has to send that one. Pair it with this computer in Settings, under Devices.",
+        ),
+        (true, false) => gettext(
+            "Loft or your phone has to send that one. Connect Loft or pair your phone in Settings, under Devices.",
+        ),
+        (true, true) => gettext(
+            "Loft or your phone has to send that one. Add {} to Loft, or pair your phone in Settings, under Devices.",
+        ),
+    };
+    takes.replace("{}", loft::app_name(service))
 }
 
 /// Whether an app on the computer opens `geo:` links. The portal knows, even
