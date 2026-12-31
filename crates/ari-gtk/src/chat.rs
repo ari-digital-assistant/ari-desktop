@@ -1053,7 +1053,10 @@ impl Drawer {
             content.remove(&child);
         }
         if !message.text.is_empty() || message.attachments.is_empty() {
+            // Vertical, since a horizontal box gives a table the height it needs
+            // at its narrowest.
             let bubble = gtk4::Box::builder()
+                .orientation(gtk4::Orientation::Vertical)
                 .css_classes(["bubble"])
                 .halign(if message.from_user {
                     gtk4::Align::End
