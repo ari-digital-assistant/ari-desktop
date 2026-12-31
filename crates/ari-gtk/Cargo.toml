@@ -37,12 +37,9 @@ zbus = { version = "6.5", default-features = false, features = ["tokio"] }
 rustix = { version = "1.1.6", features = ["net"] }
 serde_json.workspace = true
 tracing.workspace = true
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # API keys and other secret skill settings: the Secret portal inside Flatpak,
 # the Secret Service outside it.
 oo7 = { version = "0.7.3", default-features = false, features = ["tokio", "native_crypto"] }
-# Assistants answer in markdown.
-pulldown-cmark = { version = "0.13.6", default-features = false }
 # Alert sounds. GTK's own media playback is built on GStreamer, but drawing
 # through it from a sound with no window broke the window's drawing; this
 # plays audio only.

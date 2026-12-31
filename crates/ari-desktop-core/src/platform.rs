@@ -58,7 +58,9 @@ pub struct Services {
     /// The app here that sends messages in the user's chats, where there is
     /// one.
     pub messenger: Option<Arc<dyn Messenger>>,
-    pub radio: Arc<dyn Radio>,
+    /// This computer's Bluetooth. None in an app that can't pair devices
+    /// yet: Ari then doesn't look for any, or open the network to them.
+    pub radio: Option<Arc<dyn Radio>>,
 }
 
 /// Where a copy of Ari keeps what it ships beside its code.

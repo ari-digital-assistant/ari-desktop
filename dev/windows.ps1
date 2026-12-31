@@ -20,6 +20,13 @@ cargo build --package $Package
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 Pop-Location
 
+# Ari's place in the Start menu, until it has an installer.
+if ($Package -eq 'ari-windows') {
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\Ari.lnk")
+    $shortcut.TargetPath = "$repo\target\debug\$Package.exe"
+    $shortcut.Save()
+}
+
 $log = "$root\$Package.log"
 Set-Content $log '' -NoNewline
 $quoted = $Arguments | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }

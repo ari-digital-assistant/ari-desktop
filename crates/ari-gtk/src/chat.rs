@@ -5,20 +5,21 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use ari_desktop_core::APP_ID;
+use ari_desktop_core::chat::{Greeting, Offer, greeting, sent};
 use ari_desktop_core::composer::{Command, History, matching};
 use ari_desktop_core::conversation::{Attachment, Input, Message};
 use ari_desktop_core::downloads::Download;
-use ari_desktop_core::i18n::{gettext, ngettext};
+use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::pages::SettingsPage;
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
 
-use ari_engine::message_rows::{self, Elapsed, Sent};
-use ari_engine::welcome::{DayPart, Face, Suggestion, Welcome};
+use ari_engine::message_rows::{self, Sent};
+use ari_engine::welcome::Welcome;
 use tokio::sync::watch;
 
 use crate::markdown;
-use crate::settings::SettingsPage;
 
 /// A card drawn as it is now, by its id, or None once it has gone.
 pub type CardWidget = Box<dyn Fn(&str) -> Option<gtk4::Widget>>;
@@ -432,12 +433,7 @@ impl ChatPage {
         }
         let mut placed = self.placed.borrow_mut();
         let before = placed.last();
-        // One from before times were kept counts as sent with the one before.
-        let at_ms = message.at_ms.or(before.map(|b| b.sent.at_ms)).unwrap_or(0);
-        let sent = Sent {
-            from_user: message.from_user,
-            at_ms,
-        };
+        let sent = sent(message, before.map(|b| b.sent));
         let pair: Vec<Sent> = before.map(|b| b.sent).into_iter().chain([sent]).collect();
         let rows = message_rows::rows(&pair);
         let row = *rows.last().expect("one row for each message");
@@ -448,7 +444,7 @@ impl ChatPage {
         let first = self.messages.first_child().is_none();
         let divider = row.divider && message.at_ms.is_some();
         if divider {
-            let label = divider_label(at_ms);
+            let label = divider_label(sent.at_ms);
             label.set_margin_top(if first { 0 } else { 18 });
             self.messages.append(&label);
         }
@@ -700,9 +696,7 @@ impl ChatPage {
             .set_visible(self.messages.first_child().is_none() && !self.thinking.is_visible());
     }
 
-    /// Draw the empty conversation's `welcome`. Bare, it says so and offers
-    /// the skills; ready, it greets the user and offers things to ask. Either
-    /// offers to chat only while `can_chat`.
+    /// Draw the empty conversation's `welcome`.
     pub fn show_welcome(&self, welcome: &Welcome, can_chat: bool) {
         while let Some(child) = self.empty.first_child() {
             self.empty.remove(&child);
@@ -713,28 +707,11 @@ impl ChatPage {
                 .pixel_size(64)
                 .build(),
         );
-        let (title, line) = match welcome.face {
-            // No emoji: many Linux systems have no font to draw one.
-            Face::Bare => (
-                gettext("Hi, I'm Ari"),
-                gettext(
-                    "I'm pretty bare-bones right now. Add a few skills and I'll actually be useful.",
-                ),
-            ),
-            Face::Ready => (
-                greeting(welcome),
-                if can_chat {
-                    gettext("Ask me anything, or try…")
-                } else {
-                    // Translators: phrases to say or click follow it.
-                    gettext("Try saying…")
-                },
-            ),
-        };
+        let Greeting { title, line, offer } = greeting(welcome, can_chat);
         self.empty.append(&centred(&title, "title-1"));
         self.empty.append(&centred(&line, "dim-label"));
-        match welcome.face {
-            Face::Bare => {
+        match offer {
+            Offer::Skills { or } => {
                 let browse = gtk4::Button::builder()
                     .label(gettext("Browse Skills"))
                     .halign(gtk4::Align::Center)
@@ -743,25 +720,16 @@ impl ChatPage {
                 let open = self.offers.browse_skills.clone();
                 browse.connect_clicked(move |_| open());
                 self.empty.append(&browse);
-                let line = if can_chat {
-                    gettext("…or just type below. I can chat and answer questions right away.")
-                } else {
-                    gettext("…or just type below.")
-                };
-                self.empty.append(&centred(&line, "dim-label"));
+                self.empty.append(&centred(&or, "dim-label"));
             }
-            Face::Ready => {
+            Offer::Ask(things) => {
                 let chips = gtk4::FlowBox::builder()
                     .selection_mode(gtk4::SelectionMode::None)
                     .halign(gtk4::Align::Center)
                     .column_spacing(10)
                     .row_spacing(10)
                     .build();
-                for suggestion in &welcome.suggestions {
-                    let text = match suggestion {
-                        Suggestion::RememberName => gettext("Remember my name"),
-                        Suggestion::Example(text) => text.clone(),
-                    };
+                for text in things {
                     let chip = gtk4::Button::builder()
                         .label(&text)
                         .css_classes(["pill"])
@@ -834,22 +802,6 @@ impl ChatPage {
             downloads.set_visible(rows.first_child().is_some());
         });
     }
-}
-
-/// The greeting: by name and part of the day once Ari knows the name.
-fn greeting(welcome: &Welcome) -> String {
-    let Some(name) = &welcome.name else {
-        return gettext("Hi, I'm Ari");
-    };
-    match welcome.day_part {
-        // Translators: {} is the user's name.
-        DayPart::Morning => gettext("Good morning, {}"),
-        // Translators: {} is the user's name.
-        DayPart::Afternoon => gettext("Good afternoon, {}"),
-        // Translators: {} is the user's name.
-        DayPart::Evening => gettext("Good evening, {}"),
-    }
-    .replace("{}", name)
 }
 
 fn centred(text: &str, class: &str) -> gtk4::Label {
@@ -932,26 +884,16 @@ fn divider_label(at_ms: i64) -> gtk4::Label {
 
 /// How long ago `at_ms` was, as a divider says it.
 pub fn ago(at_ms: i64) -> String {
-    match message_rows::elapsed(at_ms, ari_desktop_core::now_ms()) {
-        // Translators: a divider in the conversation, over what was just sent.
-        Elapsed::Now => gettext("Now"),
-        Elapsed::Minutes(n) => {
-            ngettext("{} minute ago", "{} minutes ago", n).replace("{}", &n.to_string())
-        }
-        Elapsed::Hours(n) => {
-            ngettext("{} hour ago", "{} hours ago", n).replace("{}", &n.to_string())
-        }
-        Elapsed::Yesterday => gettext("Yesterday"),
-        Elapsed::Days(n) => ngettext("{} day ago", "{} days ago", n).replace("{}", &n.to_string()),
-        Elapsed::Date => glib::DateTime::from_unix_local(at_ms / 1000)
+    ari_desktop_core::chat::ago(at_ms, || {
+        glib::DateTime::from_unix_local(at_ms / 1000)
             // Translators: a divider over messages a week old or more: the
             // abbreviated month and the day, "Dec 12". Reorder for your
             // language ("%-d %b" gives "12 dic"); see GLib's
             // g_date_time_format for the codes.
             .and_then(|date| date.format(&gettext("%b %-d")))
             .map(|date| date.to_string())
-            .unwrap_or_default(),
-    }
+            .unwrap_or_default()
+    })
 }
 
 fn cloud_reminder(browse: Rc<dyn Fn()>) -> gtk4::Box {

@@ -14,6 +14,7 @@ use ari_desktop_core::conversation::Message;
 use ari_desktop_core::downloads::Download;
 use ari_desktop_core::i18n::gettext;
 use ari_desktop_core::main_loop::MainLoop;
+use ari_desktop_core::pages::{Page, SettingsPage};
 use ari_desktop_core::platform::{Choice, Installed, Place, Platform, Question, Screen, Services};
 use ari_desktop_core::settings::Settings;
 use ari_engine::welcome::Welcome;
@@ -38,10 +39,9 @@ use crate::keyring::Keyring;
 use crate::location::Location;
 use crate::loft::Loft;
 use crate::presence::Presence;
-use crate::settings::SettingsPage;
 use crate::shortcut::{self, Shortcuts};
 use crate::system::{Desktop, MusicApps};
-use crate::window::{Page, Window};
+use crate::window::Window;
 use crate::{bug_report, content_report, first_run, whats_new};
 
 pub struct App {
@@ -444,7 +444,7 @@ fn services(tokio: &Handle, loft: Arc<Loft>) -> Services {
         in_use: Arc::new(move || presence.in_use()),
         music: Arc::new(MusicApps),
         messenger: Some(loft),
-        radio: Radio::new(tokio.clone()),
+        radio: Some(Radio::new(tokio.clone())),
     }
 }
 

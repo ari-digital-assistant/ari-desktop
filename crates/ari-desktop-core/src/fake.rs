@@ -77,7 +77,7 @@ pub fn services() -> Services {
         in_use: Arc::new(|| false),
         music: Arc::new(Nothing),
         messenger: None,
-        radio: Arc::new(Nothing),
+        radio: Some(Arc::new(Nothing)),
     }
 }
 

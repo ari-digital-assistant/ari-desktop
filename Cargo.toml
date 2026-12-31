@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/ari-desktop-core", "crates/ari-gtk"]
+members = ["crates/ari-desktop-core", "crates/ari-gtk", "crates/ari-windows"]
+# What builds on Linux. The Windows app builds there: `just windows ari-windows`.
+default-members = ["crates/ari-desktop-core", "crates/ari-gtk"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1,0 +1,48 @@
+[package]
+name = "ari-windows"
+description = "Ari for Windows, with WinUI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Empty on any other system, where the crate has nothing to build.
+[target.'cfg(windows)'.dependencies]
+ari-desktop-core.workspace = true
+ari-devices.workspace = true
+ari-engine.workspace = true
+ari-runtime.workspace = true
+ari-skill-loader.workspace = true
+futures-util = { workspace = true, features = ["alloc"] }
+tokio.workspace = true
+tracing.workspace = true
+url = "2.5.9"
+# WinUI 3. A preview whose names still change, so it stays at one version and
+# each update is a change of its own.
+windows-reactor = "=0.101.0"
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_Security_Credentials",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+# The program's icon, its name in Task Manager and its manifest.
+winresource = "0.1.34"

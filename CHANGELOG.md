@@ -289,3 +289,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Skills find people in your paired phone's contacts, so "text Gail" knows which Gail and
   her number. Ari asks the phone for the name you said, never for the whole list, and only
   if Ari on the phone may see your contacts.
+- Ari for Windows has started, for Windows 11 on Intel and AMD computers. So far it has the
+  main window, typed chat with the built-in skills, an icon in the taskbar's corner that
+  keeps Ari running once the window is closed, and Start at Login. Its other pages say that
+  they aren't there yet.

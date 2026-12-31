@@ -5,6 +5,8 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use serde::Serialize;
+
 /// How assistant answers should sound, in the user's words.
 pub const PERSONALITY: &str = "personality";
 /// Whether the user may talk over Ari in a conversation.
@@ -14,7 +16,8 @@ pub const HANDOFF: &str = "ask-cloud-assistant";
 /// First run's pick of a cloud assistant, until one is installed.
 pub const CLOUD_PENDING: &str = "cloud-assistant-pending";
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
 pub enum Value {
     Switch(bool),
     Number(i64),

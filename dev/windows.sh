@@ -36,6 +36,11 @@ copy() {
     if [ "$repo" = ari-desktop ] && [ -f "$here/$repo/.cargo/config.toml" ]; then
         GIT_INDEX_FILE="$index" git -C "$here/$repo" add --force .cargo/config.toml
     fi
+    # The translations, compiled here: Windows has no msgfmt. They land where
+    # Ari looks for them, beside the folder it's built in.
+    if [ "$repo" = ari-desktop ]; then
+        GIT_INDEX_FILE="$index" git -C "$here/$repo" add --force target/share/locale
+    fi
     commit="$(git -C "$here/$repo" commit-tree -m "Files as they are on the laptop" \
         "$(GIT_INDEX_FILE="$index" git -C "$here/$repo" write-tree)")"
     rm "$index"
@@ -46,6 +51,7 @@ copy() {
 }
 
 copy_all() {
+    just --justfile "$here/ari-desktop/Justfile" locales
     # The engine's tests read ari-skills' manifests.
     for repo in ari-engine ari-skills ari-desktop; do
         copy "$repo" &

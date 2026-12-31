@@ -269,16 +269,16 @@ Keith's check: one command on the laptop builds Ari's command-line tool on the W
 
 Keith's check: Ari opens from the Start menu, "what time is it" gets an answer, closing the window leaves Ari in the tray, and the conversation is still there after a restart.
 
-- [ ] A prototype of the main window, the settings and the command bar in Windows' style, for Keith to approve before they're built.
-- [ ] The Windows app itself (`crates/ari-windows`), with `windows-reactor` fixed at one version. It's a preview whose names still change, so each update is a change of its own.
-- [ ] The app tells Windows that its text is UTF-8. Without that, someone whose user folder has an accent in it, such as "Zoë", gets no voice from Ari and a slower on-device assistant.
-- [ ] Opening Ari again shows the window that's already there.
-- [ ] A tray icon to open Ari, ask it something, or quit. Without one, `windows-reactor` closes the app along with its last window.
-- [ ] Start at login, on by default, with a setting to turn it off.
-- [ ] Settings kept in a file, and API keys in Windows Credential Manager.
-- [ ] Main window with the sidebar, the conversation and the composer, following Windows' light or dark choice and accent colour.
-- [ ] The conversation shows recent messages and brings in older ones on request. The library's own list for long conversations crashed in testing.
-- [ ] Message bubbles, time dividers, streamed answers, Markdown with tables, slash commands, the right-click menu, and suggestions while the conversation is empty.
+- [x] A prototype of the main window, the settings and the command bar in Windows' style, for Keith to approve before they're built.
+- [x] The Windows app itself (`crates/ari-windows`), with `windows-reactor` fixed at one version. It's a preview whose names still change, so each update is a change of its own.
+- [x] The app tells Windows that its text is UTF-8. Without that, someone whose user folder has an accent in it, such as "Zoë", gets no voice from Ari and a slower on-device assistant.
+- [x] Opening Ari again shows the window that's already there.
+- [x] A tray icon to open Ari, ask it something, or quit. Without one, `windows-reactor` closes the app along with its last window.
+- [x] Start at login, on by default, with a setting to turn it off.
+- [x] Settings kept in a file, and API keys in Windows Credential Manager.
+- [x] Main window with the sidebar, the conversation and the composer, following Windows' light or dark choice and accent colour.
+- [x] The conversation shows recent messages and brings in older ones on request. The library's own list for long conversations crashed in testing.
+- [x] Message bubbles, time dividers, streamed answers, Markdown with tables, slash commands, the right-click menu, and suggestions while the conversation is empty.
 
 ### Stage 11.4: Skills, assistants and settings
 
@@ -288,6 +288,7 @@ Keith's check: install Coin flip from the Skills page and "flip a coin" answers;
 - [ ] The settings pages, each added with the stage that needs it. General, Conversation and Assistant come first.
 - [ ] Remembered facts, with delete and Forget All.
 - [ ] Export and import settings, with files that also load on Linux and Android.
+- [ ] Main Menu, with About Ari: the version, the licence and the credits.
 
 ### Stage 11.5: Cards, timers, alarms and actions
 
@@ -307,7 +308,7 @@ Keith's check: the shortcut opens the command bar, "set a timer for ten minutes 
 - [ ] Microphone, open only while Ari is listening. If Windows' privacy settings block it, Ari says so and opens the right page.
 - [ ] Speech model downloads, and the on-device or cloud choice.
 - [ ] Command bar over other apps, closing on Esc or when another app is used. When the wake word opens it, Windows doesn't let it take the keyboard, so typing needs a click first.
-- [ ] A shortcut that opens it from anywhere and can be changed. Choose what it starts as (ask Keith): Win+A opens Windows' own quick settings, and Ctrl+Alt+A types á on a UK keyboard.
+- [ ] A shortcut that opens it from anywhere and can be changed. It starts as Win+Alt+A.
 - [ ] Ari's voices, with previews.
 - [ ] Mic button in the main window, and dictation into the text field.
 - [ ] Talking over Ari, with the engine taking Ari's own voice out of the microphone. It needs a real microphone and speakers, which the virtual machine doesn't have.
@@ -329,6 +330,7 @@ Keith's check: with the phone and the Windows machine paired, "Hey Ari" near bot
 - [ ] Bluetooth, through Windows' own. Testing it on the virtual machine needs a USB Bluetooth adapter.
 - [ ] Tell whether someone is using the computer, and tell the phone before it sleeps or shuts down.
 - [ ] Messages and contacts through the paired phone, as on Linux.
+- [ ] Keep more than about ten paired devices. Windows Credential Manager holds 2,560 bytes under one name, and all of them are saved together.
 
 ### Stage 11.9: The user's own data
 

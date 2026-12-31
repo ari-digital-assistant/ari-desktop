@@ -1,105 +1,26 @@
-//! Settings: the pages the sidebar lists once its Settings row is picked,
-//! under Android's section headings, and where those pages show.
+//! Settings: the icons of the pages the sidebar lists once its Settings row
+//! is picked, and where those pages show.
 
-use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::pages::SettingsPage;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Section {
-    App,
-    Listening,
-    Ai,
-    Debug,
-}
-
-impl Section {
-    pub fn title(self) -> String {
-        match self {
-            Section::App => gettext("App Settings"),
-            Section::Listening => gettext("Listening & Speech"),
-            Section::Ai => gettext("AI"),
-            Section::Debug => gettext("Debug"),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SettingsPage {
-    General,
-    Devices,
-    Calendar,
-    WakeWord,
-    Voice,
-    Conversation,
-    SpeechToText,
-    Assistant,
-    AutoUpdate,
-    Developer,
-    Debug,
-}
-
-impl SettingsPage {
-    /// In the order the sidebar lists them.
-    pub const ALL: [SettingsPage; 11] = [
-        SettingsPage::General,
-        SettingsPage::Devices,
-        SettingsPage::Calendar,
-        SettingsPage::WakeWord,
-        SettingsPage::Voice,
-        SettingsPage::Conversation,
-        SettingsPage::SpeechToText,
-        SettingsPage::Assistant,
-        SettingsPage::AutoUpdate,
-        SettingsPage::Developer,
-        SettingsPage::Debug,
-    ];
-
-    pub fn section(self) -> Section {
-        match self {
-            SettingsPage::General | SettingsPage::Devices | SettingsPage::Calendar => Section::App,
-            SettingsPage::WakeWord | SettingsPage::Voice | SettingsPage::Conversation => {
-                Section::Listening
-            }
-            SettingsPage::SpeechToText | SettingsPage::Assistant | SettingsPage::AutoUpdate => {
-                Section::Ai
-            }
-            SettingsPage::Developer | SettingsPage::Debug => Section::Debug,
-        }
-    }
-
-    pub fn title(self) -> String {
-        match self {
-            SettingsPage::General => gettext("General"),
-            SettingsPage::Devices => gettext("Devices"),
-            SettingsPage::Calendar => gettext("Calendar & Tasks"),
-            SettingsPage::WakeWord => gettext("Wake Word"),
-            SettingsPage::Voice => gettext("Voice"),
-            SettingsPage::Conversation => gettext("Conversation"),
-            SettingsPage::SpeechToText => gettext("Speech to Text"),
-            SettingsPage::Assistant => gettext("Assistant"),
-            SettingsPage::AutoUpdate => gettext("Auto-Update"),
-            SettingsPage::Developer => gettext("Developer"),
-            SettingsPage::Debug => gettext("Debug"),
-        }
-    }
-
-    pub fn icon(self) -> &'static str {
-        match self {
-            SettingsPage::General => "preferences-system-symbolic",
-            SettingsPage::Devices => "phone-symbolic",
-            SettingsPage::Calendar => "x-office-calendar-symbolic",
-            SettingsPage::WakeWord => "microphone-sensitivity-high-symbolic",
-            SettingsPage::Voice => "audio-speakers-symbolic",
-            SettingsPage::Conversation => "chat-message-new-symbolic",
-            SettingsPage::SpeechToText => "media-view-subtitles-symbolic",
-            SettingsPage::Assistant => "starred-symbolic",
-            SettingsPage::AutoUpdate => "software-update-available-symbolic",
-            SettingsPage::Developer => "applications-engineering-symbolic",
-            SettingsPage::Debug => "dialog-information-symbolic",
-        }
+/// `page`'s icon in the sidebar.
+pub fn icon(page: SettingsPage) -> &'static str {
+    match page {
+        SettingsPage::General => "preferences-system-symbolic",
+        SettingsPage::Devices => "phone-symbolic",
+        SettingsPage::Calendar => "x-office-calendar-symbolic",
+        SettingsPage::WakeWord => "microphone-sensitivity-high-symbolic",
+        SettingsPage::Voice => "audio-speakers-symbolic",
+        SettingsPage::Conversation => "chat-message-new-symbolic",
+        SettingsPage::SpeechToText => "media-view-subtitles-symbolic",
+        SettingsPage::Assistant => "starred-symbolic",
+        SettingsPage::AutoUpdate => "software-update-available-symbolic",
+        SettingsPage::Developer => "applications-engineering-symbolic",
+        SettingsPage::Debug => "dialog-information-symbolic",
     }
 }
 

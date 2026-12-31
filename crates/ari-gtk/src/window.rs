@@ -9,6 +9,7 @@ use std::rc::{Rc, Weak};
 use ari_desktop_core::APP_ID;
 use ari_desktop_core::bug_report::TESTING;
 use ari_desktop_core::i18n::gettext;
+use ari_desktop_core::pages::{Page, SettingsPage};
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 use libadwaita as adw;
@@ -18,42 +19,24 @@ use crate::app::App;
 use crate::chat::ChatPage;
 use crate::preferences;
 use crate::remembered::Remembered;
-use crate::settings::{SettingsHost, SettingsPage};
+use crate::settings::{self, SettingsHost};
 use crate::skills::SkillsPage;
 use crate::timers::TimersPage;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Page {
-    Conversation,
-    Timers,
-    Skills,
+/// `page`'s name in the content stack.
+fn name(page: Page) -> &'static str {
+    match page {
+        Page::Conversation => "conversation",
+        Page::Timers => "timers",
+        Page::Skills => "skills",
+    }
 }
 
-impl Page {
-    const ALL: [Page; 3] = [Page::Conversation, Page::Timers, Page::Skills];
-
-    fn name(self) -> &'static str {
-        match self {
-            Page::Conversation => "conversation",
-            Page::Timers => "timers",
-            Page::Skills => "skills",
-        }
-    }
-
-    fn title(self) -> String {
-        match self {
-            Page::Conversation => gettext("Conversation"),
-            Page::Timers => gettext("Timers and Alarms"),
-            Page::Skills => gettext("Skills"),
-        }
-    }
-
-    fn icon(self) -> &'static str {
-        match self {
-            Page::Conversation => "chat-message-new-symbolic",
-            Page::Timers => "alarm-symbolic",
-            Page::Skills => "view-grid-symbolic",
-        }
+fn icon(page: Page) -> &'static str {
+    match page {
+        Page::Conversation => "chat-message-new-symbolic",
+        Page::Timers => "alarm-symbolic",
+        Page::Skills => "view-grid-symbolic",
     }
 }
 
@@ -138,7 +121,7 @@ impl Window {
                 Page::Skills => skills.root.clone().upcast(),
                 Page::Timers => timers.root.clone().upcast(),
             };
-            content.add_named(&child, Some(page.name()));
+            content.add_named(&child, Some(name(page)));
         }
         let settings_page = adw::Bin::new();
         content.add_named(&settings_page, Some(SETTINGS));
@@ -185,7 +168,7 @@ impl Window {
             .vexpand(true)
             .build();
         for page in Page::ALL {
-            pages.append(&sidebar_row(page.icon(), &page.title()));
+            pages.append(&sidebar_row(icon(page), &page.title()));
         }
         let open_settings = gtk4::ListBox::builder()
             .css_classes(["navigation-sidebar"])
@@ -397,7 +380,7 @@ impl Window {
 
     fn show_page(&self, page: Page) {
         self.navigation.pop_to_tag(ROOT);
-        self.content.set_visible_child_name(page.name());
+        self.content.set_visible_child_name(name(page));
         // Built again each time, so let the last one go.
         self.settings_page.set_child(None::<&gtk4::Widget>);
         self.page.set(page);
@@ -530,7 +513,7 @@ fn settings_list() -> gtk4::ListBox {
         .css_classes(["navigation-sidebar"])
         .build();
     for page in SettingsPage::ALL {
-        list.append(&sidebar_row(page.icon(), &page.title()));
+        list.append(&sidebar_row(settings::icon(page), &page.title()));
     }
     let sections = SettingsPage::ALL.map(SettingsPage::section);
     list.set_header_func(move |row, before| {

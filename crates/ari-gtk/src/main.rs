@@ -56,8 +56,8 @@ mod window;
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use ari_desktop_core::bug_report::{TESTING, crash, log_file};
-use ari_desktop_core::{APP_ID, i18n, store};
+use ari_desktop_core::bug_report::{TESTING, crash};
+use ari_desktop_core::{APP_ID, i18n, logging, store};
 use clap::Parser;
 use gtk4::gio::prelude::ApplicationCommandLineExt;
 use gtk4::prelude::*;
@@ -88,7 +88,7 @@ struct Args {
 }
 
 fn main() -> glib::ExitCode {
-    start_logging();
+    logging::start(glib::user_state_dir().join("ari"));
 
     // Parsed here so that `--help`, `--version` and a mistyped flag are
     // answered on the terminal that ran this, before anything starts. The
@@ -204,54 +204,10 @@ fn main() -> glib::ExitCode {
     gtk.run()
 }
 
-/// Show Ari's words in the user's language. The translations are in
-/// `share/locale` beside the `bin` this runs from: `/usr` or `/app` once
-/// installed, and `target/` in development, where `just run` puts them.
+/// Show Ari's words in the user's language.
 fn use_translations() {
-    let locales = std::env::current_exe()
-        .ok()
-        .and_then(|exe| Some(exe.parent()?.parent()?.join("share").join("locale")));
-    let Some(locales) = locales else {
-        warn!("can't find where Ari is installed; the window will be in English");
-        return;
-    };
     let languages = glib::language_names();
-    i18n::init(
-        &locales,
-        languages.iter().map(|name| name.to_string()).collect(),
-    );
-}
-
-/// The log, to the terminal, and in testing builds to a file a bug report
-/// can carry as well.
-fn start_logging() {
-    use tracing_subscriber::prelude::*;
-    let filter =
-        || tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
-    let file = TESTING
-        .then(
-            || match log_file::open(glib::user_state_dir().join("ari")) {
-                Ok(file) => Some(file),
-                Err(error) => {
-                    eprintln!("Ari's log file couldn't be opened: {error}");
-                    None
-                }
-            },
-        )
-        .flatten()
-        .map(|file| {
-            tracing_subscriber::fmt::layer()
-                .with_ansi(false)
-                .with_writer(std::sync::Mutex::new(file))
-                .with_filter(filter())
-        });
-    tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().with_filter(filter()))
-        .with(file)
-        .init();
-    if TESTING {
-        crash::record_panics();
-    }
+    i18n::init(languages.iter().map(|name| name.to_string()).collect());
 }
 
 fn load_style() {

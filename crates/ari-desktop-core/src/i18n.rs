@@ -18,14 +18,23 @@ struct Words {
     catalog: Option<Catalog>,
 }
 
-/// Use the first of `languages` Ari's windows are translated into, from the
-/// folder `locales`. They're the user's, most wanted first, as the system
-/// names them ("it_IT.UTF-8", "it-IT"). Until this is called every word is in
-/// English.
-pub fn init(locales: &Path, languages: Vec<String>) {
+/// Use the first of `languages` Ari's windows are translated into. They're
+/// the user's, most wanted first, as the system names them ("it_IT.UTF-8",
+/// "it-IT"). Until this is called every word is in English.
+///
+/// The translations are in `share/locale` beside the folder this runs from:
+/// `/usr` or `/app` once installed on Linux, and `target/` in development.
+pub fn init(languages: Vec<String>) {
+    let locales = std::env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.parent()?.join("share").join("locale")));
+    let Some(locales) = locales else {
+        warn!("can't find where Ari is installed; the window will be in English");
+        return;
+    };
     let catalog = languages
         .iter()
-        .map(|name| Lookup::of(name, locales))
+        .map(|name| Lookup::of(name, &locales))
         .find_map(|lookup| match lookup {
             Lookup::English => Some(None),
             Lookup::Found(catalog) => Some(Some(catalog)),

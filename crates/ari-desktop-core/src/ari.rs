@@ -26,6 +26,7 @@ use ari_devices::handoff::Exchange;
 use ari_devices::standby::Item;
 use ari_runtime::skills::SkillRegistryError;
 use ari_voice::session::{ActionOutcome, CardPressed, SessionState};
+use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tracing::{info, warn};
 
@@ -41,9 +42,10 @@ use crate::i18n::{gettext, ngettext};
 use crate::main_loop::{MainLoop, Timer, background};
 use crate::model_updates::ModelUpdate;
 use crate::platform::{
-    Action, Audio, Held, Installed, Notification, Opened, Place, Platform, Player, Priority,
+    Action, Audio, Held, Installed, Notification, Opened, Place, Platform, Player, Priority, Radio,
     Screen, System,
 };
+use crate::secrets::Secrets;
 use crate::settings::{self, Settings, Value};
 use crate::speech_out::SpeechOut;
 use crate::{
@@ -274,23 +276,10 @@ impl Ari {
         });
         let starting = ari.clone();
         ari.main_loop.spawn(async move {
-            let weak = Rc::downgrade(&starting);
-            let told = move |told| {
-                if let Some(ari) = weak.upgrade() {
-                    ari.told(told);
-                }
-            };
-            let devices =
-                Devices::start(&starting.main_loop, &tokio, secrets, radio, &computer, told);
-            match devices.await {
-                Ok(devices) => {
-                    starting.engine.attach_devices(devices.network());
-                    starting.system.warn_before_sleep(devices.network());
-                    let _ = starting.devices.set(devices);
-                    // What's on standby, now there's a phone to tell.
-                    starting.schedule();
-                }
-                Err(error) => warn!(error, "paired devices won't start"),
+            if let Some(radio) = radio {
+                starting
+                    .start_devices(tokio, secrets, radio, computer)
+                    .await;
             }
             starting.devices_started();
         });
@@ -312,6 +301,32 @@ impl Ari {
         model_updates::follow(&ari);
         bug_report::filed::follow(&ari);
         Ok(ari)
+    }
+
+    /// Link this computer to the paired devices.
+    async fn start_devices(
+        self: &Rc<Self>,
+        tokio: Handle,
+        secrets: Arc<dyn Secrets>,
+        radio: Arc<dyn Radio>,
+        computer: String,
+    ) {
+        let weak = Rc::downgrade(self);
+        let told = move |told| {
+            if let Some(ari) = weak.upgrade() {
+                ari.told(told);
+            }
+        };
+        match Devices::start(&self.main_loop, &tokio, secrets, radio, &computer, told).await {
+            Ok(devices) => {
+                self.engine.attach_devices(devices.network());
+                self.system.warn_before_sleep(devices.network());
+                let _ = self.devices.set(devices);
+                // What's on standby, now there's a phone to tell.
+                self.schedule();
+            }
+            Err(error) => warn!(error, "paired devices won't start"),
+        }
     }
 
     /// Look for skill updates a minute after starting, then daily. Fetching

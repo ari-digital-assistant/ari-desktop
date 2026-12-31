@@ -11,6 +11,7 @@ use ari_desktop_core::downloads::Download;
 use ari_desktop_core::i18n::gettext;
 use ari_desktop_core::links::SEARCH_ENGINES;
 use ari_desktop_core::llm_models;
+use ari_desktop_core::pages::SettingsPage;
 use ari_desktop_core::providers::{self, LANGUAGES, language_name};
 use ari_desktop_core::settings::{BARGE_IN, CLOUD_PENDING, HANDOFF, PERSONALITY};
 use ari_desktop_core::skills::saving_failed;
@@ -31,7 +32,7 @@ use crate::backup;
 use crate::computer;
 use crate::fields::{self, Changed};
 use crate::hyprland::Block;
-use crate::settings::{SettingsHost, SettingsPage};
+use crate::settings::SettingsHost;
 use crate::shortcut;
 use crate::{
     autostart, calendar_page, hyprland, model_facts, model_updates, pairing, recordings, tuning,
