@@ -263,7 +263,7 @@ Keith's check: one command on the laptop builds Ari's command-line tool on the W
 - [x] A command that copies the code to the Windows machine, unfinished changes included, builds it there, starts it on the desktop and shows its log.
 - [x] **(engine)** Build the engine on Windows and pass its tests there.
 - [x] **(engine)** Build the voice library on Windows, for the wake word, speech recognition and Ari's voices (`native/voice`). The engine opens its files by the names Windows gives them.
-- [/] Build and test the engine and the shared crate on Windows in CI, on every push.
+- [x] Build and test the engine and the shared crate on Windows in CI, on every push.
 
 ### Stage 11.3: Main window and typed chat
 
