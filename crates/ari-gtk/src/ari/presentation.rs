@@ -257,6 +257,14 @@ impl Ari {
                 Err(refusal) => refusal.words(service),
             };
         }
+        let said = self.message_by_phone(message, service).await;
+        match &message.detour {
+            Some(why) => format!("{said} {why}"),
+            None => said,
+        }
+    }
+
+    async fn message_by_phone(&self, message: &MessageAction, service: &str) -> String {
         let Some(devices) = self.devices.get() else {
             return gettext("I can't send that message from this computer.");
         };
@@ -1080,7 +1088,6 @@ fn missed(title: &str) {
     app.send_notification(None, &notification);
 }
 
-/// Why a message that takes a phone can't go when none is paired.
 fn sent_to(message: &MessageAction) -> String {
     match &message.recipient_label {
         Some(name) => gettext("Sent your message to {}.").replace("{}", name),

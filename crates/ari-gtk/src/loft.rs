@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ari_engine::connected_apps::{Chat, ChatKind, ConnectedApps, Found};
+use ari_engine::connected_apps::{Chat, ChatKind, ConnectedApps, Found, Refused};
 use gettextrs::gettext;
 use tokio::runtime::Handle;
 use tokio::sync::OnceCell;
@@ -138,6 +138,30 @@ impl Refusal {
             Self::BadCode | Self::Failed => {
                 gettext("{} couldn't send your message, so it hasn't gone.")
             }
+        };
+        words.replace("{}", app_name(service))
+    }
+
+    /// What to say of a message by `service` that met this on the way, once
+    /// it has gone to the phone instead.
+    fn detour(self, service: &str) -> String {
+        let words = match self {
+            Self::Unreachable => {
+                gettext("I couldn't send it through Loft, because Loft didn't open.")
+            }
+            Self::NotPaired => gettext(
+                "I couldn't send it through Loft, because Loft doesn't know Ari any more. Connect it again in Settings, under Devices.",
+            ),
+            Self::Disabled => gettext(
+                "I couldn't send it through Loft, because Loft isn't letting other apps send messages. You can turn that on in its settings, under Connected Apps.",
+            ),
+            Self::SignedOut => gettext(
+                "I couldn't send it through Loft, because {} is waiting for you to sign in there.",
+            ),
+            Self::Busy => {
+                gettext("I couldn't send it through Loft, because you're using {} there.")
+            }
+            _ => gettext("I couldn't send it through Loft, because {} had a problem there."),
         };
         words.replace("{}", app_name(service))
     }
@@ -435,10 +459,17 @@ impl ConnectedApps for Loft {
             })
     }
 
-    fn find(&self, service: &str, name: &str) -> Result<Found, String> {
+    fn find(&self, service: &str, name: &str) -> Result<Found, Refused> {
         self.tokio
             .block_on(self.find_chats(service, name))
-            .map_err(|refusal| refusal.words(service))
+            .map_err(|refusal| Refused {
+                alone: refusal.words(service),
+                by_phone: refusal.detour(service),
+            })
+    }
+
+    fn no_chat(&self) -> String {
+        gettext("I couldn't send it through Loft, because I didn't find the chat there.")
     }
 }
 
@@ -776,7 +807,10 @@ mod tests {
         let (_runtime, loft, _, _served) = loft(WHATSAPP, Some("NotSignedIn"), Some("token"));
         assert_eq!(
             loft.find("whatsapp", "gail").unwrap_err(),
-            "WhatsApp is waiting for you to sign in to it in Loft, so your message hasn't gone."
+            Refused {
+                alone: "WhatsApp is waiting for you to sign in to it in Loft, so your message hasn't gone.".into(),
+                by_phone: "I couldn't send it through Loft, because WhatsApp is waiting for you to sign in there.".into(),
+            }
         );
     }
 
@@ -851,7 +885,7 @@ mod tests {
         let (_runtime, loft, _, _served) = loft(WHATSAPP, None, Some("old"));
         assert!(loft.connected());
         assert_eq!(
-            loft.find("whatsapp", "gail").unwrap_err(),
+            loft.find("whatsapp", "gail").unwrap_err().alone,
             "Loft doesn't know Ari any more, so your message hasn't gone. Connect it again in Settings, under Devices."
         );
         assert!(!loft.connected());

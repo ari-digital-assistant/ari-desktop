@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: ari-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/ari-digital-assistant/ari-desktop/"
 "issues\n"
-"POT-Creation-Date: 2026-12-28 12:32+0000\n"
+"POT-Creation-Date: 2026-12-31 08:00+0000\n"
 "PO-Revision-Date: 2026-11-24 12:08+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: Italian\n"
@@ -230,7 +230,7 @@ msgid "I couldn't open the map."
 msgstr "Non riesco ad aprire la mappa."
 
 #: crates/ari-gtk/src/ari/presentation.rs:155
-#: crates/ari-gtk/src/ari/presentation.rs:261
+#: crates/ari-gtk/src/ari/presentation.rs:269
 msgid "I can't send that message from this computer."
 msgstr "Non posso inviare quel messaggio da questo computer."
 
@@ -242,7 +242,7 @@ msgstr "Non riesco ad aprire la tua app di posta."
 msgid "Your email is ready in your mail app. Press send there."
 msgstr "La tua email è pronta nell'app di posta. Premi invia lì."
 
-#: crates/ari-gtk/src/ari/presentation.rs:267
+#: crates/ari-gtk/src/ari/presentation.rs:275
 msgid ""
 "I couldn't confirm your message went. Check your phone before asking again, "
 "because it may still go."
@@ -250,114 +250,114 @@ msgstr ""
 "Non so se il tuo messaggio è partito. Controlla il telefono prima di "
 "richiedermelo, perché potrebbe ancora partire."
 
-#: crates/ari-gtk/src/ari/presentation.rs:271
+#: crates/ari-gtk/src/ari/presentation.rs:279
 #, rust-format
 msgid "I can't reach {}, so your message hasn't gone."
 msgstr "Non riesco a raggiungere {}, quindi il tuo messaggio non è partito."
 
-#: crates/ari-gtk/src/ari/presentation.rs:282
+#: crates/ari-gtk/src/ari/presentation.rs:290
 #, rust-format
 msgid "Your message is ready in {app} on {phone}. Press send there."
 msgstr "Il tuo messaggio è pronto in {app} su {phone}. Premi invia lì."
 
-#: crates/ari-gtk/src/ari/presentation.rs:287
+#: crates/ari-gtk/src/ari/presentation.rs:295
 #, rust-format
 msgid "Your message is ready in {app} on {phone}. Choose who it's for there."
 msgstr ""
 "Il tuo messaggio è pronto in {app} su {phone}. Scegli lì a chi inviarlo."
 
-#: crates/ari-gtk/src/ari/presentation.rs:292
+#: crates/ari-gtk/src/ari/presentation.rs:300
 #, rust-format
 msgid "Your message is ready on {}. Choose where to send it there."
 msgstr "Il tuo messaggio è pronto su {}. Scegli lì dove inviarlo."
 
-#: crates/ari-gtk/src/ari/presentation.rs:296
+#: crates/ari-gtk/src/ari/presentation.rs:304
 #, rust-format
 msgid "Your message is waiting on {}. Tap its notification to finish it."
 msgstr "Il tuo messaggio ti aspetta su {}. Tocca la notifica per completarlo."
 
-#: crates/ari-gtk/src/ari/presentation.rs:300
+#: crates/ari-gtk/src/ari/presentation.rs:308
 #, rust-format
 msgid "{app} isn't on {phone}, so your message hasn't gone."
 msgstr ""
 "{app} non è installata su {phone}, quindi il tuo messaggio non è partito."
 
-#: crates/ari-gtk/src/ari/presentation.rs:305
+#: crates/ari-gtk/src/ari/presentation.rs:313
 #, rust-format
 msgid "{} couldn't get your message ready."
 msgstr "{} non è riuscito a preparare il tuo messaggio."
 
-#: crates/ari-gtk/src/ari/presentation.rs:313
+#: crates/ari-gtk/src/ari/presentation.rs:321
 msgid "What would you like me to play?"
 msgstr "Cosa devo riprodurre?"
 
-#: crates/ari-gtk/src/ari/presentation.rs:317
+#: crates/ari-gtk/src/ari/presentation.rs:325
 msgid "I can't play music by name on this computer."
 msgstr "Su questo computer non posso riprodurre musica per nome."
 
-#: crates/ari-gtk/src/ari/presentation.rs:325
+#: crates/ari-gtk/src/ari/presentation.rs:333
 msgid "Paused."
 msgstr "In pausa."
 
-#: crates/ari-gtk/src/ari/presentation.rs:326
+#: crates/ari-gtk/src/ari/presentation.rs:334
 msgid "Resumed."
 msgstr "Riprendo."
 
-#: crates/ari-gtk/src/ari/presentation.rs:327
+#: crates/ari-gtk/src/ari/presentation.rs:335
 msgid "Skipped."
 msgstr "Vado avanti."
 
-#: crates/ari-gtk/src/ari/presentation.rs:328
+#: crates/ari-gtk/src/ari/presentation.rs:336
 msgid "Going back."
 msgstr "Torno indietro."
 
-#: crates/ari-gtk/src/ari/presentation.rs:329
+#: crates/ari-gtk/src/ari/presentation.rs:337
 msgid "Stopped."
 msgstr "Ho fermato la musica."
 
-#: crates/ari-gtk/src/ari/presentation.rs:330
+#: crates/ari-gtk/src/ari/presentation.rs:338
 msgid "Muted."
 msgstr "Audio disattivato."
 
-#: crates/ari-gtk/src/ari/presentation.rs:331
+#: crates/ari-gtk/src/ari/presentation.rs:339
 msgid "Unmuted."
 msgstr "Audio riattivato."
 
-#: crates/ari-gtk/src/ari/presentation.rs:334
+#: crates/ari-gtk/src/ari/presentation.rs:342
 #, rust-format
 msgid "Volume set to {}%."
 msgstr "Volume impostato al {}%."
 
-#: crates/ari-gtk/src/ari/presentation.rs:336
+#: crates/ari-gtk/src/ari/presentation.rs:344
 msgid "Nothing's playing right now."
 msgstr "Non c'è niente in riproduzione."
 
-#: crates/ari-gtk/src/ari/presentation.rs:339
+#: crates/ari-gtk/src/ari/presentation.rs:347
 msgid "The media player didn't answer."
 msgstr "Il lettore multimediale non risponde."
 
-#: crates/ari-gtk/src/ari/presentation.rs:358
-#: crates/ari-gtk/src/ari/presentation.rs:396
+#: crates/ari-gtk/src/ari/presentation.rs:366
+#: crates/ari-gtk/src/ari/presentation.rs:404
 msgid "Cider couldn't play that."
 msgstr "Cider non è riuscito a riprodurlo."
 
-#: crates/ari-gtk/src/ari/presentation.rs:370
+#: crates/ari-gtk/src/ari/presentation.rs:378
 msgid "I couldn't start Cider."
 msgstr "Non sono riuscita ad avviare Cider."
 
 #. Translators: a song now playing, by name and singer.
-#: crates/ari-gtk/src/ari/presentation.rs:381
+#: crates/ari-gtk/src/ari/presentation.rs:389
 #, rust-format
 msgid "Playing {title} by {artist} on Apple Music."
 msgstr "Riproduco {title} di {artist} su Apple Music."
 
-#: crates/ari-gtk/src/ari/presentation.rs:385
+#: crates/ari-gtk/src/ari/presentation.rs:393
 msgid "Cider didn't answer. Check that its API is on in Cider's settings."
 msgstr ""
 "Cider non ha risposto. Controlla che la sua API sia attiva nelle "
 "impostazioni di Cider."
 
-#: crates/ari-gtk/src/ari/presentation.rs:388
+#: crates/ari-gtk/src/ari/presentation.rs:396
 msgid ""
 "Cider turned down Ari's access key. Make a new one in Cider and add it on "
 "the Music skill's page."
@@ -365,7 +365,7 @@ msgstr ""
 "Cider ha rifiutato la chiave di accesso di Ari. Creane una nuova in Cider e "
 "aggiungila nella pagina della skill Musica."
 
-#: crates/ari-gtk/src/ari/presentation.rs:391
+#: crates/ari-gtk/src/ari/presentation.rs:399
 msgid ""
 "Cider wants an access key. Make one in Cider and add it on the Music skill's "
 "page."
@@ -373,28 +373,28 @@ msgstr ""
 "Cider chiede una chiave di accesso. Creane una in Cider e aggiungila nella "
 "pagina della skill Musica."
 
-#: crates/ari-gtk/src/ari/presentation.rs:393
+#: crates/ari-gtk/src/ari/presentation.rs:401
 msgid "I couldn't find that on Apple Music."
 msgstr "Non l'ho trovato su Apple Music."
 
-#: crates/ari-gtk/src/ari/presentation.rs:406
-#: crates/ari-gtk/src/ari/presentation.rs:408
-#: crates/ari-gtk/src/ari/presentation.rs:422
+#: crates/ari-gtk/src/ari/presentation.rs:414
+#: crates/ari-gtk/src/ari/presentation.rs:416
+#: crates/ari-gtk/src/ari/presentation.rs:430
 msgid "I couldn't set that alarm."
 msgstr "Non riesco a impostare la sveglia."
 
-#: crates/ari-gtk/src/ari/presentation.rs:654
-#: crates/ari-gtk/src/ari/presentation.rs:958
-#: crates/ari-gtk/src/ari/presentation.rs:981
-#: crates/ari-gtk/src/ari/presentation.rs:1011
+#: crates/ari-gtk/src/ari/presentation.rs:662
+#: crates/ari-gtk/src/ari/presentation.rs:966
+#: crates/ari-gtk/src/ari/presentation.rs:989
+#: crates/ari-gtk/src/ari/presentation.rs:1019
 msgid "Stop"
 msgstr "Ferma"
 
-#: crates/ari-gtk/src/ari/presentation.rs:962 crates/ari-gtk/src/timers.rs:79
+#: crates/ari-gtk/src/ari/presentation.rs:970 crates/ari-gtk/src/timers.rs:79
 msgid "Alarm"
 msgstr "Sveglia"
 
-#: crates/ari-gtk/src/ari/presentation.rs:999
+#: crates/ari-gtk/src/ari/presentation.rs:1007
 #: crates/ari-gtk/src/calendar_page.rs:252
 #: crates/ari-gtk/src/content_report.rs:131 crates/ari-gtk/src/pairing.rs:169
 #: crates/ari-gtk/src/preferences.rs:889 crates/ari-gtk/src/recordings.rs:147
@@ -406,20 +406,20 @@ msgstr "Sveglia"
 msgid "Cancel"
 msgstr "Annulla"
 
-#: crates/ari-gtk/src/ari/presentation.rs:1078
+#: crates/ari-gtk/src/ari/presentation.rs:1086
 msgid "Missed while your computer was off or asleep."
 msgstr "Persa mentre il computer era spento o in sospensione."
 
-#: crates/ari-gtk/src/ari/presentation.rs:1086
+#: crates/ari-gtk/src/ari/presentation.rs:1093
 #, rust-format
 msgid "Sent your message to {}."
 msgstr "Ho inviato il tuo messaggio a {}."
 
-#: crates/ari-gtk/src/ari/presentation.rs:1087
+#: crates/ari-gtk/src/ari/presentation.rs:1094
 msgid "Sent your message."
 msgstr "Ho inviato il tuo messaggio."
 
-#: crates/ari-gtk/src/ari/presentation.rs:1096
+#: crates/ari-gtk/src/ari/presentation.rs:1103
 msgid ""
 "Your phone has to send that one. Pair it with this computer in Settings, "
 "under Devices."
@@ -427,7 +427,7 @@ msgstr ""
 "Quel messaggio deve inviarlo il telefono. Associalo a questo computer in "
 "Impostazioni, sotto Dispositivi."
 
-#: crates/ari-gtk/src/ari/presentation.rs:1099
+#: crates/ari-gtk/src/ari/presentation.rs:1106
 msgid ""
 "Loft or your phone has to send that one. Connect Loft or pair your phone in "
 "Settings, under Devices."
@@ -435,7 +435,7 @@ msgstr ""
 "Quel messaggio deve inviarlo Loft o il telefono. Collega Loft o associa il "
 "telefono in Impostazioni, sotto Dispositivi."
 
-#: crates/ari-gtk/src/ari/presentation.rs:1102
+#: crates/ari-gtk/src/ari/presentation.rs:1109
 #, rust-format
 msgid ""
 "Loft or your phone has to send that one. Add {} to Loft, or pair your phone "
@@ -1627,12 +1627,52 @@ msgstr ""
 msgid ""
 "{} couldn't send your message, so it hasn't gone. If an earlier one in that "
 "chat is stuck, send it again or delete it there first."
-msgstr "{} non è riuscito a inviare il messaggio, quindi non è partito. Se in quella chat ce n'è uno precedente rimasto bloccato, prima invialo di nuovo o eliminalo lì."
+msgstr ""
+"{} non è riuscito a inviare il messaggio, quindi non è partito. Se in quella "
+"chat ce n'è uno precedente rimasto bloccato, prima invialo di nuovo o "
+"eliminalo lì."
 
 #: crates/ari-gtk/src/loft.rs:139
 #, rust-format
 msgid "{} couldn't send your message, so it hasn't gone."
 msgstr "{} non è riuscito a inviare il messaggio, quindi non è partito."
+
+#: crates/ari-gtk/src/loft.rs:150
+msgid "I couldn't send it through Loft, because Loft didn't open."
+msgstr "Non sono riuscito a inviarlo con Loft, perché Loft non si è aperto."
+
+#: crates/ari-gtk/src/loft.rs:153
+msgid ""
+"I couldn't send it through Loft, because Loft doesn't know Ari any more. "
+"Connect it again in Settings, under Devices."
+msgstr "Non sono riuscito a inviarlo con Loft, perché Loft non riconosce più Ari. Collegalo di nuovo in Impostazioni, sotto Dispositivi."
+
+#: crates/ari-gtk/src/loft.rs:156
+msgid ""
+"I couldn't send it through Loft, because Loft isn't letting other apps send "
+"messages. You can turn that on in its settings, under Connected Apps."
+msgstr "Non sono riuscito a inviarlo con Loft, perché Loft non permette ad altre app di inviare messaggi. Puoi attivare l'opzione nelle sue impostazioni, sotto Connected Apps."
+
+#: crates/ari-gtk/src/loft.rs:159
+#, rust-format
+msgid ""
+"I couldn't send it through Loft, because {} is waiting for you to sign in "
+"there."
+msgstr "Non sono riuscito a inviarlo con Loft, perché lì {} aspetta che tu acceda."
+
+#: crates/ari-gtk/src/loft.rs:162
+#, rust-format
+msgid "I couldn't send it through Loft, because you're using {} there."
+msgstr "Non sono riuscito a inviarlo con Loft, perché lì stai usando {}."
+
+#: crates/ari-gtk/src/loft.rs:164
+#, rust-format
+msgid "I couldn't send it through Loft, because {} had a problem there."
+msgstr "Non sono riuscito a inviarlo con Loft, perché lì {} ha avuto un problema."
+
+#: crates/ari-gtk/src/loft.rs:472
+msgid "I couldn't send it through Loft, because I didn't find the chat there."
+msgstr "Non sono riuscito a inviarlo con Loft, perché lì non ho trovato la chat."
 
 #: crates/ari-gtk/src/model_facts.rs:26
 msgid "Size"
@@ -1850,7 +1890,10 @@ msgid ""
 "Loft keeps you signed in to WhatsApp, Telegram, Slack and Messenger, and "
 "sends your messages there for Ari. Without it, your phone does. Matrix can "
 "go through it too: choose that in the Messages skill's settings."
-msgstr "Loft mantiene il tuo accesso a WhatsApp, Telegram, Slack e Messenger, e lì invia i tuoi messaggi per conto di Ari. Senza Loft, lo fa il telefono. Anche Matrix può passare da lì: sceglilo nelle impostazioni della skill Messaggi."
+msgstr ""
+"Loft mantiene il tuo accesso a WhatsApp, Telegram, Slack e Messenger, e lì "
+"invia i tuoi messaggi per conto di Ari. Senza Loft, lo fa il telefono. Anche "
+"Matrix può passare da lì: sceglilo nelle impostazioni della skill Messaggi."
 
 #: crates/ari-gtk/src/pairing.rs:349
 msgid "Connected, with nothing to send by yet."

@@ -279,8 +279,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Loft sends your WhatsApp, Telegram, Slack and Messenger messages from this computer, with
   nothing to press. Connect it with the code it shows, under Connected Apps on the Devices
   page. Ari looks for the chat by name, asks which one if there are several, and reads the
-  message back before sending. If Loft has no such chat, your paired phone gets the
-  message as before. The connection is kept in your keyring.
+  message back before sending. If Loft has no such chat, or can't send, your paired phone
+  gets the message as before, and Ari says why. The connection is kept in your keyring.
 - Matrix messages can go through Element in Loft too, encrypted chats included. Choose it
   under "Send Matrix messages" in the Messages skill's settings.
 - "Send an email to Gail saying…" opens your mail app with her address and your words
