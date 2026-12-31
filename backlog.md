@@ -260,10 +260,10 @@ Keith's check: the Linux app still does what it did: a typed and a spoken questi
 
 Keith's check: one command on the laptop builds Ari's command-line tool on the Windows machine, and it answers "what time is it".
 
-- [ ] A command that copies the code to the Windows machine, unfinished changes included, builds it there, starts it on the desktop and shows its log.
-- [ ] **(engine)** Build the engine on Windows and pass its tests there.
-- [ ] **(engine)** Build the voice library on Windows, for the wake word, speech recognition and Ari's voices (`native/voice`). Today it refuses anything but Linux, and the engine looks for its files by their Linux names.
-- [ ] Build and test the engine and the shared crate on Windows in CI, on every push.
+- [x] A command that copies the code to the Windows machine, unfinished changes included, builds it there, starts it on the desktop and shows its log.
+- [x] **(engine)** Build the engine on Windows and pass its tests there.
+- [x] **(engine)** Build the voice library on Windows, for the wake word, speech recognition and Ari's voices (`native/voice`). The engine opens its files by the names Windows gives them.
+- [/] Build and test the engine and the shared crate on Windows in CI, on every push.
 
 ### Stage 11.3: Main window and typed chat
 
@@ -271,6 +271,7 @@ Keith's check: Ari opens from the Start menu, "what time is it" gets an answer, 
 
 - [ ] A prototype of the main window, the settings and the command bar in Windows' style, for Keith to approve before they're built.
 - [ ] The Windows app itself (`crates/ari-windows`), with `windows-reactor` fixed at one version. It's a preview whose names still change, so each update is a change of its own.
+- [ ] The app tells Windows that its text is UTF-8. Without that, someone whose user folder has an accent in it, such as "Zoë", gets no voice from Ari and a slower on-device assistant.
 - [ ] Opening Ari again shows the window that's already there.
 - [ ] A tray icon to open Ari, ask it something, or quit. Without one, `windows-reactor` closes the app along with its last window.
 - [ ] Start at login, on by default, with a setting to turn it off.
@@ -357,7 +358,7 @@ Keith's check: a bug report from Windows arrives with its log, and says it came 
 Keith's check: Ari installs on a Windows machine with nothing else on it, passes the checks above, and uninstalls cleanly.
 
 - [ ] Choose how people get it: the Microsoft Store, Windows' `winget`, a download from heyari.dev, or more than one (ask Keith). It decides how updates arrive and who signs it.
-- [ ] An installer that carries everything Ari needs, and adds the Start menu entry and the sign-in link.
+- [ ] An installer that carries everything Ari needs, Microsoft's C++ runtime included, and adds the Start menu entry and the sign-in link.
 - [ ] Sign it, so Windows doesn't warn people that Ari comes from an unknown publisher.
 
 ## Stage 12: macOS

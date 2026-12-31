@@ -77,6 +77,13 @@ voice ENGINE="../ari-engine":
     mkdir -p target/share/ari/sounds
     cp packaging/sounds/*.wav target/share/ari/sounds/
 
+# Copy the code to the Windows test machine, uncommitted changes included,
+# build PACKAGE there, start it on that machine's desktop and show what it
+# prints: `just windows ari-cli "what time is it"`.
+[positional-arguments]
+windows PACKAGE *ARGS:
+    dev/windows.sh run "$@"
+
 # LiteRT-LM's C API library, which runs the on-device assistant, beside
 # target/debug/ari-gtk. Google's prebuilt build, at the version and checksum
 # ari-android pins, downloaded once into the user's cache.

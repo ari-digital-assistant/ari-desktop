@@ -32,3 +32,23 @@ jobs:
 
       - name: Quality gate (fmt, clippy -D warnings, tests, packaging, translations)
         run: just check
+
+  windows:
+    name: check (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Clippy on the shared crate
+        run: cargo clippy --locked --package ari-desktop-core --all-targets -- -D warnings
+
+      - name: Test the shared crate
+        run: cargo test --locked --package ari-desktop-core
