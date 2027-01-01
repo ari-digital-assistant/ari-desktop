@@ -23,16 +23,16 @@ ari-desktop-core = { path = "crates/ari-desktop-core" }
 #   ari-skill-loader = { path = "../ari-engine/crates/ari-skill-loader" }
 #   ari-voice = { path = "../ari-engine/crates/ari-voice" }
 # What a skill's envelope asks for, and what pressing a card's button does.
-ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "a4206439348bc64359207e04da4645e49b18b6e0" }
+ari-core = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "e5e2fef255ef9872a98ed2344ba8cafdb24b38eb" }
 # Paired devices: pairing, and the link to them on the local network.
-ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "a4206439348bc64359207e04da4645e49b18b6e0" }
-ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "a4206439348bc64359207e04da4645e49b18b6e0", default-features = false, features = ["llm"] }
+ari-devices = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "e5e2fef255ef9872a98ed2344ba8cafdb24b38eb" }
+ari-engine = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "e5e2fef255ef9872a98ed2344ba8cafdb24b38eb", default-features = false, features = ["llm"] }
 # The on-device assistant: LiteRT-LM, from Google's prebuilt library beside
 # the binary (`just litert`).
-ari-llm = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "a4206439348bc64359207e04da4645e49b18b6e0" }
-ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "a4206439348bc64359207e04da4645e49b18b6e0", default-features = false, features = ["llm"] }
-ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "a4206439348bc64359207e04da4645e49b18b6e0" }
-ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "a4206439348bc64359207e04da4645e49b18b6e0" }
+ari-llm = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "e5e2fef255ef9872a98ed2344ba8cafdb24b38eb" }
+ari-runtime = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "e5e2fef255ef9872a98ed2344ba8cafdb24b38eb", default-features = false, features = ["llm"] }
+ari-skill-loader = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "e5e2fef255ef9872a98ed2344ba8cafdb24b38eb" }
+ari-voice = { git = "https://github.com/ari-digital-assistant/ari-engine", rev = "e5e2fef255ef9872a98ed2344ba8cafdb24b38eb" }
 futures-util = { version = "0.3.34", default-features = false }
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }
 serde = { version = "1.0.229", features = ["derive"] }
